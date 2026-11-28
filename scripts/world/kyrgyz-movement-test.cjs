@@ -43,4 +43,8 @@ let camera;const fitContext={SVG_W:1000,SVG_H:600,project:p=>p,animateCamera:v=>
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function focus(e){'),selectedSource.indexOf(' function focusPlace(')),fitContext);
 fitContext.focus({routes:[[[10,20],[20,30]],[[100,40],[150,50]]],mapPlaces:[]});
 for(const p of [[10,20],[150,50]]){const x=p[0]*camera.scale+camera.tx,y=p[1]*camera.scale+camera.ty;assert(x>=0&&x<=1000&&y>=0&&y<=600,'Fit must include every branch');}
+let focused;const placeContext={current:()=>course.record('witness-1517'),mapState:{scale:7},focusLonLat:(...args)=>focused=args,panel:{querySelectorAll:()=>[]},queueLocationSave(){}};
+vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function focusPlace('),selectedSource.indexOf(' function draw(){')),placeContext);
+placeContext.focusPlace(4);assert.deepEqual(focused,[77.97,42.03,24],'Place selection needs a readable local scale');
+placeContext.mapState.scale=40;placeContext.focusPlace(4);assert.equal(focused[2],40,'Place selection must not zoom an already close view out');
 console.log(JSON.stringify({pass:true,routeBoundaryYears:years.length,checks:'dated routes, layer toggle, tap once, drag, cancel, keyboard, pause, future mode'}));

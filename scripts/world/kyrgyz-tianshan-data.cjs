@@ -18,7 +18,7 @@ const events=[
   mapPlaces:[p([29.72,40.42],'Изник · район Енишехирских ворот','Iznik · Yenişehir Gate area','Изник · Енишехир дарбазасынын аймагы')],
   geographyNote:['Отмечено место предания. Отправка войска, место его выхода и путь в Анатолию документально не установлены.','The marker locates the tradition. A troop dispatch, its starting point and its route to Anatolia are not documented by the reviewed sources.','Уламышка байланышкан жер белгиленди. Аскердин жөнөтүлүшү, чыккан жери жана Анадолуга жолу текшерилген булактарда аныкталган эмес.'],
   sources:['ky-iznik-city','ky-iznik-inventory','ky-iznik-ayverdi','ky-iznik-ots']},
- {id:'ky-study-muhammad-recapture-1524',year:1524,from:1524,to:1524,kind:'politics',regional:true,mapScale:8,coord:[75.76,42.21],
+ {id:'ky-study-muhammad-recapture-1524',year:1524,from:1524,to:1524,kind:'politics',regional:true,mapScale:18,coord:[75.76,42.21],
   title:['Повторное пленение Мухаммада Кыргыза','Muhammad Kyrgyz is taken prisoner again','Мухаммад Кыргыздын кайра туткунга алынышы'],
   text:['Во время переговоров Саид-хана с Тахир-ханом в Кочкоре Мухаммад Кыргыз вновь оказался в плену и был отправлен в Кашгар. Дуглат связывает это с подозрением в намерении перейти к казахам. Часть кыргызов присоединилась к Тахиру; другие остались в Могулистане.',
    'During Said Khan’s negotiations with Tahir Khan at Kochkor, Muhammad Kyrgyz was captured again and sent to Kashgar. Dughlat links this to suspicions that he intended to join the Kazakhs. Some Kyrgyz joined Tahir; others remained in Moghulistan.',

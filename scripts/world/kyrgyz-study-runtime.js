@@ -43,7 +43,7 @@
   const s=Math.min(e.mapScale||15,SVG_W*.65/Math.max(14,Math.max(...xs)-Math.min(...xs)),SVG_H*.55/Math.max(14,Math.max(...ys)-Math.min(...ys)));
   animateCamera({scale:s,tx:SVG_W/2-cx*s,ty:SVG_H/2-cy*s});
  }
- function focusPlace(index){const e=current(),p=e?.mapPlaces[index];if(!p)return;focusLonLat(...p[0],Math.max(mapState.scale,Math.min(e.mapScale||12,16)));panel.querySelectorAll('[data-study-place]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.studyPlace===index)));queueLocationSave();}
+ function focusPlace(index){const e=current(),p=e?.mapPlaces[index];if(!p)return;focusLonLat(...p[0],Math.max(mapState.scale,24));panel.querySelectorAll('[data-study-place]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.studyPlace===index)));queueLocationSave();}
  function draw(){
   map.replaceChildren();const e=current(),visible=e&&!$('panel-compare').hidden&&!document.body.classList.contains('future-mode');key.hidden=!visible;
   if(!visible)return;
