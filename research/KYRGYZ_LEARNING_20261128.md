@@ -1,6 +1,10 @@
 # Kyrgyz episodes and territory exploration — 28 November 2026
 
-Four original, three-language teaching entries are added to the existing world event catalogue and the common Kyrgyz course. They share the atlas year, political map, places, routes and world context. Earlier reviewed history is retained.
+Three original, three-language teaching entries remain to the existing world event catalogue and the common Kyrgyz course. They share the atlas year, political map, places, routes and world context. Earlier reviewed history is retained.
+
+## Editorial scope correction
+
+The standalone 1856 recording-of-Manas episode was removed at the owner’s request. The atlas focuses on geographically meaningful settlement, migration, campaigns, political relationships and territorial change. The source remains documented below as a research record, but the episode, its question and its source-only bibliography entry are absent from the world timeline, Kyrgyz course, map markers and territory links. Valikhanov-based descriptions of documented Kyrgyz settlements and seasonal pastures are retained. No other events, territorial dates, outlines, routes or interaction code are changed.
 
 ## Sources checked
 
