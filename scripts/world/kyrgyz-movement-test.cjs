@@ -25,4 +25,22 @@ hit.onkeydown({key:'Enter',preventDefault(){},stopPropagation(){}});assert.equal
 const toggle=key.children.find(n=>n.tag==='button');toggle.onclick();assert(layer.classList.contains('paused'));toggle.onclick();assert(!layer.classList.contains('paused'));
 context.document.body.classList.add('future-mode');change(context.document.body);assert.equal(layer.children.length,0);assert(key.hidden);
 assert(observers.some(o=>o.target===context.routeLayer),'Layer control is not observed');
+// Exercise the selected-card renderer too: it used to drop every `routes`
+// branch when no singular route was set, and only draw the first otherwise.
+const selectedSource=fs.readFileSync('scripts/world/kyrgyz-study-runtime.js','utf8');
+Node.prototype.addEventListener=function(){};
+const selectedMap=new Node('g'),selectedKey=new Node('div');let selected;
+const selectedContext={current:()=>selected,$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
+ make:(tag,cls,text)=>{const n=new Node(tag);n.textContent=text;return n;},t:k=>k,wl:r=>r[0],project:p=>p,layoutLabels(){},focusPlace(){}};
+vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function draw(){'),selectedSource.indexOf(' function choose(')),selectedContext);
+for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-study-pamir-naryn-2017',2],['witness-1982',1],['ky-study-iznik-tradition-1331',0]]){
+ selected=course.record(id);selectedContext.draw();
+ const paths=selectedMap.querySelectorAll('.kyrgyz-study-route');assert.equal(paths.length,count,'Selected-card route branches '+id);
+ assert.equal(selectedKey.children.length,count?2:1,'One route legend per episode '+id);
+ if(id==='witness-1982')assert(paths[0].attrs.d.includes(' Q'),'Air relocation lost its arc');
+}
+let camera;const fitContext={SVG_W:1000,SVG_H:600,project:p=>p,animateCamera:v=>camera=v,focusLonLat(){}};
+vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function focus(e){'),selectedSource.indexOf(' function focusPlace(')),fitContext);
+fitContext.focus({routes:[[[10,20],[20,30]],[[100,40],[150,50]]],mapPlaces:[]});
+for(const p of [[10,20],[150,50]]){const x=p[0]*camera.scale+camera.tx,y=p[1]*camera.scale+camera.ty;assert(x>=0&&x<=1000&&y>=0&&y<=600,'Fit must include every branch');}
 console.log(JSON.stringify({pass:true,routeBoundaryYears:years.length,checks:'dated routes, layer toggle, tap once, drag, cancel, keyboard, pause, future mode'}));

@@ -37,7 +37,7 @@
   }
  }
  function focus(e){
-  const points=[...(e.route||[]),...e.mapPlaces.map(p=>p[0])];
+  const points=[...(e.routes||[e.route]).filter(r=>r?.length>1).flat(),...e.mapPlaces.map(p=>p[0])];
   if(!points.length){focusLonLat(86,46,2.7);return;}
   const pts=points.map(project),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
   const s=Math.min(e.mapScale||15,SVG_W*.65/Math.max(14,Math.max(...xs)-Math.min(...xs)),SVG_H*.55/Math.max(14,Math.max(...ys)-Math.min(...ys)));
@@ -50,11 +50,16 @@
   const sn=(tag,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
   const color=e.transport==='flight'?'#25647c':e.kind==='war'?'#a24030':e.kind==='migration'?'#976017':'#316b5a';map.style.setProperty('--study-color',color);
   key.replaceChildren(make('span','',t('region')));
-  if(e.route?.length>1){
+  const routes=(e.routes||[e.route]).filter(r=>r?.length>1);
+  if(routes.length){
    const defs=sn('defs'),arrow=sn('marker',{id:'kyrgyzStudyArrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:color}));defs.append(arrow);map.append(defs);
-   const pts=e.route.map(project);let d=pts.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ');
+   const routeLabel=t(e.transport==='flight'?'flight':e.kind==='war'?'war':e.kind==='migration'?'migration':'road');
+   for(const route of routes){
+   const pts=route.map(project);let d=pts.map((p,i)=>(i?'L':'M')+p.join(' ')).join(' ');
    if(e.transport==='flight'){const [a,b]=[pts[0],pts.at(-1)];d='M'+a.join(' ')+' Q'+[(a[0]+b[0])/2,Math.min(a[1],b[1])-Math.abs(a[0]-b[0])*.18].join(' ')+' '+b.join(' ');}
-   const path=sn('path',{d,class:'kyrgyz-study-route','marker-end':'url(#kyrgyzStudyArrow)'}),title=sn('title');title.textContent=t(e.transport==='flight'?'flight':e.kind==='war'?'war':e.kind==='migration'?'migration':'road');path.append(title);map.append(path);key.append(make('span','',title.textContent));
+   const path=sn('path',{d,class:'kyrgyz-study-route','marker-end':'url(#kyrgyzStudyArrow)'}),title=sn('title');title.textContent=routeLabel;path.append(title);map.append(path);
+   }
+   key.append(make('span','',routeLabel));
   }
   e.mapPlaces.forEach(([coord,name],i)=>{
    const [x,y]=project(coord),g=sn('g',{class:'kyrgyz-study-pin',transform:'translate('+x+' '+y+')','data-study-pin':i,'data-px':x,'data-py':y,role:'button',tabindex:0,'aria-label':(i+1)+'. '+wl(name)}),inner=sn('g'),title=sn('title');

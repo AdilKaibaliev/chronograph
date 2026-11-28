@@ -156,6 +156,7 @@ for(const note of witnessData.filter(n=>n.place&&!n.background)){
   ...(note.periodLabel?{periodLabel:note.periodLabel}:{}),
   kind:note.kind||(note.from===950?'culture':'diplomacy'),coord:note.place,title:note.title,text:note.text,sources:[key],
   ...(note.route?{route:note.route}:{}),
+  ...(note.routes?{routes:note.routes}:{}),
   ...(note.places?{mapPlaces:note.places}:{}),
   ...(note.mapScale?{mapScale:note.mapScale}:{}),
   ...(note.geographyNote?{geographyNote:note.geographyNote}:{})});

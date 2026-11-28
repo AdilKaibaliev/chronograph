@@ -92,6 +92,20 @@ for(const e of require('./kyrgyz-learning-data.cjs').events){const record=course
 const winter=course.record('ky-study-sayan-711');assert.equal(winter.year,711);assert.equal(winter.from,710);assert.equal(winter.to,711);assert(winter.approx);assert.equal(winter.route,undefined,'Unknown mountain pass became a surveyed route');assert(course.list('battles').some(e=>e.id===winter.id));
 const naryn2017=course.record('ky-study-pamir-naryn-2017');assert.equal(naryn2017.routes.length,2);for(const route of naryn2017.routes){assert.equal(route.length,2,'Unverified intermediate stop');assert.deepEqual(route.at(-1),[75.99,41.43]);}assert(course.list('pamir').some(e=>e.id===naryn2017.id));assert(!course.at(2018).some(e=>e.id===naryn2017.id));
 const un1992=course.record('ky-study-un-1992');assert.equal(un1992.kind,'diplomacy');assert(un1992.mapPlaces.some(p=>p[0][0]<-70));assert.equal(un1992.route,undefined,'Membership is not a migration or an attested flight');
+const iznik=course.record('ky-study-iznik-tradition-1331');
+assert.equal(iznik.kind,'culture','A commemorative tradition is not an independently established battle');
+assert.equal(iznik.year,1331);assert(iznik.periodLabel[0].includes('предание'));
+assert(!iznik.route&&!iznik.routes,'No documented point of departure or troop itinerary to Anatolia');
+assert(iznik.mapPlaces.every(p=>p[0][0]>29&&p[0][0]<30&&p[0][1]>40&&p[0][1]<41));
+assert(!course.activeAt(iznik.id,1453),'Do not conflate Iznik with the capture of Constantinople');
+const campaign1517=course.record('witness-1517');assert.equal(campaign1517.routes.length,2);
+assert.deepEqual(world.events.find(e=>e.id==='kyrgyz-witness-1517').routes,campaign1517.routes,'World and course show different campaign branches');
+assert(campaign1517.mapPlaces.some(p=>p[1][0].includes('Джууку')));
+assert.equal(course.record('ky-study-ketmen-1732').year,1732);assert(course.list('battles').some(e=>e.id==='ky-study-ketmen-1732'));
+assert.equal(course.record('ky-study-muhammad-recapture-1524').year,1524);
+const displacement=course.record('ky-school-dzungar-flight');assert(displacement.approx);assert.equal(displacement.to,1749);
+assert(course.activeAt(displacement.id,1730));assert(!course.activeAt(displacement.id,1755));
+assert.deepEqual(displacement.route,course.record('witness-1755').route.slice().reverse(),'Outward and return directions must not be reversed');
 assert(!html.includes("e.stopImmediatePropagation();showKyrgyz();"),'Early history buttons must open the unified course');
 // The timeline caption must not clamp ancient years to the 610 overview,
 // or replace a selected campaign with a different same-year relocation.

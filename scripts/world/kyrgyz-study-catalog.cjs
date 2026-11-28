@@ -6,7 +6,7 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  const add=e=>{if(!lessons.some(x=>x.id===e.id))lessons.push(e);};
  for(const n of witnesses){
   const record=world.events.find(e=>e.id===(n.replacesEvent||'kyrgyz-witness-'+n.from));
-  add({id:'witness-'+n.from,year:n.from,from:n.periodFrom??n.from,to:n.to,kind:n.kind||'culture',title:n.title,text:n.text,periodLabel:n.periodLabel,coord:n.place,mapPlaces:n.places||[],route:n.route,geographyNote:n.geographyNote,mapScale:n.mapScale,sources:[n.source],background:!!n.background,
+  add({id:'witness-'+n.from,year:n.from,from:n.periodFrom??n.from,to:n.to,kind:n.kind||'culture',title:n.title,text:n.text,periodLabel:n.periodLabel,coord:n.place,mapPlaces:n.places||[],route:n.route,routes:n.routes,geographyNote:n.geographyNote,mapScale:n.mapScale,sources:[n.source],background:!!n.background,
    ...(record?{eventId:record.id}:{}),...(n.from===1982?{transport:'flight'}:{})});
  }
  for(const s of stages){
