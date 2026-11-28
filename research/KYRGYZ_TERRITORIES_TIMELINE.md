@@ -27,3 +27,9 @@ Territory selection moves only the camera. Previous/next territory controls chan
 `kyrgyz-territories-test.cjs` checks 1,427 years, geometry validity, intersections between presentation categories, dates, the 1299/1300 seam and earliest reference-only evidence. `kyrgyz-territories-ui-test.cjs` checks the common year, cached paths, navigation, three languages, layer toggles, future-mode exclusion and panel attachment. Both are required by `release-check.cjs`; existing release gates remain required.
 
 This is a presentation and continuity release, not a declaration that every historical outline has exact modern survey precision.
+
+## Direct map interaction repair — 2026-11-28
+
+The original overlay was decorative (`pointer-events:none`) and exposed no territory-specific hit targets. Separate transparent SVG targets now use each dated source outline, including individual valleys and uluses. Domains receive priority over the wider influence polygon. Hover shows the localized name, type and selected year; click or tap opens the corresponding description and sources and highlights that outline. The selection keeps the common year and camera. Dragging pans without opening a card. Enter, Space and assistive activation select the same record. Ancient reference cards open in the visible ancient events tab.
+
+The interaction regression checks all 55 intervals, source-to-card identity, mouse/touch, drag cancellation, keyboard navigation, target removal on date changes and all three languages. Browser verification covers direct polygon clicks, hover, pan, source details, study-mode placement and compact screens. The history catalog, dates, geography and migration data are unchanged.
