@@ -88,6 +88,11 @@ assert(course.at(1920).some(e=>e.id==='ky-school-refugee-assistance'));
 assert(!course.at(1935).some(e=>e.id==='ky-school-ssr-1936'));
 assert(course.at(1936).some(e=>e.id==='ky-school-ssr-1936'));
 assert.equal(course.record('ky-school-early-tianshan-question').route,undefined,'Do not invent a continuous early migration path');
+for(const e of require('./kyrgyz-learning-data.cjs').events){const record=course.record(e.id);assert(record,'Learning episode missing '+e.id);translated(record.question,e.id+' question');translated(record.answer,e.id+' answer');assert(world.events.some(x=>x.id===e.id),'Not on world timeline '+e.id);assert(!course.activeAt(e.id,e.from-1));assert(!course.activeAt(e.id,e.to+1));}
+const winter=course.record('ky-study-sayan-711');assert.equal(winter.year,711);assert.equal(winter.from,710);assert.equal(winter.to,711);assert(winter.approx);assert.equal(winter.route,undefined,'Unknown mountain pass became a surveyed route');assert(course.list('battles').some(e=>e.id===winter.id));
+const naryn2017=course.record('ky-study-pamir-naryn-2017');assert.equal(naryn2017.routes.length,2);for(const route of naryn2017.routes){assert.equal(route.length,2,'Unverified intermediate stop');assert.deepEqual(route.at(-1),[75.99,41.43]);}assert(course.list('pamir').some(e=>e.id===naryn2017.id));assert(!course.at(2018).some(e=>e.id===naryn2017.id));
+const un1992=course.record('ky-study-un-1992');assert.equal(un1992.kind,'diplomacy');assert(un1992.mapPlaces.some(p=>p[0][0]<-70));assert.equal(un1992.route,undefined,'Membership is not a migration or an attested flight');
+assert.equal(course.record('ky-study-manas-1856').year,1856);assert.equal(course.record('ky-study-manas-1856').kind,'culture');
 assert(!html.includes("e.stopImmediatePropagation();showKyrgyz();"),'Early history buttons must open the unified course');
 // The timeline caption must not clamp ancient years to the 610 overview,
 // or replace a selected campaign with a different same-year relocation.

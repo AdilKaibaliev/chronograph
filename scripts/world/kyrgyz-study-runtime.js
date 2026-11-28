@@ -70,7 +70,7 @@
   worldState.event='';worldState.area='';worldState.selected='';
   if($('modal').classList.contains('show'))$('modalClose').click();
   switchPanel('compare');renderYear(keepYear&&course.activeAt(id,year)?year:e.year);render();draw();if(move)focus(e);queueLocationSave();
-  $('panel-compare').scrollTop=matchMedia('(max-width:700px)').matches?Math.max(0,panel.querySelector('article').offsetTop-panel.offsetTop):0;panel.querySelector('h3')?.focus({preventScroll:true});
+  $('panel-compare').scrollTop=matchMedia('(max-width:700px)').matches?Math.max(0,panel.querySelector('.kyrgyz-study-article').offsetTop-panel.offsetTop):0;panel.querySelector('.kyrgyz-study-article h3')?.focus({preventScroll:true});
  }
  function close(){state.open=false;state.selected='';panel.hidden=true;document.body.classList.remove('kyrgyz-study-mode');map.replaceChildren();key.hidden=true;renderYear(year);queueLocationSave();$('kyrgyzParallel').focus({preventScroll:true});document.dispatchEvent(new Event('kyrgyz-context-change'));}
  function render(){
@@ -97,6 +97,7 @@
    e.mapPlaces.forEach((p,i)=>{const b=button((i+1)+'. '+wl(p[1]),()=>focusPlace(i));b.dataset.studyPlace=i;b.setAttribute('aria-pressed','false');places.append(b);});
    if(!e.mapPlaces.length)places.append(make('p','',t('noPlace')));else places.append(button(t('fit'),()=>focus(e),'kyrgyz-study-fit'));article.append(places);
    const sources=make('details','kyrgyz-study-sources');sources.append(make('summary','',t('sources')));for(const s of e.sources)sources.append(make('p','',s));article.append(sources);
+   if(e.question&&e.answer){const exercise=make('section','kyrgyz-study-question');exercise.dataset.episodeQuestion=e.id;exercise.append(make('h4','',t('question')),make('p','',wl(e.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(e.answer)));exercise.append(answer);article.append(exercise);}
   }else article.append(make('h3','',wl(['Кыргызстан в выбранном году','Kyrgyzstan in the selected year','Тандалган жылдагы Кыргызстан'])));panel.append(article);
   const active=course.at(year).filter(x=>x.id!==state.selected&&x.mapPlaces.some(p=>p[0][0]>=69&&p[0][0]<=81&&p[0][1]>=39&&p[0][1]<=44));
   if(active.length){const nearby=make('section','kyrgyz-local');nearby.id='kyrgyzSameYear';nearby.append(make('h4','',wl(['Другие места и события этого года','Other places and events this year','Ушул жылдагы башка жерлер жана окуялар'])));const entries=make('div','kyrgyz-local-list');for(const item of active){const b=button(wl(item.title),()=>choose(item.id,false,true));b.dataset.sameYearEpisode=item.id;entries.append(b);}nearby.append(entries);panel.append(nearby);}
@@ -104,7 +105,7 @@
   if(chapter.question){const question=make('section','kyrgyz-study-question');question.append(make('h4','',t('question')),make('p','',wl(chapter.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(chapter.answer)));question.append(answer);panel.append(question);}
  }
  function open(){stopPlay();state.open=true;state.query='';state.selected='';panel.hidden=false;document.body.classList.add('kyrgyz-study-mode');switchPanel('compare');render();draw();focusLonLat(75.2,41.65,24);queueLocationSave();}
- document.addEventListener('kyrgyz-open-episode',ev=>{const e=course.record(ev.detail?.id);if(e&&course.activeAt(e.id,year))choose(e.id,false,true);});
+ document.addEventListener('kyrgyz-open-episode',ev=>{const e=course.record(ev.detail?.id);if(e&&(ev.detail?.navigate===true||course.activeAt(e.id,year))){if(!course.list(state.chapter).some(item=>item.id===e.id))state.chapter='all';state.query='';choose(e.id,false,ev.detail?.navigate!==true);}});
  $('kyrgyzParallel').onclick=open;
  $('kyrgyzHistoryBtn').onclick=open;
  for(const id of ['worldExploreBtn','compareBtn','atlasBtn','futureBtn'])$(id)?.addEventListener('click',()=>{if(state.open)close();},true);

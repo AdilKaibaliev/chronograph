@@ -70,5 +70,6 @@ const tribeRows=[
   [place([72.8,40.53],'Ош','Osh','Ош'),place([73.5,38.2],'Памир · регион','Pamir · region','Памир · аймак'),place([72,37],'Бадахшан · регион','Badakhshan · region','Бадахшан · аймак'),place([76,36.5],'Каракорум · регион','Karakoram · region','Каракорум · аймак')]]
 ];
 for(const [id,title,text,mapPlaces] of tribeRows)events.push({id:'ky-study-tribe-'+id,year:1858,from:1856,to:1860,approx:true,periodLabel:['Середина XIX века · описание Валиханова','Mid-19th century · Valikhanov’s account','XIX кылымдын ортосу · Валихановдун баяны'],kind:'culture',coord:mapPlaces[0][0],mapPlaces,mapScale:13,regional:true,tribal:true,title,text,geographyNote:regionNote,sources:['ky-study-valikhanov']});
+const learning=require('./kyrgyz-learning-data.cjs');Object.assign(sources,learning.sources);events.push(...learning.events);
 for(const e of events){e.region='eurasia';e.approx??=e.from!==e.to;}
 module.exports={sources,events};
