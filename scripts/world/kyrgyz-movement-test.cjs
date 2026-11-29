@@ -30,7 +30,7 @@ assert(observers.some(o=>o.target===context.routeLayer),'Layer control is not ob
 const selectedSource=fs.readFileSync('scripts/world/kyrgyz-study-runtime.js','utf8');
 Node.prototype.addEventListener=function(){};
 const selectedMap=new Node('g'),selectedKey=new Node('div');let selected;
-const selectedContext={current:()=>selected,$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
+const selectedContext={current:()=>selected,createKyrgyzStudy,date:e=>createKyrgyzStudy.eventDate(e,'ru'),$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
  make:(tag,cls,text)=>{const n=new Node(tag);n.textContent=text;return n;},t:k=>k,wl:r=>r[0],project:p=>p,layoutLabels(){},focusPlace(){}};
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function draw(){'),selectedSource.indexOf(' function choose(')),selectedContext);
 for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-study-pamir-naryn-2017',2],['witness-1982',1],['ky-study-iznik-tradition-1331',0]]){
@@ -38,6 +38,16 @@ for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-stu
  const paths=selectedMap.querySelectorAll('.kyrgyz-study-route');assert.equal(paths.length,count,'Selected-card route branches '+id);
  assert.equal(selectedKey.children.length,count?2:1,'One route legend per episode '+id);
  if(id==='witness-1982')assert(paths[0].attrs.d.includes(' Q'),'Air relocation lost its arc');
+}
+// Modern event symbols use the same selected-card renderer as migration routes.
+for(const episode of catalog.lessons.filter(e=>e.eventSymbol)){
+ selected=episode;selectedContext.draw();
+ const pins=selectedMap.querySelectorAll('.kyrgyz-study-pin'),icons=selectedMap.querySelectorAll('.kyrgyz-event-icon');
+ assert.equal(pins.length,episode.mapPlaces.length,'Located modern event '+episode.id);
+ assert.equal(icons.length,pins.length,'One event symbol per location '+episode.id);
+ assert(icons.every(n=>n.attrs.d===createKyrgyzStudy.eventStyle(episode.eventSymbol).path));
+ assert(pins.every(n=>n.attrs['aria-label'].includes(createKyrgyzStudy.eventDate(episode,'ru'))),'Accessible event dates '+episode.id);
+ assert.equal(selectedMap.querySelectorAll('.kyrgyz-study-route').length,0,'No invented movement route '+episode.id);
 }
 let camera;const fitContext={SVG_W:1000,SVG_H:600,project:p=>p,animateCamera:v=>camera=v,focusLonLat(){}};
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function focus(e){'),selectedSource.indexOf(' function focusPlace(')),fitContext);
