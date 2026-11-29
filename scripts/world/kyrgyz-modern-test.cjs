@@ -43,8 +43,18 @@ const capital=course.placesAt(2010).find(p=>p.coord.join(',')==='74.603,42.875')
 assert.equal(capital.lessons[0].id,'ky-school-april-2010','Capital click opens the first dated event, not a generic background');
 assert.equal(createKyrgyzStudy.eventDate(course.record('ky-modern-resignation-2020'),'ky'),'2020-жылдын 15-октябры');
 assert.equal(createKyrgyzStudy.eventDate(course.record('ky-modern-resignation-2020'),'en'),'15 October 2020');
-// Content enrichment must leave the political shapes untouched. Run on the
-// actual assembled entries to catch accidental mutation of any state phase.
+const country=world.entries.find(e=>e.id==='late-kyrgyz-tianshan');
+const modernAreas=world.areas.filter(a=>a.entry===country.id&&a.from>=2011);
+assert.deepEqual(modernAreas.map(a=>[a.from,a.to]),[[2011,2020],[2020,2021],[2021,2025],[2025,2026],[2026,2027]]);
+for(const area of modernAreas)assert.deepEqual(area.polygons,modernAreas[0].polygons,'Constitutional change must not split the country');
+for(let y=2011;y<=2026;y++){
+ const phases=country.phases.filter(p=>p.from<=y&&y<p.to),areas=modernAreas.filter(a=>a.from<=y&&y<a.to);
+ assert.equal(phases.length,1);assert.equal(areas.length,1);assert.deepEqual(phases[0].text,areas[0].text);
+ assert(!phases[0].historicalContext);assert(!phases[0].text.join(' ').includes('2010–2010'));
+}
+assert(country.phases.find(p=>p.from===2021).text[0].includes('11 апреля'));
+assert(country.phases.find(p=>p.from===2026).text[0].includes('29 ноября 2026'));
+// Repeated assembly must neither duplicate the modern periods nor alter shapes.
 const copy=structuredClone(world),before=JSON.stringify(copy.entries);modern.applyWorld(copy);
 assert.equal(JSON.stringify(copy.entries),before);
 assert.equal(copy.events.length,world.events.length,'Repeated assembly is idempotent');

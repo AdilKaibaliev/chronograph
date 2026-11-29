@@ -3,6 +3,7 @@
 // by a political party or an ethnic group. No sovereign polygons are invented.
 const reviewedThrough='2026-11-29';
 const sources={
+ government:{title:'Parliamentary Assembly of the Council of Europe. Review of the partnership for democracy in respect of the Parliament of the Kyrgyz Republic. Doc. 15526, 2022, section 2.',url:'https://pace.coe.int/en/files/30036/html'},
  aksy:{title:'Human Rights Watch. Kyrgyzstan: Police Kill Protestors in the South, 20 March 2002. International Crisis Group. Kyrgyzstan’s Political Crisis: An Exit Strategy, Asia Report 37, 20 August 2002, pp. 3–4.',url:'https://www.hrw.org/news/2002/03/20/kyrgyzstan-police-kill-protestors-south'},
  march:{title:'OSCE/ODIHR. Kyrgyz Republic: Parliamentary Elections, 27 February and 13 March 2005. Final Report, 20 May 2005, pp. 5, 25–26.',url:'https://cdn.osce.org/sites/default/files/f/documents/5/c/14834.pdf'},
  south2005:{title:'Andrea Berg. All Eyes on Central Asia: Disintegration in Uzbekistan and Kyrgyzstan. OSCE Yearbook 2005, section on March events.',url:'https://www.ifsh.de/file-CORE/documents/yearbook/english/05/Berg-en.pdf'},
@@ -128,9 +129,49 @@ add('november-2026','2026-11-26','2026-11-29','vote',['bishkek'],
  ['Кыргызстан · подготовка президентских выборов','Kyrgyzstan · preparations for the presidential election','Кыргызстан · президенттик шайлоого даярдык'],
  ['27 ноября «Кабар» сообщил о продолжающемся сборе подписей в поддержку кандидатов. Доклад БДИПЧ ОБСЕ от 26 ноября описывает подготовку голосования, назначенного на 27 января 2027 года. Само голосование на этой дате шкалы ещё не состоялось.','On 27 November, Kabar reported that collection of candidate-support signatures was continuing. ODIHR’s report of 26 November describes preparations for voting scheduled for 27 January 2027. The vote had not yet occurred at this point on the timeline.','27-ноябрда «Кабар» талапкерлерди колдогон кол тамгаларды чогултуу уланып жатканын кабарлаган. БДИПЧ ЕККУнун 26-ноябрдагы отчёту 2027-жылдын 27-январына дайындалган добуш берүүгө даярдыкты баяндайт. Убакыт тилкесинин бул учурунда добуш берүү боло элек.'],['current','november'],{snapshot:true,periodLabel:['По состоянию на 29 ноября 2026 года','As of 29 November 2026','2026-жылдын 29-ноябрына карата']});
 
+const politicalPeriods=[
+ {from:2011,to:2020,sources:['referendum'],text:[
+  'В Кыргызской Республике действует Конституция 2010 года с усиленной ролью Жогорку Кенеша. Правительство опирается на парламентское большинство.',
+  'The Kyrgyz Republic operates under the 2010 Constitution, with an enhanced role for the Jogorku Kenesh. Government rests on a parliamentary majority.',
+  'Кыргыз Республикасында Жогорку Кеңештин ролун күчөткөн 2010-жылдагы Конституция колдонулат. Өкмөт парламенттик көпчүлүккө таянат.']},
+ {from:2020,to:2021,sources:['government'],text:[
+  'После октябрьских протестов результаты парламентских выборов отменены. 15 октября Сооронбай Жээнбеков ушёл в отставку. Последовала смена руководства центральных органов власти.',
+  'After the October protests, the parliamentary election results were annulled. Sooronbay Jeenbekov resigned on 15 October, followed by a change in central leadership.',
+  'Октябрдагы нааразылыктардан кийин парламенттик шайлоонун жыйынтыгы жокко чыгарылган. 15-октябрда Сооронбай Жээнбеков кызматтан кеткен. Борбордук мамлекеттик органдардын жетекчилиги алмашкан.']},
+ {from:2021,to:2025,sources:['constitution','election2021'],text:[
+  '10 января 2021 года избиратели поддержали президентскую форму правления. На референдуме 11 апреля одобрена новая Конституция, усилившая полномочия президента.',
+  'On 10 January 2021 voters supported a presidential system. The referendum of 11 April approved a new Constitution strengthening presidential powers.',
+  '2021-жылдын 10-январында шайлоочулар президенттик башкарууну колдогон. 11-апрелдеги референдумда президенттин ыйгарым укуктарын күчөткөн жаңы Конституция жактырылган.']},
+ {from:2025,to:2026,sources:['tajik','tripoint'],text:[
+  '13 марта подписан договор о кыргызско-таджикской государственной границе. 31 марта в Худжанде Кыргызстан, Таджикистан и Узбекистан заключили договор о точке стыка трёх границ.',
+  'The Kyrgyz–Tajik state-border treaty was signed on 13 March. On 31 March in Khujand, Kyrgyzstan, Tajikistan and Uzbekistan concluded a treaty on their border tripoint.',
+  '13-мартта кыргыз-тажик мамлекеттик чек арасы жөнүндө келишимге кол коюлган. 31-мартта Хожентте Кыргызстан, Тажикстан жана Өзбекстан үч чек аранын кесилишкен чекити жөнүндө келишим түзгөн.']},
+ {from:2026,to:2027,sources:['november'],text:[
+  'На 29 ноября 2026 года продолжается подготовка президентских выборов. 27 ноября «Кабар» сообщил о сборе подписей в поддержку кандидатов.',
+  'As of 29 November 2026 preparations for the presidential election are under way. On 27 November Kabar reported collection of signatures supporting candidates.',
+  '2026-жылдын 29-ноябрына карата президенттик шайлоого даярдык жүрүп жатат. 27-ноябрда «Кабар» талапкерлерди колдогон кол тамгалар чогултулуп жатканын билдирген.']}
+];
+function applyPoliticalPeriods(world){
+ const country=world.entries.find(e=>e.id==='late-kyrgyz-tianshan');
+ if(!country)throw Error('Missing Kyrgyz Republic entry');
+ if(country.phases.some(p=>p.modernReviewed))return;
+ const baseline=country.phases.find(p=>p.from===2011&&p.to===2027);
+ if(!baseline)throw Error('Unexpected modern Kyrgyz period');
+ const phases=politicalPeriods.map(p=>{
+  const period=String(p.from)+(p.to>p.from+1?'–'+(p.to-1):'');
+  const result={...structuredClone(baseline),...structuredClone(p),sources:p.sources.map(id=>'ky-modern-'+id),period:[period,period,period],modernReviewed:true};
+  delete result.historicalContext;return result;
+ });
+ country.phases.splice(country.phases.indexOf(baseline),1,...phases);
+ const areas=world.areas.filter(a=>a.entry===country.id&&a.from===2011&&a.to===2027);
+ if(areas.length!==1)throw Error('Unexpected modern Kyrgyz geometry');
+ const area=areas[0],replacements=phases.map(p=>({...structuredClone(area),id:country.id+'-'+p.from,from:p.from,to:p.to,title:p.title,text:p.text,sources:[...new Set([...area.sources,...p.sources])],modernReviewed:true}));
+ world.areas.splice(world.areas.indexOf(area),1,...replacements);
+}
 function applyWorld(world){
  for(const [id,s]of Object.entries(sources))world.sources['ky-modern-'+id]={title:s.title};
  for(const e of events)if(!world.events.some(x=>x.id===e.id))world.events.push(structuredClone(e));
+ applyPoliticalPeriods(world);
  return world;
 }
 function applyStudy(lessons,world){
@@ -140,4 +181,4 @@ function applyStudy(lessons,world){
  }
  return lessons;
 }
-module.exports={reviewedThrough,sources,places,events,applyWorld,applyStudy};
+module.exports={reviewedThrough,sources,places,events,politicalPeriods,applyWorld,applyStudy};
