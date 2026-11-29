@@ -19,7 +19,7 @@ for(const e of catalog.lessons){
  assert(!e.polygons&&!e.border,'No invented tribal boundaries '+e.id);
 }
 assert(ids.size>=100,'Retain earlier reviewed history, not just new cards');
-assert.equal(catalog.chapters.length,11);
+assert.equal(catalog.chapters.length,14);
 for(const c of catalog.chapters){
  translated(c.title,c.id);translated(c.intro,c.id);assert(c.lessons.length);
  assert.equal(new Set(c.lessons).size,c.lessons.length);

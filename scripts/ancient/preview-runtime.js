@@ -246,6 +246,9 @@
  // buttons after this runtime has initialised.
  renderYear=function(value){
   let target=Number(value);if(target===0)target=year<0?1:-1;if(!cal.valid(target))return;target=Math.max(catalog.range.min,Math.min(TIMELINE_MAX,target));
+  // The same request token governs ancient and modern years, including a
+  // language change while a new period's geometry is still being fetched.
+  if(window.CHRONOGRAPH_LOADER&&!window.CHRONOGRAPH_LOADER.show(target,renderYear))return;
   clearTextPlace();clearContinuitySelection();const ancient=target<610;document.body.classList.toggle('ancient-mode',ancient);
   if(!ancient){for(const id of ['mapYear','timelineYear','mapAh','timelineAh']){delete $(id).dataset.localeOwned;$(id).removeAttribute('aria-label');}baseRender(target);renderControls();draw();syncRange();return;}
   if(typeof mapTransitionCleanup==='function')mapTransitionCleanup();selectedEmpire=null;year=target;
@@ -258,7 +261,7 @@
  const continuityYears=[...new Set(continuity.supplement.records.flatMap(r=>[r.from,r.to+1]))].sort((a,b)=>a-b);
  nextPlaybackYear=function(y){if(y>=610){const target=baseNext(y),next=continuityYears.find(v=>v>y);return next!==undefined&&next<target?next:target;}let step=y<-100000?10000:y<-20000?2000:y<-7000?500:y<-1000?100:y<1?25:y<500?10:1;let target=Math.min(610,cal.add(y,step));const next=catalog.milestones.find(v=>v>y);if(next!==undefined&&next<target)target=next;return target;};
  function ticks(){entrance.textContent=cal.format(catalog.range.min,language)+' · '+loc(['Ранние люди','Early humans','Алгачкы адамдар']);$('ticks').replaceChildren();for(const y of [catalog.range.min,-100000,-20000,-7000,1,1300,TIMELINE_MAX]){const e=make('span','tick-label',cal.format(y,language));e.style.left=(scale.toPosition(y)/100000)+'%';$('ticks').append(e);}const hint=document.querySelector('.timeline-hint');if(hint){hint.dataset.localeOwned='true';hint.textContent=cal.format(catalog.range.min,language)+' — '+cal.format(TIMELINE_MAX,language);}}
-  localeSelect.addEventListener('change',()=>{renderYear(year);ticks();if($('modal').classList.contains('show')){if(deepModalMode)showOrigins(deepModalMode,deepProfile);else if(historyTopic==='china')showChina();else if(historyTopic==='kyrgyz')showKyrgyz();}});
+  localeSelect.addEventListener('change',()=>{renderYear(window.CHRONOGRAPH_LOADER?.pendingYear??year);ticks();if($('modal').classList.contains('show')){if(deepModalMode)showOrigins(deepModalMode,deepProfile);else if(historyTopic==='china')showChina();else if(historyTopic==='kyrgyz')showKyrgyz();}});
  $('modalClose').addEventListener('click',()=>{deepModalMode=null;historyTopic=null;if($('modalBody').dataset.ancientOwned){delete $('modalBody').dataset.ancientOwned;delete $('modalBody').dataset.localeOwned;}});
  // Use the original address: other modules may already have saved their initial year.
  const incoming=cal.parse(stateParams.get('year'));

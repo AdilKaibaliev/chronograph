@@ -1,6 +1,6 @@
 // Date-aware geometry loading. Metadata stays available to searches and lessons.
 (function startAtlas(manifest,runtimes){
- const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false;
+ const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
  function hydrate(v){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k]);return v;}
  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;
  const labels=lang==='ru'?['Загрузка карты…','Не удалось загрузить карту. Повторить']:lang==='ky'?['Карта жүктөлүүдө…','Карта жүктөлгөн жок. Кайра аракет кылуу']:['Loading the map…','Unable to load the map. Retry'];
@@ -16,7 +16,7 @@
  function busy(){status.hidden=false;status.disabled=true;status.textContent=labels[0];document.body.setAttribute('aria-busy','true');}
  function done(){status.hidden=true;document.body.removeAttribute('aria-busy');}
  function fail(retry){status.disabled=false;status.textContent=labels[1];status.onclick=retry;document.body.removeAttribute('aria-busy');}
- const api={show(y,render){const token=++intent;y=Number(y);if(needed(y).every(c=>loaded.has(c.url))){done();return true;}busy();ensure(y).then(()=>{if(token!==intent)return;done();render(y);}).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});return false;}};
+ const api={get pendingYear(){return pendingYear;},show(y,render){const token=++intent;y=Number(y);if(needed(y).every(c=>loaded.has(c.url))){pendingYear=null;done();return true;}pendingYear=y;busy();ensure(y).then(()=>{if(token!==intent)return;pendingYear=null;done();render(y);}).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});return false;}};
  window.CHRONOGRAPH_LOADER=api;
  const scripts=new Map();
  function script(src){if(scripts.has(src))return scripts.get(src);const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{scripts.delete(src);s.remove();reject(Error('Map script unavailable'));};document.body.append(s);});scripts.set(src,p);return p;}

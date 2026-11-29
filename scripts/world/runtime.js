@@ -48,7 +48,7 @@ const wl=values=>(NARRATIVE_EDITS[values[0]]||values)[supportedLanguages.indexOf
 const worldState={region:WORLD_HISTORY.regions.some(r=>r.id===stateParams.get('world'))?stateParams.get('world'):'all',selected:stateParams.get('wplace')||'',area:stateParams.get('wterritory')||'',mode:['timeline','study'].includes(stateParams.get('wview'))?stateParams.get('wview'):'overview',event:stateParams.get('wevent')||'',type:'all',century:'all',search:'',studySearch:'',filters:!stateParams.has('wevent')};
 const we=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const worldExplorer=we('section','world-explorer');worldExplorer.id='worldExplorer';worldExplorer.dataset.localeOwned='true';
-worldExplorer.innerHTML='<header class="world-header"><div class="world-heading"><h3 id="worldHeading"></h3><span id="worldCurrentYear"></span></div><form id="worldYearForm"><label class="world-sr" for="worldRegionSelect" id="worldRegionLabel"></label><select id="worldRegionSelect"></select><label class="world-sr" for="worldYearInput" id="worldYearLabel"></label><input id="worldYearInput" type="number" min="610" max="2026" step="1" required><button id="worldYearApply" type="submit"></button></form><p id="worldScope"></p></header><p class="world-legend" id="worldLegend"></p><div id="worldCards"></div><p class="world-dating" id="worldDating"></p>';
+worldExplorer.innerHTML='<header class="world-header"><div class="world-heading"><h3 id="worldHeading"></h3><span id="worldCurrentYear"></span></div><form id="worldYearForm"><label class="world-sr" for="worldRegionSelect" id="worldRegionLabel"></label><select id="worldRegionSelect"></select><label class="world-sr" for="worldYearInput" id="worldYearLabel"></label><input id="worldYearInput" type="number" min="610" max="2026" step="1" required><button id="worldYearApply" type="submit"></button></form><p id="worldScope"></p></header><div class="world-legend" id="worldLegend"></div><div id="worldCards"></div><p class="world-dating" id="worldDating"></p>';
 $('bottomGrid').prepend(worldExplorer);
 const worldModes=we('div','world-modes');worldModes.setAttribute('role','group');
 for(const [value,key] of [['overview','overview'],['timeline','chronology'],['study','study']]){const b=we('button');b.type='button';b.dataset.worldMode=value;b.dataset.worldLabel=key;b.onclick=()=>{worldState.mode=value;worldState.area='';worldState.event='';renderWorldHistory();$('panel-compare').scrollTop=0;queueLocationSave();};worldModes.append(b);}worldExplorer.querySelector('header').append(worldModes);
@@ -142,7 +142,7 @@ function renderWorldControls(){
  const region=WORLD_HISTORY.regions.find(r=>r.id===worldState.region);
  const count=worldHistory.at(year,worldState.region).length+worldBasePolities().length;
  $('worldScope').textContent=(region?wl(region.scope):wt('range'))+' · '+wt('active')+': '+count;
- $('worldLegend').textContent=wt('legend');$('worldDating').textContent=wt('dating')+' '+wt('geography');
+ const key=$('worldLegend');if(key.dataset.language!==language){key.replaceChildren(createTerritoryKey());key.dataset.language=language;}$('worldDating').textContent=wt('dating')+' '+wt('geography');
  worldButton.textContent=wt('explore');worldButton.title=wt('title');worldButton.setAttribute('aria-controls','panel-compare');
  eurasiaSummary.textContent=year>=1300?wl(['Евразия · события и мировой контекст','Eurasia · events and world context','Евразия · окуялар жана дүйнөлүк контекст']):wt('eurasia');
  worldEurasia.hidden=!['all','eurasia'].includes(worldState.region);if(worldState.region==='eurasia')worldEurasia.open=true;
@@ -186,7 +186,7 @@ function updateWorldCaption(){
 }
 function appendWorldSources(parent,ids,base=false){
  const details=we('details','world-source');details.append(we('summary','',wt('sources')));
- for(const id of ids)details.append(we('p','',WORLD_HISTORY.sources[id].title));
+ const list=we('ol','');for(const title of new Set(ids.map(id=>WORLD_HISTORY.sources[id].title)))list.append(we('li','',title));details.append(list);
  if(base){const b=we('button','world-source-button',wt('baseSources'));b.type='button';b.onclick=()=>switchPanel('sources');details.append(b);}parent.append(details);
 }
 const worldCardPage={},worldChronologyPage={};
@@ -361,12 +361,23 @@ function updateWorldMarkerScale(){
  updateAtlasPlaceLabels(metrics,occupied);
  for(const g of markers)if(!g.classList.contains('world-comparison-place'))layoutMarker(g,territoryLabels.entries);
 }
+function createTerritoryKey(){
+ const key=we('details','territory-reading-key');key.append(we('summary','',wl(['Обозначения территорий','Territory symbols','Аймактардын белгилери'])));
+ const rows=[
+ ['domain',['Владения','Domains','Ээликтер'],['Политическая власть; статус указан в карточке.','Political authority; the card identifies its status.','Саясий бийлик; макамы карточкада көрсөтүлгөн.']],
+ ['influence',['Влияние','Influence','Таасир'],['Область влияния или зависимости.','An area of influence or dependency.','Таасир же көз карандылык аймагы.']],
+ ['occupation',['Оккупация','Occupation','Оккупация'],['Военный контроль в указанный период.','Military control during the stated period.','Көрсөтүлгөн мезгилдеги аскердик көзөмөл.']],
+ ['settlement',['Культура и расселение','Culture and settlement','Маданият жана жайгашуу'],['Район проживания или культурная область; не государственная граница.','Settlement or cultural region; not a state border.','Жашоо же маданий аймак; мамлекеттик чек ара эмес.']],
+ ['overlap',['Пересечение реконструкций','Overlapping reconstructions','Реконструкциялардын кесилиши'],['Точечный участок открывает сведения об обоих контурах.','The dotted area opens information about both outlines.','Чекиттүү аймак эки контур тууралуу маалыматты ачат.']]
+ ];
+ const list=we('ul','');for(const [kind,title,text]of rows){const li=we('li',''),swatch=we('span','territory-key-swatch '+kind);swatch.setAttribute('aria-hidden','true');const words=we('span','');words.append(we('strong','',wl(title)),we('small','',wl(text)));li.append(swatch,words);list.append(li);}key.append(list);return key;
+}
 function renderWorldSources(){
  worldSources.replaceChildren(we('h4','',wt('title')));
  for(const s of Object.values(WORLD_HISTORY.sources))worldSources.append(we('p','world-source-title',s.title));
 }
 function renderWorldLegend(){
- worldMapLegend.replaceChildren();
+ worldMapLegend.replaceChildren(createTerritoryKey());
  const areas=worldHistory.mapAreasAt(year);
  const regions=[...WORLD_HISTORY.regions].sort((a,b)=>Number(b.id===worldState.region)-Number(a.id===worldState.region));
  for(const region of regions){

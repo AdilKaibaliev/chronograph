@@ -13,4 +13,23 @@ function createKyrgyzStudy(catalog){
  const placesAt=year=>{const groups=new Map();for(const e of at(year))for(const [coord,label]of e.mapPlaces){const key=coord.join(',');let group=groups.get(key);if(!group){group={coord,label,lessons:[]};groups.set(key,group);}if(!group.lessons.some(x=>x.id===e.id))group.lessons.push(e);}return [...groups.values()];};
  return {list,neighbour,nearest,activeAt,at,placesAt,record:id=>records.get(id)||null,chapter:id=>chapters.get(id)||chapters.get('all')};
 }
+// A parallel reading always uses the selected year; phase endpoints are exclusive.
+createKyrgyzStudy.contextAt=function(world,ancient,year){
+ const local=e=>e.kyrgyz||e.kyrgyzHistory||/^(ky-|kyrgyz-)/.test(e.id)||(e.sources||[]).some(s=>/^kyrgyz-stage-/.test(s))||e.coord?.[0]>=69&&e.coord[0]<=81&&e.coord[1]>=39&&e.coord[1]<=44;
+ const cite=(ids,book)=>[...new Set((ids||[]).map(id=>book[id]?.title).filter(Boolean))];
+ const rows=[];
+ if(year<610){
+  for(const e of ancient.records)if(e.from<=year&&year<e.to&&!local(e)&&e.coord)rows.push({...e,contextType:'period',sources:cite(e.sources,ancient.sources)});
+ }else{
+  for(const e of world.events)if(e.year===year&&!local(e)&&e.coord)rows.push({...e,contextType:'event',sources:cite(e.sources,world.sources)});
+  for(const e of world.entries)if(!local(e)){
+   const p=e.phases.find(p=>p.from<=year&&year<p.to);
+   if(p&&(p.coord||e.coord))rows.push({...p,id:'period-'+e.id,region:e.region,coord:p.coord||e.coord,placeTitle:e.name,title:p.title||e.name,contextType:'period',sources:cite(p.sources,world.sources)});
+  }
+ }
+ const picked=[],regions=new Set();
+ for(const e of rows)if(!regions.has(e.region)&&e.sources.length){picked.push(e);regions.add(e.region);if(picked.length===4)break;}
+ for(const e of rows)if(picked.length<4&&!picked.includes(e)&&e.sources.length)picked.push(e);
+ return picked;
+};
 if(typeof module!=='undefined')module.exports={createKyrgyzStudy};

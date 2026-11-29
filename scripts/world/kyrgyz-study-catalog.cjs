@@ -63,5 +63,9 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
   chapter('battles',['Сражения и походы','Battles and campaigns','Салгылаштар жана жортуулдар'],['Места столкновений, участники и результаты.','Encounter locations, participants and outcomes.','Кагылышуу жерлери, катышуучулар жана жыйынтыктар.'],e=>e.kind==='war'),
   chapter('culture',['Хозяйство, связи и культура','Livelihoods, connections and culture','Чарба, байланыштар жана маданият'],['Караванные дороги, посольства, скотоводство и эпос.','Caravan roads, embassies, pastoralism and epic traditions.','Кербен жолдору, элчиликтер, мал чарбачылыгы жана эпос.'],e=>['economy','diplomacy','culture'].includes(e.kind)&&!e.tribal)
  ];
- return {version:1,chapters,lessons};
+ const guided=require('./kyrgyz-guided-routes.cjs');
+ for(const route of guided)for(const id of route.lessons)if(!lessons.some(e=>e.id===id))throw new Error('Missing guided lesson: '+id);
+ find(1916).sources.push('Гульзада Абдалиева. «Память об Уркуне, женские судьбы». В сборнике: Женские судьбы. Бишкек, 2024. С. 46–49.');
+ chapters.splice(1,0,...guided);
+ return {version:2,chapters,lessons};
 };
