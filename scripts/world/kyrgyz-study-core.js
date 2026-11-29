@@ -9,7 +9,7 @@ function createKyrgyzStudy(catalog){
  const nearest=(chapter,year)=>list(chapter).slice().sort((a,b)=>Math.abs(a.year-year)-Math.abs(b.year-year)||a.year-b.year)[0]||null;
  const activeAt=(id,year)=>{const e=records.get(id);return !!e&&e.from<=year&&year<=e.to;};
  let cachedYear=null,cachedActive=[];
- const at=year=>{if(year!==cachedYear){cachedYear=year;cachedActive=catalog.lessons.filter(e=>e.from<=year&&year<=e.to).sort((a,b)=>Number(!!a.background)-Number(!!b.background)||(a.to-a.from)-(b.to-b.from));}return cachedActive;};
+ const at=year=>{if(year!==cachedYear){cachedYear=year;cachedActive=catalog.lessons.filter(e=>e.from<=year&&year<=e.to).sort((a,b)=>Number(!!a.background)-Number(!!b.background)||Number(!!b.modernHistory)-Number(!!a.modernHistory)||(a.modernHistory&&b.modernHistory?a.date.localeCompare(b.date):0)||(a.to-a.from)-(b.to-b.from));}return cachedActive;};
  const placesAt=year=>{const groups=new Map();for(const e of at(year))for(const [coord,label]of e.mapPlaces){const key=coord.join(',');let group=groups.get(key);if(!group){group={coord,label,lessons:[]};groups.set(key,group);}if(!group.lessons.some(x=>x.id===e.id))group.lessons.push(e);}return [...groups.values()];};
  return {list,neighbour,nearest,activeAt,at,placesAt,record:id=>records.get(id)||null,chapter:id=>chapters.get(id)||chapters.get('all')};
 }
@@ -60,4 +60,21 @@ createKyrgyzStudy.fullDate=function(iso,language){
  const month=(months[language]||months.en)[m-1];
  return language==='ky'?y+'-жылдын '+d+'-'+month:language==='ru'?d+' '+month+' '+y+' года':d+' '+month+' '+y;
 };
+createKyrgyzStudy.eventDate=function(e,language){
+ if(e.periodLabel)return e.periodLabel[{ru:0,en:1,ky:2}[language]??1];
+ const start=this.fullDate(e.date,language);if(!start)return null;
+ const end=e.endDate!==e.date&&this.fullDate(e.endDate,language);
+ return start+(end?' — '+end:'');
+};
+// Small fixed-size SVG symbols. Neither their circles nor their colour encode
+// a territorial claim; dates and participants live in the linked event record.
+createKyrgyzStudy.eventStyles={
+ protest:{label:['Протест','Protest','Нааразылык'],color:'#765125',path:'M-6-2L-2-2L5-6V5L-2 1H-6ZM-3 1L-1 6H1L0 2M7-3L9-4M7 2L9 3'},
+ clash:{label:['Столкновение','Clash','Кагылышуу'],color:'#9b3b30',path:'M-6-6L4 4M6-6L-4 4M-6-6L-5-2M-6-6L-2-5M6-6L5-2M6-6L2-5M1 5L5 1M-1 5L-5 1M4 4L7 7M-4 4L-7 7'},
+ control:{label:['Власть и контроль','Authority and control','Бийлик жана көзөмөл'],color:'#7b482d',path:'M-4 7V-7M-4-6H6L4-2L6 2H-4'},
+ vote:{label:['Выборы и референдумы','Elections and referendums','Шайлоо жана референдум'],color:'#315c7b',path:'M-6-1H-3M3-1H6V7H-6V-1M-3 2H3M-3-6L-1-4L3-8M-4-8H4V0H-4Z'},
+ treaty:{label:['Соглашение','Agreement','Келишим'],color:'#2c6759',path:'M-6-7H3L6-4V7H-6ZM2-7V-3H6M-3 0H3M-3 3L-1 5L3 1'},
+ constitution:{label:['Закон и Конституция','Law and Constitution','Мыйзам жана Конституция'],color:'#615178',path:'M-6-7H3L6-4V7H-6ZM2-7V-3H6M-3-1H2M-3 2H3M-3 5H1'}
+};
+createKyrgyzStudy.eventStyle=type=>createKyrgyzStudy.eventStyles[type]||null;
 if(typeof module!=='undefined')module.exports={createKyrgyzStudy};

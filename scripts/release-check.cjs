@@ -80,6 +80,7 @@ const checks = [
   'scripts/world/border-review-test.cjs',
   'scripts/world/kyrgyz-test.cjs',
   'scripts/world/kyrgyz-study-test.cjs',
+  'scripts/world/kyrgyz-modern-test.cjs',
   'scripts/world/kyrgyz-education-test.cjs',
   'scripts/world/kyrgyz-movement-test.cjs',
   'scripts/world/tian-shan-review-test.cjs',

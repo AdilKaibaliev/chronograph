@@ -18,7 +18,7 @@
   mapCard.style.setProperty('--kyrgyz-study-key-bottom',bottom+'px');
  };
  const keyResize=new ResizeObserver(stackKeys);for(const item of [mapCard,paleo,layers,scope])if(item)keyResize.observe(item);stackKeys();
- const date=e=>e.periodLabel?wl(e.periodLabel):(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));
+ const date=e=>createKyrgyzStudy.eventDate(e,language)||(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));
  const current=()=>state.open&&course.activeAt(state.selected,year)?course.record(state.selected):null;
  let resizing=0,renderedYear=null;
  function scheduleLabels(){if(!resizing)resizing=requestAnimationFrame(()=>{resizing=0;layoutLabels();});}
@@ -48,8 +48,8 @@
   map.replaceChildren();const e=current(),visible=e&&!$('panel-compare').hidden&&!document.body.classList.contains('future-mode');key.hidden=!visible;
   if(!visible)return;
   const sn=(tag,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
-  const color=e.transport==='flight'?'#25647c':e.kind==='war'?'#a24030':e.kind==='migration'?'#976017':'#316b5a';map.style.setProperty('--study-color',color);
-  key.replaceChildren(make('span','',t('region')));
+  const symbol=createKyrgyzStudy.eventStyle(e.eventSymbol),color=symbol?.color||(e.transport==='flight'?'#25647c':e.kind==='war'?'#a24030':e.kind==='migration'?'#976017':'#316b5a');map.style.setProperty('--study-color',color);
+  key.replaceChildren(make('span','',symbol?wl(symbol.label)+' · '+date(e):t('region')));
   const routes=(e.routes||[e.route]).filter(r=>r?.length>1);
   if(routes.length){
    const defs=sn('defs'),arrow=sn('marker',{id:'kyrgyzStudyArrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:color}));defs.append(arrow);map.append(defs);
@@ -64,7 +64,7 @@
   e.mapPlaces.forEach(([coord,name],i)=>{
    const [x,y]=project(coord),g=sn('g',{class:'kyrgyz-study-pin',transform:'translate('+x+' '+y+')','data-study-pin':i,'data-px':x,'data-py':y,role:'button',tabindex:0,'aria-label':(i+1)+'. '+wl(name)}),inner=sn('g'),title=sn('title');
    g.dataset.placeName=wl(name);if(e.regional)inner.append(sn('circle',{r:20,class:'kyrgyz-study-region'}));
-   const dot=sn('circle',{r:9,class:'kyrgyz-study-dot'}),number=sn('text',{'text-anchor':'middle',y:3.5,class:'kyrgyz-study-number'}),label=sn('text',{class:'kyrgyz-study-place-name'});number.textContent=i+1;label.textContent=wl(name);title.textContent=wl(name);inner.append(dot,number,label);g.append(inner,title);
+   const dot=sn('circle',{r:symbol?11:9,class:'kyrgyz-study-dot'}),number=sn('text',{'text-anchor':'middle',y:3.5,class:'kyrgyz-study-number'}),label=sn('text',{class:'kyrgyz-study-place-name'});number.textContent=i+1;label.textContent=wl(name);title.textContent=wl(name)+(symbol?' · '+wl(symbol.label)+' · '+date(e):'');inner.append(dot,symbol?sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}):number,label);g.setAttribute('aria-label',title.textContent);g.dataset.eventSymbol=e.eventSymbol||'';g.append(inner,title);
    g.addEventListener('pointerdown',ev=>ev.stopPropagation());g.onclick=()=>focusPlace(i);g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.stopPropagation();focusPlace(i);}};map.append(g);
   });
   if(!e.mapPlaces.length)key.replaceChildren(make('span','',t('noPlace')));layoutLabels();
@@ -97,7 +97,7 @@
   input.oninput=()=>{state.query=input.value;fill();};contents.append(input,items);fill();panel.append(contents);
   const article=make('article','kyrgyz-study-article');article.setAttribute('aria-live','polite');
   if(chapter.guided){const guide=make('section','kyrgyz-guided-intro');guide.append(make('small','',wl(['Учебный маршрут · около ','Learning route · about ','Окуу багыты · болжол менен '])+chapter.minutes+wl([' минут',' minutes',' мүнөт'])));panel.append(guide);}
-  if(e){article.append(make('div','kyrgyz-study-meta',wl(kinds[e.kind]||kinds.culture)+' · '+date(e)));const title=make('h3','',wl(e.title));title.tabIndex=-1;article.append(title,make('p','',wl(e.text)));
+  if(e){article.append(make('div','kyrgyz-study-meta',wl(createKyrgyzStudy.eventStyle(e.eventSymbol)?.label||kinds[e.kind]||kinds.culture)+' · '+date(e)));const title=make('h3','',wl(e.title));title.tabIndex=-1;article.append(title,make('p','',wl(e.text)));
    const prompt=chapter.prompts?.[chapter.lessons.indexOf(e.id)];if(prompt){const task=make('section','kyrgyz-guided-task');task.append(make('h4','',wl(['Исследуйте карту','Explore the map','Картаны изилдеңиз'])),make('p','',wl(prompt)));article.append(task);}
    if(e.geographyNote)article.append(make('p','kyrgyz-study-geography',wl(e.geographyNote)));
    const concurrent=make('section','kyrgyz-concurrent');concurrent.id='kyrgyzConcurrent';article.append(concurrent);
@@ -108,7 +108,7 @@
    if(e.question&&e.answer){const exercise=make('section','kyrgyz-study-question');exercise.dataset.episodeQuestion=e.id;exercise.append(make('h4','',t('question')),make('p','',wl(e.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(e.answer)));exercise.append(answer);article.append(exercise);}
   }else article.append(make('h3','',wl(['Кыргызстан в выбранном году','Kyrgyzstan in the selected year','Тандалган жылдагы Кыргызстан'])));panel.append(article);
   const active=course.at(year).filter(x=>x.id!==state.selected&&x.mapPlaces.some(p=>p[0][0]>=69&&p[0][0]<=81&&p[0][1]>=39&&p[0][1]<=44));
-  if(active.length){const nearby=make('section','kyrgyz-local');nearby.id='kyrgyzSameYear';nearby.append(make('h4','',wl(['Другие места и события этого года','Other places and events this year','Ушул жылдагы башка жерлер жана окуялар'])));const entries=make('div','kyrgyz-local-list');for(const item of active){const b=button(wl(item.title),()=>choose(item.id,false,true));b.dataset.sameYearEpisode=item.id;entries.append(b);}nearby.append(entries);panel.append(nearby);}
+  if(active.length){const nearby=make('section','kyrgyz-local');nearby.id='kyrgyzSameYear';nearby.append(make('h4','',wl(['Другие места и события этого года','Other places and events this year','Ушул жылдагы башка жерлер жана окуялар'])));const entries=make('div','kyrgyz-local-list');for(const item of active){const b=button(wl(item.title),()=>choose(item.id,false,true));b.dataset.sameYearEpisode=item.id;b.append(make('small','',date(item)));entries.append(b);}nearby.append(entries);panel.append(nearby);}
   if(!e){const concurrent=make('section','kyrgyz-concurrent');concurrent.id='kyrgyzConcurrent';article.append(concurrent);}document.dispatchEvent(new Event('kyrgyz-context-change'));
   if(chapter.question){const question=make('section','kyrgyz-study-question');question.append(make('h4','',t('question')),make('p','',wl(chapter.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(chapter.answer)));question.append(answer);panel.append(question);}
  }

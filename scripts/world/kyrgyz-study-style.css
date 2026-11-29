@@ -43,6 +43,7 @@
 .kyrgyz-study-route{fill:none;stroke:var(--study-color);stroke-width:2.5;stroke-dasharray:7 5;vector-effect:non-scaling-stroke;pointer-events:none}
 .kyrgyz-study-region{fill:#c49e4540;stroke:var(--study-color);stroke-width:1;stroke-dasharray:3 3}
 .kyrgyz-study-dot{fill:var(--study-color);stroke:#fff7de;stroke-width:1.5}
+.kyrgyz-event-icon{fill:none;stroke:#fff7e5;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .kyrgyz-study-pin{cursor:pointer}
 .kyrgyz-study-pin:focus{outline:none}
 .kyrgyz-study-pin:focus .kyrgyz-study-dot{stroke:#151c21;stroke-width:3}

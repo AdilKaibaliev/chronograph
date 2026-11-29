@@ -44,7 +44,8 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  find(1987).mapPlaces=[[[43.284,39.193],['Улу-Памир · район Эрджиш, провинция Ван','Ulupamir · Erciş district, Van province','Улупамир · Эржиш району, Ван облусу']]];
  find(1987).mapScale=16;
  require('./classroom-world.cjs').applyStudy(lessons,world);
- lessons.sort((a,b)=>a.year-b.year||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
+ require('./kyrgyz-modern.cjs').applyStudy(lessons,world);
+ lessons.sort((a,b)=>a.year-b.year||(a.modernHistory&&b.modernHistory?a.date.localeCompare(b.date):0)||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
  const chapter=(id,title,intro,filter,question,answer)=>({id,title,intro,lessons:lessons.filter(filter).map(e=>e.id),question,answer});
  const chapters=[
   chapter('all',['Вся история кыргызов','All Kyrgyz history','Кыргыз тарыхы толугу менен'],['Свидетельства, общества и события на общей шкале времени.','Accounts, communities and events on the common timeline.','Жалпы убакыт тилкесиндеги маалыматтар, коомдор жана окуялар.'],()=>true),
@@ -68,5 +69,14 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  for(const route of guided)for(const id of route.lessons)if(!lessons.some(e=>e.id===id))throw new Error('Missing guided lesson: '+id);
  find(1916).sources.push('Гульзада Абдалиева. «Память об Уркуне, женские судьбы». В сборнике: Женские судьбы. Бишкек, 2024. С. 46–49.');
  chapters.splice(1,0,...guided);
- return {version:2,chapters,lessons};
+ chapters.splice(5,0,chapter('modern-kyrgyzstan',['Кыргызстан · 1991–2026','Kyrgyzstan · 1991–2026','Кыргызстан · 1991–2026'],
+ ['Политические перемены, столкновения и пограничные соглашения. Даты — по 29 ноября 2026 года. Значки показывают места событий; заливка — государственную принадлежность.',
+  'Political changes, clashes and border agreements through 29 November 2026. Icons locate events; territorial fills show state affiliation.',
+  '2026-жылдын 29-ноябрына чейинки саясий өзгөрүүлөр, кагылышуулар жана чек ара келишимдери. Белгилер окуялардын жерлерин, боёк мамлекеттик таандыктыкты көрсөтөт.'],
+ e=>e.modernHistory||['ky-school-independence','ky-school-constitution-som','ky-school-batken-conflict'].includes(e.id),
+ ['Означает ли смена власти распад государства?','Does a change of government mean the state has broken up?','Бийликтин алмашуусу мамлекеттин бөлүнүшүн билдиреби?'],
+ ['Нет. События 2005, 2010 и 2020 годов изменили центральную власть Кыргызстана. Временное занятие зданий и местные столкновения не превращали области в отдельные государства.',
+  'No. The events of 2005, 2010 and 2020 changed Kyrgyzstan’s central government. Temporary building occupations and local clashes did not turn provinces into separate states.',
+  'Жок. 2005, 2010 жана 2020-жылдардагы окуялар Кыргызстандын борбордук бийлигин өзгөрткөн. Имараттардын убактылуу ээлениши жана жергиликтүү кагылышуулар облустарды өзүнчө мамлекеттерге айланткан эмес.']));
+ return {version:2,reviewedThrough:require('./kyrgyz-modern.cjs').reviewedThrough,chapters,lessons};
 };

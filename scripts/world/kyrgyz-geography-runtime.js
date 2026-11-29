@@ -11,7 +11,7 @@
  let frame=0,timer=0,lastSignature='',lastGroups=[],lastYear=null;
  const open=id=>document.dispatchEvent(new CustomEvent('kyrgyz-open-episode',{detail:{id}}));
  const button=(text,fn)=>{const b=node('button','',text);b.type='button';b.onclick=fn;return b;};
- function date(e){return e.periodLabel?wl(e.periodLabel):(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));}
+ function date(e){return createKyrgyzStudy.eventDate(e,language)||(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));}
  function groups(){if(lastYear!==year){lastYear=year;lastGroups=history.placesAt(year);}return lastGroups;}
  function visibleGroups(){const m=worldLabelMetrics();if(layerState.places===false||mapState.scale<3||document.body.classList.contains('future-mode'))return [];return groups().filter(g=>{const [x,y]=m.point(...project(g.coord));return x>12&&y>12&&x<m.width-12&&y<m.height-12;});}
  function draw(){
@@ -23,10 +23,12 @@
    lastSignature=signature;layer.replaceChildren();
    for(const g of visible){
     const [x,y]=project(g.coord),pin=document.createElementNS(svg.namespaceURI,'g'),inner=document.createElementNS(svg.namespaceURI,'g');pin.classList.add('kyrgyz-local-pin');pin.setAttribute('transform','translate('+x+' '+y+')');pin.dataset.px=x;pin.dataset.py=y;pin.dataset.localEpisodes=g.lessons.map(e=>e.id).join(' ');pin.setAttribute('role','button');pin.setAttribute('tabindex','0');
-    const name=wl(g.label),title=document.createElementNS(svg.namespaceURI,'title');title.textContent=name+' · '+g.lessons.map(e=>wl(e.title)).join('; ');pin.setAttribute('aria-label',title.textContent);
-    const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('r','5');
-    const label=document.createElementNS(svg.namespaceURI,'text');label.textContent=name.split(' · ')[0];label.setAttribute('x','9');label.setAttribute('y','4');
-    inner.append(dot,label);pin.append(inner,title);pin.onpointerdown=e=>e.stopPropagation();pin.onclick=()=>open(g.lessons[0].id);pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(g.lessons[0].id);}};layer.append(pin);
+    const first=g.lessons[0],symbol=createKyrgyzStudy.eventStyle(first.eventSymbol),name=wl(g.label),title=document.createElementNS(svg.namespaceURI,'title');title.textContent=name+' · '+g.lessons.map(e=>date(e)+': '+wl(e.title)).join('; ');pin.setAttribute('aria-label',title.textContent);pin.dataset.eventSymbol=first.eventSymbol||'';
+    const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('r',symbol?'10':'5');if(symbol)dot.style.fill=symbol.color;
+    const label=document.createElementNS(svg.namespaceURI,'text');label.classList.add('kyrgyz-local-place-name');label.textContent=name.split(' · ')[0];label.setAttribute('x',symbol?'15':'9');label.setAttribute('y','4');
+    inner.append(dot,label);
+    if(symbol){const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',symbol.path);path.setAttribute('class','kyrgyz-event-icon');inner.append(path);}
+    pin.append(inner,title);pin.onpointerdown=e=>e.stopPropagation();pin.onclick=()=>open(first.id);pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(first.id);}};layer.append(pin);
    }
   }
   // At world scale or outside Kyrgyz historical places there are no local labels.
@@ -37,7 +39,8 @@
   for(const pin of layer.children){
    pin.firstElementChild.setAttribute('transform','scale('+1/m.scale+')');const label=pin.querySelector('text'),[x,y]=m.point(+pin.dataset.px,+pin.dataset.py),w=worldLabelWidth(label.textContent,11)+10;label.style.display='none';
    if(mapState.scale<6)continue;
-   for(const [dx,dy,anchor]of [[9,4,'start'],[9,-14,'start'],[-9,4,'end'],[9,24,'start'],[-9,-14,'end']]){const left=x+dx-(anchor==='end'?w:0),rect=[left,y+dy-11,left+w,y+dy+4];if(rect[0]<6||rect[2]>m.width-6||rect[1]<6||rect[3]>m.height-6||occupied.some(a=>rect[0]<a[2]+3&&rect[2]>a[0]-3&&rect[1]<a[3]+2&&rect[3]>a[1]-2))continue;label.setAttribute('x',dx);label.setAttribute('y',dy);label.setAttribute('text-anchor',anchor);label.style.display='';occupied.push(rect);break;}
+   const offset=pin.dataset.eventSymbol?15:9;
+   for(const [dx,dy,anchor]of [[offset,4,'start'],[offset,-14,'start'],[-offset,4,'end'],[offset,24,'start'],[-offset,-14,'end']]){const left=x+dx-(anchor==='end'?w:0),rect=[left,y+dy-11,left+w,y+dy+4];if(rect[0]<6||rect[2]>m.width-6||rect[1]<6||rect[3]>m.height-6||occupied.some(a=>rect[0]<a[2]+3&&rect[2]>a[0]-3&&rect[1]<a[3]+2&&rect[3]>a[1]-2))continue;label.setAttribute('x',dx);label.setAttribute('y',dy);label.setAttribute('text-anchor',anchor);label.style.display='';occupied.push(rect);break;}
   }
  }
  function concurrent(){
@@ -80,7 +83,7 @@
  function render(){
   const visible=visibleGroups(),ids=new Set(visible.flatMap(g=>g.lessons.map(e=>e.id))),items=history.at(year).filter(e=>ids.has(e.id));
   panel.hidden=!items.length;panel.replaceChildren();
-  if(items.length){panel.append(node('h3','',t('local')),node('p','kyrgyz-local-date',ancientCalendar.format(year,language)));const list=node('div','kyrgyz-local-list');for(const e of items){const b=button(wl(e.title),()=>open(e.id));b.dataset.localEpisode=e.id;b.append(node('small','',date(e)));list.append(b);}panel.append(list);}
+  if(items.length){panel.append(node('h3','',t('local')),node('p','kyrgyz-local-date',ancientCalendar.format(year,language)));const list=node('div','kyrgyz-local-list');for(const e of items){const b=button(wl(e.title),()=>open(e.id)),symbol=createKyrgyzStudy.eventStyle(e.eventSymbol);b.dataset.localEpisode=e.id;b.append(node('small','',(symbol?wl(symbol.label)+' · ':'')+date(e)));list.append(b);}panel.append(list);}
   concurrent();queueLocationSave();
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(draw);clearTimeout(timer);timer=setTimeout(render,120);}
