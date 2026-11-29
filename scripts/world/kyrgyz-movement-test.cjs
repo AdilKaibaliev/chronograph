@@ -4,7 +4,7 @@ const {createKyrgyzStudy}=require('./kyrgyz-study-core.js'),html=fs.readFileSync
 class Node{
  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.style={setProperty:(k,v)=>{this.style[k]=v;}};const classes=new Set();this.classList={contains:k=>classes.has(k),toggle:(k,on)=>{if(on)classes.add(k);else classes.delete(k);},add:k=>classes.add(k)};}
  setAttribute(k,v){this.attrs[k]=String(v);if(k==='class')for(const s of v.split(' '))this.classList.add(s);}getAttribute(k){return this.attrs[k];}
- append(...n){this.children.push(...n);}insertBefore(n){this.children.push(n);}replaceChildren(...n){this.children=n;}
+ append(...n){this.children.push(...n);}prepend(n){this.children.unshift(n);}insertBefore(n){this.children.push(n);}replaceChildren(...n){this.children=n;}
  querySelectorAll(s){return this.children.flatMap(n=>[...(s.startsWith('.')&&n.classList.contains(s.slice(1))?[n]:[]),...n.querySelectorAll(s)]);}
  setPointerCapture(id){this.pointer=id;}hasPointerCapture(id){return this.pointer===id;}releasePointerCapture(){this.pointer=null;}
 }
@@ -38,6 +38,15 @@ for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-stu
  const paths=selectedMap.querySelectorAll('.kyrgyz-study-route');assert.equal(paths.length,count,'Selected-card route branches '+id);
  assert.equal(selectedKey.children.length,count?2:1,'One route legend per episode '+id);
  if(id==='witness-1982')assert(paths[0].attrs.d.includes(' Q'),'Air relocation lost its arc');
+}
+// Every older and modern episode has a meaningful symbol, with no generic dots.
+for(const episode of catalog.lessons){
+ selected=episode;selectedContext.draw();
+ const pins=selectedMap.querySelectorAll('.kyrgyz-study-pin'),icons=selectedMap.querySelectorAll('.kyrgyz-event-icon');
+ assert.equal(pins.length,episode.mapPlaces.length);
+ assert.equal(icons.length,pins.length,'Meaningful markers in '+episode.id);
+ assert(icons.every(n=>n.attrs.d===createKyrgyzStudy.markerStyle(episode).path));
+ assert.equal(selectedMap.querySelectorAll('.kyrgyz-marker-badge').length,pins.length);
 }
 // Modern event symbols use the same selected-card renderer as migration routes.
 for(const episode of catalog.lessons.filter(e=>e.eventSymbol)){

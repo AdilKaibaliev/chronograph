@@ -77,4 +77,19 @@ createKyrgyzStudy.eventStyles={
  constitution:{label:['Закон и Конституция','Law and Constitution','Мыйзам жана Конституция'],color:'#615178',path:'M-6-7H3L6-4V7H-6ZM2-7V-3H6M-3-1H2M-3 2H3M-3 5H1'}
 };
 createKyrgyzStudy.eventStyle=type=>createKyrgyzStudy.eventStyles[type]||null;
+// Semantic, language-independent glyphs also cover older source episodes.
+Object.assign(createKyrgyzStudy.eventStyles,{
+ migration:{label:['Переселение','Migration','Көчүү'],color:'#8a6029',path:'M-8 5H-3V-4H7M3-8L7-4L3 0'},
+ community:{label:['Кыргызская община','Kyrgyz community','Кыргыз жамааты'],color:'#665848',path:'M-2-5A2 2 0 1 0 2-5A2 2 0 1 0 -2-5M-4 7V2Q0-2 4 2V7ZM-8-3A1.5 1.5 0 1 0 -5-3A1.5 1.5 0 1 0 -8-3M5-3A1.5 1.5 0 1 0 8-3A1.5 1.5 0 1 0 5-3M-6 7H-8V2L-6 0M6 0L8 2V7H6'},
+ settlement:{label:['Поселение','Settlement','Конуш'],color:'#665848',path:'M-8-1L0-7L8-1M-6-2V7H6V-2M-2 7V2H2V7'},
+ record:{label:['Историческое свидетельство','Historical record','Тарыхый маалымат'],color:'#665848',path:'M0-5Q-4-8-8-6V6Q-4 4 0 7Q4 4 8 6V-6Q4-8 0-5V7'},
+ trade:{label:['Торговля и связи','Trade and connections','Соода жана байланыштар'],color:'#8a6029',path:'M-8-3H7M3-7L7-3L3 1M8 4H-7M-3 0L-7 4L-3 8'}
+});
+createKyrgyzStudy.markerStyle=e=>{
+ const type=e.eventSymbol||({war:'clash',migration:'migration',diplomacy:'treaty',politics:'control',economy:'trade',culture:'record'}[e.kind])||'record';
+ return {...(createKyrgyzStudy.eventStyle(type)||createKyrgyzStudy.eventStyles.record),type};
+};
+createKyrgyzStudy.clusterPlaces=(items,radius=28)=>{
+ const groups=[];for(const item of items){const group=groups.find(g=>Math.hypot(g[0].x-item.x,g[0].y-item.y)<radius);if(group)group.push(item);else groups.push([item]);}return groups;
+};
 if(typeof module!=='undefined')module.exports={createKyrgyzStudy};

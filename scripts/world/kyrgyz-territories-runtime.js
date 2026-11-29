@@ -48,12 +48,17 @@
     // Wide influence is below each specific domain. Transparent targets use
     // the source outlines, so each valley/ulus keeps its own information card.
     const order={influence:0,community:1,administrative:2,core:3,reference:4};
-    for(const r of f.rows.slice().sort((a,b)=>order[a.kind]-order[b.kind])){let n;if(Number.isInteger(r.shape))n=sn('path',{d:worldPolygonPath(KYRGYZ_TERRITORIES.shapes[r.shape]),class:'kyrgyz-territory-hit','fill-rule':'nonzero'});else if(r.coord){const[x,y]=project(r.coord);n=sn('circle',{cx:x,cy:y,r:12,class:'kyrgyz-territory-hit kyrgyz-reference-hit'});}if(n){bind(n,r);hits.append(n);}}
+    for(const r of f.rows.slice().sort((a,b)=>order[a.kind]-order[b.kind])){let n;
+     if(r.kind==='community'&&r.coord){
+      const[x,y]=project(r.coord),symbol=createKyrgyzStudy.eventStyle('community');n=sn('g',{class:'kyrgyz-territory-hit kyrgyz-community-hit'});
+      if(Number.isInteger(r.shape))n.append(sn('path',{d:worldPolygonPath(KYRGYZ_TERRITORIES.shapes[r.shape]),class:'kyrgyz-community-outline','fill-rule':'nonzero'}));
+      const pin=sn('g',{transform:'translate('+x+' '+y+')'}),inner=sn('g',{class:'kyrgyz-community-marker'});inner.append(sn('rect',{x:-11,y:-11,width:22,height:22,rx:5,class:'kyrgyz-marker-badge'}),sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}));pin.append(inner);n.append(pin);
+     }else if(Number.isInteger(r.shape))n=sn('path',{d:worldPolygonPath(KYRGYZ_TERRITORIES.shapes[r.shape]),class:'kyrgyz-territory-hit','fill-rule':'nonzero'});else if(r.coord){const[x,y]=project(r.coord);n=sn('circle',{cx:x,cy:y,r:12,class:'kyrgyz-territory-hit kyrgyz-reference-hit'});}if(n){bind(n,r);hits.append(n);}}
     if(previousFrame!==null&&previousFrame!==f.from&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&painted.animate){painted.animate([{opacity:.35},{opacity:1}],{duration:380,easing:'ease-out'});for(const edge of painted.querySelectorAll('.kyrgyz-territory-edge'))edge.animate([{strokeWidth:3},{strokeWidth:1.5}],{duration:450});}
    }previousFrame=f.from;
   }
   const m=worldLabelMetrics(),unit=1/m.scale;pattern.setAttribute('width',7*unit);pattern.setAttribute('height',7*unit);hatch.setAttribute('d','M0 0V'+7*unit);hatch.setAttribute('stroke-width',unit);for(const g of references.children)g.firstElementChild.setAttribute('r',12*unit);
-  for(const n of hits.children){const r=f.rows.find(r=>r.id===n.dataset.kyrgyzTerritoryHit);n.setAttribute('aria-label',caption(r));n.querySelector('title').textContent=caption(r);if(n.classList.contains('kyrgyz-reference-hit'))n.setAttribute('r',12*unit);}
+  for(const n of hits.children){const r=f.rows.find(r=>r.id===n.dataset.kyrgyzTerritoryHit);n.setAttribute('aria-label',caption(r));n.querySelector('title').textContent=caption(r);if(n.classList.contains('kyrgyz-reference-hit'))n.setAttribute('r',12*unit);const marker=n.querySelector('.kyrgyz-community-marker');if(marker)marker.setAttribute('transform','scale('+unit+')');}
   layer.style.setProperty('--kyrgyz-territory-opacity',String(Math.max(0,Math.min(1,overlayOpacity))));
   if(!f.rows.some(r=>r.id===selected))selected='';updateSelection();renderPanel(f,visible);const date=panel.querySelector('summary small');if(date)date.textContent=ancientCalendar.format(year,language);for(const b of panel.querySelectorAll('[data-territory-direction]'))b.disabled=model.next(year,+b.dataset.territoryDirection)===null;
  }

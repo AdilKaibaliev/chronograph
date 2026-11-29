@@ -26,11 +26,10 @@
    lastSignature=signature;layer.replaceChildren();
    for(const g of visible){
     const [x,y]=project(g.coord),pin=document.createElementNS(svg.namespaceURI,'g'),inner=document.createElementNS(svg.namespaceURI,'g');pin.classList.add('kyrgyz-local-pin');pin.setAttribute('transform','translate('+x+' '+y+')');pin.dataset.px=x;pin.dataset.py=y;pin.dataset.localEpisodes=g.lessons.map(e=>e.id).join(' ');pin.setAttribute('role','button');pin.setAttribute('tabindex','0');
-    const first=g.lessons[0],symbol=createKyrgyzStudy.eventStyle(first.eventSymbol),name=wl(g.label),title=document.createElementNS(svg.namespaceURI,'title');title.textContent=name+' · '+g.lessons.map(e=>date(e)+': '+wl(e.title)).join('; ');pin.setAttribute('aria-label',title.textContent);pin.dataset.eventSymbol=first.eventSymbol||'';
-    const dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('r',symbol?'10':'5');if(symbol)dot.style.fill=symbol.color;
-    const label=document.createElementNS(svg.namespaceURI,'text');label.classList.add('kyrgyz-local-place-name');label.textContent=name.split(' · ')[0];label.setAttribute('x',symbol?'15':'9');label.setAttribute('y','4');
-    inner.append(dot,label);
-    if(symbol){const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',symbol.path);path.setAttribute('class','kyrgyz-event-icon');inner.append(path);}
+    const first=g.lessons[0],symbol=createKyrgyzStudy.markerStyle(first),name=wl(g.label),title=document.createElementNS(svg.namespaceURI,'title');title.textContent=name+' · '+wl(symbol.label)+' · '+g.lessons.map(e=>date(e)+': '+wl(e.title)).join('; ');pin.setAttribute('aria-label',title.textContent);pin.dataset.eventSymbol=symbol.type;
+    const badge=document.createElementNS(svg.namespaceURI,'rect');for(const[k,v]of Object.entries({x:-11,y:-11,width:22,height:22,rx:5,class:'kyrgyz-marker-badge'}))badge.setAttribute(k,v);
+    const label=document.createElementNS(svg.namespaceURI,'text');label.classList.add('kyrgyz-local-place-name');label.textContent=name.split(' · ')[0];label.setAttribute('x','15');label.setAttribute('y','4');
+    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',symbol.path);path.setAttribute('class','kyrgyz-event-icon');inner.append(badge,path,label);
     pin.append(inner,title);pin.onpointerdown=e=>e.stopPropagation();pin.onclick=()=>open(first.id);pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(first.id);}};layer.append(pin);
    }
   }

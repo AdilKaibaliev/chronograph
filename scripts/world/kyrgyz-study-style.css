@@ -39,14 +39,14 @@
 .kyrgyz-study-question{margin-top:16px;border-top:1px solid #514831;padding-top:6px}
 .kyrgyz-study-question p{font-size:12px}
 .kyrgyz-study-key{position:absolute;bottom:12px;right:12px;max-width:min(280px,40%);pointer-events:none;background:#f2e8cfe8;border:1px solid #a68d53;border-radius:7px;padding:6px 9px;color:#473c27;font:11px/1.4 system-ui;z-index:6}
-.kyrgyz-study-key span{display:block}
+.kyrgyz-study-key span{display:block}.kyrgyz-study-key .kyrgyz-symbol-key{display:flex;align-items:center;gap:6px}.kyrgyz-symbol-key svg{flex:none}
 .kyrgyz-study-route{fill:none;stroke:var(--study-color);stroke-width:2.5;stroke-dasharray:7 5;vector-effect:non-scaling-stroke;pointer-events:none}
 .kyrgyz-study-region{fill:#c49e4540;stroke:var(--study-color);stroke-width:1;stroke-dasharray:3 3}
-.kyrgyz-study-dot{fill:var(--study-color);stroke:#fff7de;stroke-width:1.5}
-.kyrgyz-event-icon{fill:none;stroke:#fff7e5;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.kyrgyz-marker-badge{fill:#fff4dc;stroke:#69583f;stroke-width:1.4;paint-order:stroke;pointer-events:all}
+.kyrgyz-event-icon{fill:none;stroke:#493a28;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .kyrgyz-study-pin{cursor:pointer}
 .kyrgyz-study-pin:focus{outline:none}
-.kyrgyz-study-pin:focus .kyrgyz-study-dot{stroke:#151c21;stroke-width:3}
+.kyrgyz-study-pin:focus .kyrgyz-marker-badge{stroke:#151c21;stroke-width:3}
 .kyrgyz-study-number{font:700 10px system-ui;fill:#fff;stroke:none;pointer-events:none}
 .kyrgyz-study-place-name{font:600 11px system-ui;fill:#302818;stroke:#f2e9cf;stroke-width:3px;paint-order:stroke;stroke-linejoin:round;pointer-events:none}
 .kyrgyz-study-mode #tradeLayer{display:none}
@@ -62,8 +62,8 @@
 .kyrgyz-local small{display:block;font-size:11px;color:#c6b693;margin-top:3px}
 .kyrgyz-concurrent{margin:16px 0 8px;padding:10px 0;border-top:1px solid #695c40;font-size:13px}
 .kyrgyz-concurrent p{margin:7px 0;color:#c8bfa9}.kyrgyz-concurrent strong{color:#e0c895}
-.kyrgyz-local-pin{cursor:pointer}.kyrgyz-local-pin circle{fill:#286854;stroke:#fff6d9;stroke-width:1.5}
-.kyrgyz-local-pin:focus{outline:none}.kyrgyz-local-pin:focus circle{stroke:#171e22;stroke-width:3}
+.kyrgyz-local-pin{cursor:pointer}
+.kyrgyz-local-pin:focus{outline:none}.kyrgyz-local-pin:focus .kyrgyz-marker-badge{stroke:#171e22;stroke-width:3}
 .kyrgyz-local-pin text{font:600 11px system-ui;fill:#302818;stroke:#f2e9cf;stroke-width:3px;paint-order:stroke;pointer-events:none}
 .kyrgyz-movement-line,.kyrgyz-movement-halo,.kyrgyz-movement-hit{fill:none;stroke-linejoin:round;stroke-linecap:round}.kyrgyz-movement-line{animation:kyrgyz-route-flow 2s linear infinite;pointer-events:none}.kyrgyz-movement-halo{stroke:#fff4d7;opacity:.8;pointer-events:none}.kyrgyz-movement-hit{stroke:transparent;cursor:pointer}.kyrgyz-movement-hit:focus{stroke:#e0b257;stroke-opacity:.35;outline:none}.paused .kyrgyz-movement-line{animation-play-state:paused}
 .kyrgyz-study-route{display:none}.kyrgyz-movement-hit{touch-action:none}

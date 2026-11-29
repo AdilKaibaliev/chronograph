@@ -57,6 +57,7 @@ assert.deepEqual(c.areas.filter(a=>a.sources.includes('kyrgyzLateGeography')).ma
 assert(c.sources.kyrgyzLateGeography.title.includes('Бутанаев'));
 approvedSources.add('kyrgyzLateGeography');
 approvedSources.add('zuhab144');
+approvedSources.add('ky-border-barak');approvedSources.add('ky-border-osm');
 for(const id of Object.keys(require('./europe-central-review.cjs').sources))approvedSources.add(id);
 for(const id of Object.keys(require('./frankish-outer-frontiers.cjs').sources))approvedSources.add(id);
 for(const r of c.russiaEmpireReview?.records||[]){assert(c.sources[r.source],'Missing Russian treaty source');approvedSources.add(r.source);}
@@ -73,6 +74,14 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded)){
  const partitionYear=['1914-american-samoa','1914-western-samoa'].includes(a.entry)&&a.from===1899;
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
+ if(a.borderReviewed){
+  assert(['late-kyrgyz-tianshan','1939-uzbek'].includes(a.entry)&&a.from>=1991,'Unexpected border revision '+a.id);
+  assert(a.sources.includes('ky-border-barak')&&a.sources.includes('ky-border-osm'));
+  const exchange=require('./kyrgyz-barak-geography.json'),allowed=G.merge([exchange.historicalBoundaryContext,exchange.ceded,exchange.received]);
+  const changed=clip.xor(G.multi(old.polygons),G.multi(a.polygons));
+  assert(surface(clip.difference(changed,G.multi(allowed)))<1e-7,'Border revision escaped its documented sector '+a.id);
+  assert.equal(a.approx,true);reviewed.push('points','polygons','approx');
+ }
  // Documentary chronology revisions are restricted to these exact windows.
  // source-review-143-test independently checks annual city ownership and the
  // delivered narratives; geometry and every unrelated old field stay guarded.

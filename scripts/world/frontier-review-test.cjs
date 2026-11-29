@@ -31,7 +31,12 @@ for(let y=2011;y<=2026;y++){
  assert(h.mapAreasAt(y).length>=h.mapAreasAt(2010).length,'2010 seam drops profiles '+y);
  for(const region of c.regions)assert(h.at(y,region.id).length,'Empty modern region '+region.id);
  for(const id of ['1789-qing','1914-mongolia','late-kyrgyz-tianshan','1991-russia','1789-usa','1789-canada','thule','japan']){
-  assert.deepEqual(at(id,y).polygons,at(id,2010).polygons,'Unjustified modern redrawing '+id+' '+y);
+  if(id==='late-kyrgyz-tianshan'&&y>=2024){
+   const exchange=require('./kyrgyz-barak-geography.json'),before=G.multi(at(id,2010).polygons),after=G.multi(at(id,y).polygons);
+   const removed=clip.difference(before,after),added=clip.difference(after,before);
+   assert(surface(clip.xor(removed,G.multi(exchange.ceded)))<1e-7,'Unexpected ceded territory '+y);
+   assert(surface(clip.xor(added,G.multi(exchange.received)))<1e-7,'Unexpected received territory '+y);
+  }else assert.deepEqual(at(id,y).polygons,at(id,2010).polygons,'Unjustified modern redrawing '+id+' '+y);
   assert.equal(at(id,y).color,at(id,2010).color,'Colour jump '+id+' '+y);
  }
  assert(at('2026-south-sudan',y));assert(G.covers(at('2026-south-sudan',y).polygons,[31.6,4.85]));assert(!G.covers(at('1939-sudan',y).polygons,[31.6,4.85]));

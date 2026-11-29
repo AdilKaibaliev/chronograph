@@ -19,7 +19,8 @@ for(const e of catalog.lessons){
  assert(!e.polygons&&!e.border,'No invented tribal boundaries '+e.id);
 }
 assert(ids.size>=100,'Retain earlier reviewed history, not just new cards');
-assert.equal(catalog.chapters.length,16);
+assert.equal(catalog.chapters.length,17);
+assert.deepEqual(new Set(course.list('border-treaties').map(e=>e.id)),new Set(require('./kyrgyz-border-treaties.cjs').events.map(e=>e.id)),'The new border chapter must contain each reviewed treaty episode');
 for(const c of catalog.chapters){
  translated(c.title,c.id);translated(c.intro,c.id);assert(c.lessons.length);
  assert.equal(new Set(c.lessons).size,c.lessons.length);

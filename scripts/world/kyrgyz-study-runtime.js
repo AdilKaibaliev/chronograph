@@ -49,8 +49,8 @@
   map.replaceChildren();const e=current(),visible=e&&!$('panel-compare').hidden&&!document.body.classList.contains('future-mode');key.hidden=!visible;
   if(!visible)return;
   const sn=(tag,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
-  const symbol=createKyrgyzStudy.eventStyle(e.eventSymbol),color=symbol?.color||(e.transport==='flight'?'#25647c':e.kind==='war'?'#a24030':e.kind==='migration'?'#976017':'#316b5a');map.style.setProperty('--study-color',color);
-  key.replaceChildren(make('span','',symbol?wl(symbol.label)+' · '+date(e):t('region')));
+  const symbol=createKyrgyzStudy.markerStyle(e),color=symbol.color;map.style.setProperty('--study-color',color);
+  const symbolKey=make('span','kyrgyz-symbol-key',wl(symbol.label)+' · '+date(e)),keyIcon=sn('svg',{viewBox:'-12 -12 24 24','aria-hidden':'true',width:24,height:24});keyIcon.append(sn('rect',{x:-11,y:-11,width:22,height:22,rx:5,class:'kyrgyz-marker-badge'}),sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}));symbolKey.prepend(keyIcon);key.replaceChildren(symbolKey);
   if(e.borderComparison)key.append(make('span','',wl(['Зелёный · Кыргызстан; песочный · Узбекистан','Green · Kyrgyzstan; sand · Uzbekistan','Жашыл · Кыргызстан; кум түстүү · Өзбекстан'])));
   const routes=(e.routes||[e.route]).filter(r=>r?.length>1);
   for(const outline of e.borderOutlines||[]){
@@ -70,7 +70,7 @@
   e.mapPlaces.forEach(([coord,name],i)=>{
    const [x,y]=project(coord),g=sn('g',{class:'kyrgyz-study-pin',transform:'translate('+x+' '+y+')','data-study-pin':i,'data-px':x,'data-py':y,role:'button',tabindex:0,'aria-label':(i+1)+'. '+wl(name)}),inner=sn('g'),title=sn('title');
    g.dataset.placeName=wl(name);if(e.regional)inner.append(sn('circle',{r:20,class:'kyrgyz-study-region'}));
-   const dot=sn('circle',{r:symbol?11:9,class:'kyrgyz-study-dot'}),number=sn('text',{'text-anchor':'middle',y:3.5,class:'kyrgyz-study-number'}),label=sn('text',{class:'kyrgyz-study-place-name'});number.textContent=i+1;label.textContent=wl(name);title.textContent=wl(name)+(symbol?' · '+wl(symbol.label)+' · '+date(e):'');inner.append(dot,symbol?sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}):number,label);g.setAttribute('aria-label',title.textContent);g.dataset.eventSymbol=e.eventSymbol||'';g.append(inner,title);
+   const badge=sn('rect',{x:-11,y:-11,width:22,height:22,rx:5,class:'kyrgyz-marker-badge'}),label=sn('text',{class:'kyrgyz-study-place-name'});label.textContent=wl(name);title.textContent=wl(name)+' · '+wl(symbol.label)+' · '+date(e);inner.append(badge,sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}),label);g.setAttribute('aria-label',title.textContent);g.dataset.eventSymbol=symbol.type;g.append(inner,title);
    g.addEventListener('pointerdown',ev=>ev.stopPropagation());g.onclick=()=>focusPlace(i);g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.stopPropagation();focusPlace(i);}};map.append(g);
   });
   if(!e.mapPlaces.length)key.replaceChildren(make('span','',t('noPlace')));layoutLabels();
