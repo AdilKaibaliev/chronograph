@@ -19,7 +19,7 @@ for(const e of catalog.lessons){
  assert(!e.polygons&&!e.border,'No invented tribal boundaries '+e.id);
 }
 assert(ids.size>=100,'Retain earlier reviewed history, not just new cards');
-assert.equal(catalog.chapters.length,14);
+assert.equal(catalog.chapters.length,15);
 for(const c of catalog.chapters){
  translated(c.title,c.id);translated(c.intro,c.id);assert(c.lessons.length);
  assert.equal(new Set(c.lessons).size,c.lessons.length);
@@ -71,7 +71,10 @@ new vm.Script(fs.readFileSync(__dirname+'/kyrgyz-study-runtime.js','utf8'));
 new vm.Script(fs.readFileSync(__dirname+'/kyrgyz-geography-runtime.js','utf8'));
 const school=require('./kyrgyz-school-data.cjs');
 assert(school.events.length>=85,'Retain the geographic textbook coverage');
-for(const entry of school.events){assert.deepEqual(course.record(entry.id),entry,'School record lost in integration: '+entry.id);}
+for(const entry of school.events){
+ const extra=entry.id==='ky-school-constitution-som'?[require('./classroom-world.cjs').sources['classroom-som'].title]:[];
+ assert.deepEqual(course.record(entry.id),{...entry,sources:[...entry.sources,...extra]},'School record lost in integration: '+entry.id);
+}
 // Inclusive event intervals, distinct locations and no same-coordinate duplicates.
 for(const y of [610,840,1514,1517,1522,1847,1855,1862,1876,1916,1917,1920,1924,1926,1936,1978,1982,1991,2010]){
  const current=course.at(y);assert(current.length,'No history at '+y);

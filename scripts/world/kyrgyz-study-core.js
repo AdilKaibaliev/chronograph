@@ -13,23 +13,38 @@ function createKyrgyzStudy(catalog){
  const placesAt=year=>{const groups=new Map();for(const e of at(year))for(const [coord,label]of e.mapPlaces){const key=coord.join(',');let group=groups.get(key);if(!group){group={coord,label,lessons:[]};groups.set(key,group);}if(!group.lessons.some(x=>x.id===e.id))group.lessons.push(e);}return [...groups.values()];};
  return {list,neighbour,nearest,activeAt,at,placesAt,record:id=>records.get(id)||null,chapter:id=>chapters.get(id)||chapters.get('all')};
 }
-// A parallel reading always uses the selected year; phase endpoints are exclusive.
-createKyrgyzStudy.contextAt=function(world,ancient,year){
- const local=e=>e.kyrgyz||e.kyrgyzHistory||/^(ky-|kyrgyz-)/.test(e.id)||(e.sources||[]).some(s=>/^kyrgyz-stage-/.test(s))||e.coord?.[0]>=69&&e.coord[0]<=81&&e.coord[1]>=39&&e.coord[1]<=44;
+// The selected year is shared by every card. Events use inclusive intervals;
+// state phases and ancient records use exclusive endpoints, including across BCE.
+createKyrgyzStudy.contextCandidates=function(world,ancient,year,options={}){
+ const places={sican:['Ламбайеке','Lambayeque','Ламбайеке'],dongola:['Старая Донгола','Old Dongola','Эски Донгола'],taino:['Большие Антильские острова','Greater Antilles','Чоң Антиль аралдары']};
+ const localIds=new Set(options.localEventIds||[]);
+ const local=e=>e.kyrgyz||e.kyrgyzHistory||e.place?.[1]==='Kyrgyzstan'||localIds.has(e.id)||/(^|-)(ky|kyrgyz|kyrgyzstan|pishpek)(-|$)/.test(e.id)||e.id==='1918-event-urkun'||e.id==='1914-event-pishpek'||(e.sources||[]).some(s=>/kyrgyz/i.test(s));
  const cite=(ids,book)=>[...new Set((ids||[]).map(id=>book[id]?.title).filter(Boolean))];
  const rows=[];
  if(year<610){
-  for(const e of ancient.records)if(e.from<=year&&year<e.to&&!local(e)&&e.coord)rows.push({...e,contextType:'period',sources:cite(e.sources,ancient.sources)});
+  for(const e of ancient.records)if(e.from<=year&&year<e.to&&!local(e)&&e.coord)rows.push({...e,contextType:'period',contextTo:e.to===1?-1:e.to-1,sources:cite(e.sources,ancient.sources)});
  }else{
-  for(const e of world.events)if(e.year===year&&!local(e)&&e.coord)rows.push({...e,contextType:'event',sources:cite(e.sources,world.sources)});
+  for(const e of world.events)if((e.from??e.year)<=year&&year<=(e.to??e.year)&&!local(e)&&e.coord){
+   const interval=e.approx||(e.from??e.year)!==(e.to??e.year);
+   rows.push({...e,contextType:interval?'interval':'event',contextTo:e.to??e.year,sources:cite(e.sources,world.sources)});
+  }
   for(const e of world.entries)if(!local(e)){
    const p=e.phases.find(p=>p.from<=year&&year<p.to);
-   if(p&&(p.coord||e.coord))rows.push({...p,id:'period-'+e.id,region:e.region,coord:p.coord||e.coord,placeTitle:e.name,title:p.title||e.name,contextType:'period',sources:cite(p.sources,world.sources)});
+   if(p&&(p.coord||e.coord))rows.push({...p,id:'period-'+e.id,region:e.region,coord:p.coord||e.coord,placeTitle:places[e.id],title:p.title||e.name,contextType:'period',contextTo:p.to===1?-1:p.to-1,sources:cite(p.sources,world.sources)});
   }
  }
- const picked=[],regions=new Set();
- for(const e of rows)if(!regions.has(e.region)&&e.sources.length){picked.push(e);regions.add(e.region);if(picked.length===4)break;}
- for(const e of rows)if(picked.length<4&&!picked.includes(e)&&e.sources.length)picked.push(e);
- return picked;
+ const eligible=rows.filter(e=>e.sources.length&&(!options.region||options.region==='all'||e.region===options.region));
+ // Prefer dated events to inherited regional background. Country-centroid
+ // registry records remain available, but never displace located accounts.
+ const rank=e=>e.contextType==='period'?3:e.referenceOnly?2:e.contextType==='interval'?1:0;
+ eligible.sort((a,b)=>rank(a)-rank(b)||(b.classroomPriority||0)-(a.classroomPriority||0));
+ const ordered=[],ids=new Set();
+ for(const level of [0,1,2,3]){
+  const group=eligible.filter(e=>rank(e)===level),regions=new Set();
+  for(const e of group)if(!regions.has(e.region)&&!ids.has(e.id)){ordered.push(e);ids.add(e.id);regions.add(e.region);}
+  for(const e of group)if(!ids.has(e.id)){ordered.push(e);ids.add(e.id);}
+ }
+ return ordered;
 };
+createKyrgyzStudy.contextAt=(world,ancient,year,options={})=>createKyrgyzStudy.contextCandidates(world,ancient,year,options).slice(0,options.limit??4);
 if(typeof module!=='undefined')module.exports={createKyrgyzStudy};

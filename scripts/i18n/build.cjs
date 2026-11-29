@@ -168,6 +168,7 @@ for(const event of worldData.events.filter(e=>e.base)){
 const kyrgyzStudyData=require('../world/kyrgyz-study-data.cjs');
 Object.assign(worldData.sources,kyrgyzStudyData.sources);
 worldData.events=[...incidentData.events.filter(e=>!e.referenceOnly),...worldData.events,...kyrgyzStudyData.events,...incidentData.events.filter(e=>e.referenceOnly)];
+require('../world/classroom-world.cjs').applyWorld(worldData);
 html=html.replace('TIMELINE_MAX=2010;','TIMELINE_MAX=2026;').replaceAll('max="2010"','max="2026"').replace('1789,2010];','1789,2026];');
 const worldRuntime=fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');
 const incidentCatalog=require('../incidents/catalog.cjs');

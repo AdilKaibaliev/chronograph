@@ -43,6 +43,7 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  find(1982).geographyNote=['Воздушное переселение. Дуга связывает район убежища и город прибытия, а не воспроизводит авиамаршрут или наземный переход.','Relocation by air. The arc connects the refuge region and arrival city; it is not the aircraft’s flight path or an overland route.','Учак менен көчүү. Жаа баш калкалаган аймакты жана келген шаарды байланыштырат; ал учактын так каттамы же кургактагы жол эмес.'];
  find(1987).mapPlaces=[[[43.284,39.193],['Улу-Памир · район Эрджиш, провинция Ван','Ulupamir · Erciş district, Van province','Улупамир · Эржиш району, Ван облусу']]];
  find(1987).mapScale=16;
+ require('./classroom-world.cjs').applyStudy(lessons,world);
  lessons.sort((a,b)=>a.year-b.year||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
  const chapter=(id,title,intro,filter,question,answer)=>({id,title,intro,lessons:lessons.filter(filter).map(e=>e.id),question,answer});
  const chapters=[
