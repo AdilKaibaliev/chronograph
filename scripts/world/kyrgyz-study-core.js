@@ -24,9 +24,12 @@ createKyrgyzStudy.contextCandidates=function(world,ancient,year,options={}){
  if(year<610){
   for(const e of ancient.records)if(e.from<=year&&year<e.to&&!local(e)&&e.coord)rows.push({...e,contextType:'period',contextTo:e.to===1?-1:e.to-1,sources:cite(e.sources,ancient.sources)});
  }else{
-  for(const e of world.events)if((e.from??e.year)<=year&&year<=(e.to??e.year)&&!local(e)&&e.coord){
-   const interval=e.approx||(e.from??e.year)!==(e.to??e.year);
-   rows.push({...e,contextType:interval?'interval':'event',contextTo:e.to??e.year,sources:cite(e.sources,world.sources)});
+  for(const e of world.events){
+   const from=e.from??e.year,to=e.to??e.year??from;
+   if(from<=year&&year<=to&&!local(e)&&e.coord){
+    const interval=e.approx||from!==to;
+    rows.push({...e,year:e.year??from,from,to,contextType:interval?'interval':'event',contextTo:to,sources:cite(e.sources,world.sources)});
+   }
   }
   for(const e of world.entries)if(!local(e)){
    const p=e.phases.find(p=>p.from<=year&&year<p.to);

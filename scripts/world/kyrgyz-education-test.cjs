@@ -53,4 +53,13 @@ assert.equal(createKyrgyzStudy.contextAt(fixture,old,700)[0].contextTo,701,'Excl
 assert(course.record('witness-1916').sources.some(s=>s.includes('С. 46–49')),'Specific bibliography locator');
 assert.equal(course.record('witness-1120').mapPlaces.length,0,'No invented meeting point for al-Marwazi');
 const copy=require('../seo/content.cjs');for(const c of Object.values(copy)){assert(/350[ ,]?000/.test(c.range));assert(!c.intro.includes('610–2026'));}
-console.log(JSON.stringify({pass:true,guided:guided.map(c=>[c.id,c.lessons.length]),checks:'same-year world comparison, BCE and period endpoints, regional diversity, ordered guided readings, sources and chronology'}));
+const boundaryYears=new Set([-350000,609,610,2026]);
+for(const e of [...ancient.records,...world.events,...world.entries.flatMap(e=>e.phases)])for(const y of [e.from-1,e.from,e.to-1,e.to,e.to+1,e.year])if(Number.isInteger(y)&&y!==0&&y>=-350000&&y<=2026)boundaryYears.add(y);
+let activeComparisons=0;
+for(const y of boundaryYears)for(const e of createKyrgyzStudy.contextCandidates(world,ancient,y)){
+ activeComparisons++;assert(e.sources.length,'Source '+e.id);assert(e.title.length===3&&e.title.every(s=>s.trim()),e.id+' translations');
+ assert(e.coord.every(Number.isFinite)&&Math.abs(e.coord[0])<=180&&Math.abs(e.coord[1])<=90,e.id+' coordinates');
+ if(e.contextType==='event')assert.equal(e.year,y,e.id+' normalised year');else assert(e.from<=y&&y<=e.contextTo,e.id+' inclusive display interval');
+ if(e.date)for(const lang of ['ru','en','ky'])assert(createKyrgyzStudy.fullDate(e.date,lang),e.id+' date');
+}
+console.log(JSON.stringify({pass:true,guided:guided.map(c=>[c.id,c.lessons.length]),boundaryYears:boundaryYears.size,activeComparisons,checks:'same-year world comparison, BCE and period endpoints, regional diversity, ordered guided readings, sources and chronology'}));
