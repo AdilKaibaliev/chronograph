@@ -152,6 +152,7 @@ const politicalPeriods=[
   '2026-жылдын 29-ноябрына карата президенттик шайлоого даярдык жүрүп жатат. 27-ноябрда «Кабар» талапкерлерди колдогон кол тамгалар чогултулуп жатканын билдирген.']}
 ];
 function applyPoliticalPeriods(world){
+ for(const id of new Set(politicalPeriods.flatMap(p=>p.sources)))world.sources['ky-modern-'+id]={title:sources[id].title};
  const country=world.entries.find(e=>e.id==='late-kyrgyz-tianshan');
  if(!country)throw Error('Missing Kyrgyz Republic entry');
  if(country.phases.some(p=>p.modernReviewed))return;
@@ -181,4 +182,4 @@ function applyStudy(lessons,world){
  }
  return lessons;
 }
-module.exports={reviewedThrough,sources,places,events,politicalPeriods,applyWorld,applyStudy};
+module.exports={reviewedThrough,sources,places,events,politicalPeriods,applyPoliticalPeriods,applyWorld,applyStudy};

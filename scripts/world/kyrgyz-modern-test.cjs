@@ -46,7 +46,12 @@ assert.equal(createKyrgyzStudy.eventDate(course.record('ky-modern-resignation-20
 const country=world.entries.find(e=>e.id==='late-kyrgyz-tianshan');
 const modernAreas=world.areas.filter(a=>a.entry===country.id&&a.from>=2011);
 assert.deepEqual(modernAreas.map(a=>[a.from,a.to]),[[2011,2020],[2020,2021],[2021,2025],[2025,2026],[2026,2027]]);
-for(const area of modernAreas)assert.deepEqual(area.polygons,modernAreas[0].polygons,'Constitutional change must not split the country');
+for(const area of modernAreas){
+ assert.deepEqual(area.polygons,modernAreas[0].polygons,'Constitutional change must not split the country');
+ assert(world.cartography.shapes[world.cartography.areas[area.id]]?.length,'Political period needs a compiled sovereign outline: '+area.id);
+ assert(world.displayCartography.shapes[world.displayCartography.areas[area.id]]?.length,'Political period needs a coastal outline: '+area.id);
+ assert(world.cartography.outlinePolicy.frames.some(f=>f[0]===area.id),'Political period is covered by the shared outline policy');
+}
 for(let y=2011;y<=2026;y++){
  const phases=country.phases.filter(p=>p.from<=y&&y<p.to),areas=modernAreas.filter(a=>a.from<=y&&y<a.to);
  assert.equal(phases.length,1);assert.equal(areas.length,1);assert.deepEqual(phases[0].text,areas[0].text);
