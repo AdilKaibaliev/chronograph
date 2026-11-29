@@ -53,7 +53,7 @@
   filter.onchange=()=>{contextRegion=filter.value;contextSignature='';concurrent();host.querySelector('select').focus({preventScroll:true});};host.append(filter);
   const list=node('div','kyrgyz-context-list'),detail=node('div','kyrgyz-context-detail');detail.hidden=true;detail.id='kyrgyzContextDetail';
   const contextTitle=e=>e.placeTitle&&!wl(e.title).toLocaleLowerCase().includes(wl(e.placeTitle).toLocaleLowerCase())?wl(e.placeTitle)+' · '+wl(e.title):wl(e.title);
-  const contextDate=e=>e.periodLabel?wl(e.periodLabel):e.contextType==='event'&&/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')?new Intl.DateTimeFormat({ru:'ru-RU',en:'en-GB',ky:'ky-KG'}[language],{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(e.date+'T00:00:00Z')):(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.contextType==='event'?ancientCalendar.format(e.year,language):e.from===e.contextTo?ancientCalendar.format(e.from,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.contextTo,language));
+  const contextDate=e=>e.periodLabel?wl(e.periodLabel):(e.contextType==='event'&&createKyrgyzStudy.fullDate(e.date,language))||((e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.contextType==='event'?ancientCalendar.format(e.year,language):e.from===e.contextTo?ancientCalendar.format(e.from,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.contextTo,language)));
   const show=e=>{
    stopPlay();contextSelected=e.id;contextLayer.replaceChildren();detail.hidden=false;
    const heading=node('h5','',contextTitle(e));heading.tabIndex=-1;detail.replaceChildren(heading,node('p','kyrgyz-local-date',contextDate(e)),node('p','',wl(e.text)));

@@ -1,6 +1,11 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {createKyrgyzStudy}=require('./kyrgyz-study-core.js');
+assert.equal(createKyrgyzStudy.fullDate('1982-03-03','ky'),'1982-жылдын 3-марты');
+assert.equal(createKyrgyzStudy.fullDate('1993-09-21','ru'),'21 сентября 1993 года');
+assert.equal(createKyrgyzStudy.fullDate('1862-09-22','en'),'22 September 1862');
+assert.equal(createKyrgyzStudy.fullDate(undefined,'ky'),null);
+for(let month=1;month<=12;month++)assert(!/[A-Za-z]/.test(createKyrgyzStudy.fullDate('1978-'+String(month).padStart(2,'0')+'-01','ky')),'Kyrgyz month must not fall back to English');
 const html=fs.readFileSync('index.html','utf8');
 const read=name=>{const prefix='const '+name+'=',at=html.indexOf(prefix);assert(at>=0,name);const start=at+prefix.length;return JSON.parse(html.slice(start,html.indexOf(';\n',start)));};
 const world=read('WORLD_HISTORY'),ancient=read('ANCIENT_PREVIEW'),catalog=read('KYRGYZ_STUDY'),course=createKyrgyzStudy(catalog);

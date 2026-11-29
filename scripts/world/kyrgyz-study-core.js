@@ -47,4 +47,14 @@ createKyrgyzStudy.contextCandidates=function(world,ancient,year,options={}){
  return ordered;
 };
 createKyrgyzStudy.contextAt=(world,ancient,year,options={})=>createKyrgyzStudy.contextCandidates(world,ancient,year,options).slice(0,options.limit??4);
+// Chromium builds do not all ship Kyrgyz Intl month names. Keep dates in the
+// selected language, independent of the browser's installed locale data.
+createKyrgyzStudy.fullDate=function(iso,language){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return null;
+ const [y,m,d]=iso.split('-').map(Number);
+ if(m<1||m>12||d<1||d>31)return null;
+ const months={ru:['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'],en:['January','February','March','April','May','June','July','August','September','October','November','December'],ky:['январы','февралы','марты','апрели','майы','июну','июлу','августу','сентябры','октябры','ноябры','декабры']};
+ const month=(months[language]||months.en)[m-1];
+ return language==='ky'?y+'-жылдын '+d+'-'+month:language==='ru'?d+' '+month+' '+y+' года':d+' '+month+' '+y;
+};
 if(typeof module!=='undefined')module.exports={createKyrgyzStudy};
