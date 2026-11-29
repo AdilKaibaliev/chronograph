@@ -12,7 +12,10 @@ for(const id of require('../world/witness-event-ids.cjs'))addedEventIds.add(id);
 // Source-backed revisions retain their public IDs; world/test.cjs checks every
 // revised field. Preserve all other events against the independent catalogue.
 const revisedWitnessIds=new Set(require('../world/kyrgyz-witnesses.json').filter(n=>n.replacesEvent).map(n=>n.replacesEvent));
-assert.deepEqual(delivered.events.filter(e=>!e.base&&!addedEventIds.has(e.id)),require('../world/published-catalog.cjs').events.filter(e=>!revisedWitnessIds.has(e.id)));
+// Only the sourced December-1979 wording, bibliography and classroom label are
+// revised. Its date, coordinates and every other field retain the prior baseline.
+const stableEvent=e=>{if(e.id!=='1991-event-afghanistan')return e;const{text,sources,periodLabel,classroomPriority,...unchanged}=e;return unchanged;};
+assert.deepEqual(delivered.events.filter(e=>!e.base&&!addedEventIds.has(e.id)).map(stableEvent),require('../world/published-catalog.cjs').events.filter(e=>!revisedWitnessIds.has(e.id)).map(stableEvent));
 assert(html.includes('const TIMELINE_MIN='+require('../ancient/catalog.cjs').range.min+',TIMELINE_MAX='+require('../incidents/integrate.cjs').timelineMax+';'),'Built timeline limits must match the ancient and modern catalogues');
 for(const id of ['yearRange','worldYearInput'])assert(new RegExp('id="'+id+'"[^>]*max="'+require('../incidents/integrate.cjs').timelineMax+'"').test(html));
 assert(html.includes("'XVIII','XIX'"),'The nineteenth-century filter is missing');

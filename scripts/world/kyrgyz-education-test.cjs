@@ -36,6 +36,7 @@ for(const [year,id,region]of [[1855,'classroom-sevastopol-1855','eurasia'],[1862
  assert(!createKyrgyzStudy.contextCandidates(world,ancient,year-1).some(e=>e.id===id),'Event leaked into preceding year '+id);
 }
 const coup=world.events.find(e=>e.id==='cline-70004271978');assert.deepEqual(coup.coord,[69.17,34.53]);assert.equal(coup.referenceOnly,false);assert.equal(coup.date,'1978-04-27');
+const december=world.events.find(e=>e.id==='1991-event-afghanistan');assert.deepEqual(december.periodLabel,['Декабрь 1979 года','December 1979','1979-жылдын декабры']);assert(december.text[0].includes('25 декабря')&&december.text[0].includes('Октябрьское возвращение'));assert(december.sources.includes('classroom-afghan-december')&&december.sources.includes('classroom-callahan'));
 const every1917=createKyrgyzStudy.contextCandidates(world,ancient,1917,{localEventIds:catalog.lessons.map(e=>e.eventId).filter(Boolean)});
 assert(every1917.some(e=>/kokand/i.test(e.id)),'Nearby Kokand must not be excluded by a coordinate box');
 assert(!createKyrgyzStudy.contextCandidates(world,ancient,1993).some(e=>e.id==='2000-event-som'),'Do not repeat the Kyrgyz som in the world comparison');
