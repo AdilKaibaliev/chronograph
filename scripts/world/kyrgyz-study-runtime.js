@@ -40,7 +40,8 @@
   const points=[...(e.routes||[e.route]).filter(r=>r?.length>1).flat(),...e.mapPlaces.map(p=>p[0])];
   if(!points.length){focusLonLat(86,46,2.7);return;}
   const pts=points.map(project),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
-  const s=Math.min(e.mapScale||15,SVG_W*.65/Math.max(14,Math.max(...xs)-Math.min(...xs)),SVG_H*.55/Math.max(14,Math.max(...ys)-Math.min(...ys)));
+  const minimumSpan=e.borderComparison ? .08 : 14;
+  const s=Math.min(e.mapScale||15,SVG_W*.65/Math.max(minimumSpan,Math.max(...xs)-Math.min(...xs)),SVG_H*.55/Math.max(minimumSpan,Math.max(...ys)-Math.min(...ys)));
   animateCamera({scale:s,tx:SVG_W/2-cx*s,ty:SVG_H/2-cy*s});
  }
  function focusPlace(index){const e=current(),p=e?.mapPlaces[index];if(!p)return;focusLonLat(...p[0],Math.max(mapState.scale,24));panel.querySelectorAll('[data-study-place]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.studyPlace===index)));queueLocationSave();}
@@ -50,7 +51,12 @@
   const sn=(tag,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
   const symbol=createKyrgyzStudy.eventStyle(e.eventSymbol),color=symbol?.color||(e.transport==='flight'?'#25647c':e.kind==='war'?'#a24030':e.kind==='migration'?'#976017':'#316b5a');map.style.setProperty('--study-color',color);
   key.replaceChildren(make('span','',symbol?wl(symbol.label)+' · '+date(e):t('region')));
+  if(e.borderComparison)key.append(make('span','',wl(['Зелёный · Кыргызстан; песочный · Узбекистан','Green · Kyrgyzstan; sand · Uzbekistan','Жашыл · Кыргызстан; кум түстүү · Өзбекстан'])));
   const routes=(e.routes||[e.route]).filter(r=>r?.length>1);
+  for(const outline of e.borderOutlines||[]){
+   const d=outline.polygons.map(r=>r.map((p,i)=>(i?'L':'M')+project(p).join(' ')).join(' ')+'Z').join(' ');
+   const path=sn('path',{d,fill:'none',stroke:'#5d3a12','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'}),title=sn('title');title.textContent=wl(outline.title);path.append(title);map.append(path);
+  }
   if(routes.length){
    const defs=sn('defs'),arrow=sn('marker',{id:'kyrgyzStudyArrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:color}));defs.append(arrow);map.append(defs);
    const routeLabel=t(e.transport==='flight'?'flight':e.kind==='war'?'war':e.kind==='migration'?'migration':'road');
@@ -91,6 +97,7 @@
   const nav=make('nav','kyrgyz-study-nav');nav.setAttribute('aria-label',t('contents'));
   for(const [text,delta]of [[t('previous'),-1],[t('next'),1]]){const dest=course.neighbour(state.chapter,state.selected,delta,state.query),b=button(text,()=>{const target=course.neighbour(state.chapter,state.selected,delta,state.query);if(target)choose(target.id);});b.disabled=!dest;nav.append(b);}
   const progress=make('span','',idx>=0?(idx+1)+' / '+list.length:'— / '+list.length);progress.setAttribute('role','status');nav.insertBefore(progress,nav.lastChild);header.append(nav);panel.append(header);
+  if(e?.borderComparison){const comparison=make('div','kyrgyz-border-comparison');for(const row of e.borderComparison){const b=button(wl(row.label),()=>choose(row.id,false));b.dataset.borderComparison=row.id;b.setAttribute('aria-pressed',String(row.id===e.id));comparison.append(b);}header.append(comparison);}
   const contents=make('details','kyrgyz-study-contents');contents.open=state.expanded;contents.append(make('summary','',t('contents')+' · '+list.length),make('p','kyrgyz-study-intro',wl(chapter.intro)));contents.ontoggle=()=>{if(contents.isConnected)state.expanded=contents.open;};
   const input=make('input','');input.type='search';input.id='kyrgyzStudySearch';input.placeholder=t('search');input.setAttribute('aria-label',t('search'));input.value=state.query;
   const items=make('ol','');function fill(){items.replaceChildren();const matches=course.list(state.chapter,state.query);for(const item of matches){const li=make('li',''),b=button('',()=>choose(item.id));b.dataset.studyEpisode=item.id;b.setAttribute('aria-current',String(item.id===state.selected));b.append(make('span','',wl(item.title)),make('small','',date(item)));li.append(b);items.append(li);}if(!matches.length)items.append(make('li','kyrgyz-study-empty',t('empty')));contents.querySelector('summary').textContent=t('contents')+' · '+matches.length;const pos=matches.findIndex(x=>x.id===state.selected);progress.textContent=(pos>=0?pos+1:'—')+' / '+matches.length;nav.firstChild.disabled=!course.neighbour(state.chapter,state.selected,-1,state.query);nav.lastChild.disabled=!course.neighbour(state.chapter,state.selected,1,state.query);}

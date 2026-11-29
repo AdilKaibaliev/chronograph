@@ -82,7 +82,7 @@ html=html.replaceAll('610–2010 · выберите год или истори�
 // Extend the existing geographic projection to the South Pole; all layers use project().
 html=html.replace('LAT_MIN=-60','LAT_MIN=-90').replace('LAT_MIN = -60','LAT_MIN = -90');
 html=html.replace("if(f.properties.name==='Antarctica') return;",'');
-html=html.replace('next=clamp(old*factor,.75,9)','next=clamp(old*factor,.75,24)');
+html=html.replace('next=clamp(old*factor,.75,9)','next=clamp(old*factor,.75,2048)');
 html=html.replace('scale: 1.7, tx: -946, ty: -244','scale: 1.7, tx: -946, ty: -140.45714285714286');
 html=html.replace("const note=f.properties.name==='Kyrgyzstan'?","const note=f.properties.name==='Antarctica'?'Географический ориентир.':f.properties.name==='Kyrgyzstan'?");
 html=html.replace('<html lang="ru">','<html lang="en">').replace(/<title>.*?<\/title>/,'<title>Chronograph — Historical Atlas</title>');
@@ -170,6 +170,7 @@ Object.assign(worldData.sources,kyrgyzStudyData.sources);
 worldData.events=[...incidentData.events.filter(e=>!e.referenceOnly),...worldData.events,...kyrgyzStudyData.events,...incidentData.events.filter(e=>e.referenceOnly)];
 require('../world/classroom-world.cjs').applyWorld(worldData);
 require('../world/kyrgyz-modern.cjs').applyWorld(worldData);
+require('../world/kyrgyz-border-treaties.cjs').applyWorld(worldData);
 html=html.replace('TIMELINE_MAX=2010;','TIMELINE_MAX=2026;').replaceAll('max="2010"','max="2026"').replace('1789,2010];','1789,2026];');
 const worldRuntime=fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');
 const incidentCatalog=require('../incidents/catalog.cjs');

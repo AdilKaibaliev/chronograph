@@ -45,7 +45,8 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  find(1987).mapScale=16;
  require('./classroom-world.cjs').applyStudy(lessons,world);
  require('./kyrgyz-modern.cjs').applyStudy(lessons,world);
- lessons.sort((a,b)=>a.year-b.year||(a.modernHistory&&b.modernHistory?a.date.localeCompare(b.date):0)||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
+ require('./kyrgyz-border-treaties.cjs').applyStudy(lessons,world);
+ lessons.sort((a,b)=>a.year-b.year||(a.date||'').localeCompare(b.date||'')||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
  const chapter=(id,title,intro,filter,question,answer)=>({id,title,intro,lessons:lessons.filter(filter).map(e=>e.id),question,answer});
  const chapters=[
   chapter('all',['Вся история кыргызов','All Kyrgyz history','Кыргыз тарыхы толугу менен'],['Свидетельства, общества и события на общей шкале времени.','Accounts, communities and events on the common timeline.','Жалпы убакыт тилкесиндеги маалыматтар, коомдор жана окуялар.'],()=>true),
@@ -78,5 +79,13 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  ['Нет. События 2005, 2010 и 2020 годов изменили центральную власть Кыргызстана. Временное занятие зданий и местные столкновения не превращали области в отдельные государства.',
   'No. The events of 2005, 2010 and 2020 changed Kyrgyzstan’s central government. Temporary building occupations and local clashes did not turn provinces into separate states.',
   'Жок. 2005, 2010 жана 2020-жылдардагы окуялар Кыргызстандын борбордук бийлигин өзгөрткөн. Имараттардын убактылуу ээлениши жана жергиликтүү кагылышуулар облустарды өзүнчө мамлекеттерге айланткан эмес.']));
+ chapters.splice(6,0,chapter('border-treaties',['Границы Кыргызстана · договоры и обмены','Kyrgyzstan’s borders · treaties and exchanges','Кыргызстандын чек аралары · келишимдер жана алмашуулар'],
+ ['Китай, Казахстан, Узбекистан и Таджикистан. Подписание, ратификация и исполнение договоров на общей шкале времени.',
+  'China, Kazakhstan, Uzbekistan and Tajikistan. Signature, ratification and implementation on the common timeline.',
+  'Кытай, Казакстан, Өзбекстан жана Тажикстан. Жалпы убакыт тилкесинде келишимдерге кол коюу, ратификация жана аткаруу.'],e=>e.borderHistory,
+ ['Всегда ли граница меняется в день подписания договора?','Does the border always change on the day a treaty is signed?','Келишимге кол коюлган күнү чек ара дайыма өзгөрөбү?'],
+ ['Нет. Договор может требовать ратификации и обмена грамотами, а передача участков и переселение жителей — отдельного исполнения.',
+  'No. A treaty may require ratification and an exchange of instruments; parcel transfers and relocation can require separate implementation.',
+  'Жок. Келишим ратификацияны жана грамоталарды алмашууну талап кылышы мүмкүн; жер өткөрүү жана тургундарды көчүрүү өзүнчө аткарылат.']));
  return {version:2,reviewedThrough:require('./kyrgyz-modern.cjs').reviewedThrough,chapters,lessons};
 };

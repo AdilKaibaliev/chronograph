@@ -74,7 +74,7 @@ localeSelect.addEventListener('change',()=>{
 const initialYear=stateParams.get('year');
 if(initialYear!==null&&/^\d{3,4}$/.test(initialYear)&&+initialYear>=610&&+initialYear<=TIMELINE_MAX)renderYear(+initialYear);
 const initialView=(stateParams.get('view')||'').split(',').map(Number);
-if(initialView.length===3&&initialView.every(Number.isFinite)&&initialView[0]>=.75&&initialView[0]<=24&&Math.abs(initialView[1])<=40000&&Math.abs(initialView[2])<=40000){[mapState.scale,mapState.tx,mapState.ty]=initialView;setViewport();}
+if(initialView.length===3&&initialView.every(Number.isFinite)&&initialView[0]>=.75&&initialView[0]<=2048&&Math.abs(initialView[1])<=4000000&&Math.abs(initialView[2])<=4000000){[mapState.scale,mapState.tx,mapState.ty]=initialView;setViewport();}
 const initialPanel=stateParams.get('tab');
 if(['events','regions','compare','sources','selection'].includes(initialPanel))switchPanel(initialPanel);
 localizePage();
