@@ -25,11 +25,13 @@
  function layoutLabels(){
   if(!map.children.length)return;
   const m=worldLabelMetrics(),occupied=[],base=svg.getBoundingClientRect();
+  // Reserve every place badge before placing text, including later route stops.
+  for(const pin of map.querySelectorAll('[data-study-pin]')){const [x,y]=m.point(+pin.dataset.px,+pin.dataset.py);occupied.push([x-11,y-11,x+11,y+11]);}
   for(const text of viewport.querySelectorAll('text')){if(map.contains(text)||text.closest('#kyrgyzLocalMap'))continue;const r=text.getBoundingClientRect();if(r.width&&r.height&&r.right>base.left&&r.left<base.right&&r.bottom>base.top&&r.top<base.bottom)occupied.push([r.left-base.left,r.top-base.top,r.right-base.left,r.bottom-base.top]);}
   for(const g of map.querySelectorAll('[data-study-pin]')){
    const inner=g.firstElementChild,label=g.querySelector('.kyrgyz-study-place-name');inner.setAttribute('transform','scale('+1/m.scale+')');label.textContent=m.width<600?g.dataset.placeName.split(' · ')[0]:g.dataset.placeName;
    const [x,y]=m.point(+g.dataset.px,+g.dataset.py),w=worldLabelWidth(label.textContent,11)+6;label.style.display='none';
-   for(const [dx,dy,anchor] of [[15,4,'start'],[15,-15,'start'],[-15,4,'end'],[-15,-15,'end'],[15,25,'start']]){
+   for(const [dx,dy,anchor] of [[15,4,'start'],[15,-20,'start'],[-15,4,'end'],[-15,-20,'end'],[15,30,'start'],[-15,30,'end']]){
     const l=x+dx-(anchor==='end'?w:0),r=[l,y+dy-12,l+w,y+dy+4];
     if(r[0]<4||r[2]>m.width-4||r[1]<4||r[3]>m.height-4||occupied.some(a=>r[0]<a[2]+4&&r[2]>a[0]-4&&r[1]<a[3]+3&&r[3]>a[1]-3))continue;
     label.setAttribute('x',dx);label.setAttribute('y',dy);label.setAttribute('text-anchor',anchor);label.style.display='';occupied.push(r);break;

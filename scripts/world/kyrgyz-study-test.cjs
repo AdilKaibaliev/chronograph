@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+require('./kyrgyz-study-labels-test.cjs');
 const {createKyrgyzStudy}=require('./kyrgyz-study-core.js');
 const html=fs.readFileSync('index.html','utf8');
 const read=name=>{const prefix='const '+name+'=',at=html.indexOf(prefix);assert(at>=0,name);const start=at+prefix.length;return JSON.parse(html.slice(start,html.indexOf(';\n',start)));};
