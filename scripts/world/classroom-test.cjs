@@ -53,4 +53,9 @@ for(const y of [-201,-1,1,609,610,1293,1703,1916,1987,2026]){
  const rows=C.candidates(w,a,actual,y);assert(rows.every(e=>e.from<=y&&e.to>=y));assert.equal(new Set(rows.map(e=>e.eventId||e.id)).size,rows.length);assert(rows.every(e=>e.title?.length===3));
 }
 const runtime=fs.readFileSync('scripts/world/classroom-runtime.js','utf8');assert(runtime.includes('event.origin!==origin'));assert(runtime.includes('event.source!==frame.contentWindow'));assert(runtime.includes('frame?.remove()'));assert(runtime.includes('localStorage.setItem'));assert(!runtime.includes('innerHTML'));
+// Evaluate the final dictionary, including later additions, to catch overwritten UI labels.
+const dictionaryCode=runtime.slice(runtime.indexOf('const words='),runtime.indexOf('const t=')).trim();
+const words=require('node:vm').runInNewContext(dictionaryCode+';words');
+assert.deepEqual(Array.from(words.singleMap),['Одна карта','One map','Бир карта']);
+assert.deepEqual(Array.from(words.stop),['Промежуточный пункт','Intermediate place','Аралык жер']);
 console.log(JSON.stringify({pass:true,checks:'BCE chronology, viewport crossings, sourced records, deduplication, bounded lesson persistence, route steps, comparison geometry and same-origin bridge'}));
