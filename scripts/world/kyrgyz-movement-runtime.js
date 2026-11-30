@@ -7,7 +7,7 @@
  const sn=(tag,attrs={})=>{const e=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,v);return e;};
  const color=e=>e.kind==='war'?'#9e3927':e.kind==='migration'?'#86520d':'#28665e';
  function render(){scheduled=false;
-  const active=course.at(year).flatMap(e=>(e.routes||[e.route]).filter(r=>r?.length>1).map((route,index)=>({e,route,index}))),visible=!document.body.classList.contains('future-mode')&&layerState.routes!==false&&active.length;
+  const active=course.at(year).flatMap(e=>course.routesAt(e,year).map((route,index)=>({e,route,index}))),visible=!document.body.classList.contains('future-mode')&&layerState.routes!==false&&active.length;
   const next=year+'|'+language+'|'+Boolean(visible);if(signature!==next){signature=next;layer.replaceChildren();key.replaceChildren();key.hidden=!visible;if(!visible)return;
    const title=we('strong','',wl(labels.title));key.append(title);const kinds=new Set();
    for(const {e,route,index}of active){

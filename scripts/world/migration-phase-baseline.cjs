@@ -1,0 +1,13 @@
+'use strict';
+// The historical regression suites retain their independent old catalogue.
+// Restore only the three narrative fields reviewed in November 2026. Dates,
+// identifiers, coordinates, geometry and all unrelated profiles remain checked.
+// migration-frontier-review-test verifies the replacement narratives and routes.
+module.exports=(rows,history,year)=>rows.map(row=>{
+ const fields=row.entry.id==='1789-qing'&&year>=1759&&year<1864?['text','sources']:
+  row.entry.id==='1789-yenisei-communities'&&year>=1703&&year<1849?['title','text','sources']:[];
+ if(!fields.length)return row;
+ const original=history.get(row.entry.id,year).phase;
+ const phase=p=>p.from<=year&&year<p.to?{...p,...Object.fromEntries(fields.map(k=>[k,original[k]]))}:p;
+ return {...row,phase:phase(row.phase),entry:{...row.entry,phases:row.entry.phases.map(phase)}};
+});

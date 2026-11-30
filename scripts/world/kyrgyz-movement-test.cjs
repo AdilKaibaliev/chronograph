@@ -14,7 +14,7 @@ vm.runInNewContext(fs.readFileSync('scripts/world/kyrgyz-movement-runtime.js','u
 const flush=()=>{while(frames.length)frames.shift()();},change=target=>{observers.filter(o=>o.target===target).forEach(o=>o.fn());flush();};flush();
 const layer=context.viewport.children.find(n=>n.id==='kyrgyzMovements'),key=get('mapCard').children.find(n=>n.id==='kyrgyzMovementKey');
 const course=createKyrgyzStudy(catalog),years=[...new Set(catalog.lessons.filter(e=>e.route||e.routes).flatMap(e=>[e.from,e.to,e.to+1]))];
-for(const y of years){context.year=y;change(get('timelineYear'));const expected=course.at(y).flatMap(e=>(e.routes||[e.route]).filter(r=>r?.length>1));assert.equal(layer.children.length,expected.length,'Route dates '+y);assert.equal(key.hidden,!expected.length,'Legend dates '+y);}
+for(const y of years){context.year=y;change(get('timelineYear'));const expected=course.at(y).filter(e=>y>=(e.movementFrom??e.from)&&y<=(e.movementTo??e.to)).flatMap(e=>(e.routes||[e.route]).filter(r=>r?.length>1));assert.equal(layer.children.length,expected.length,'Route dates '+y);assert.equal(key.hidden,!expected.length,'Legend dates '+y);}
 context.year=1916;change(get('timelineYear'));assert(layer.children.length);
 context.layerState.routes=false;change(context.routeLayer);assert.equal(layer.children.length,0);assert(key.hidden,'Hidden routes retain their legend');context.layerState.routes=true;change(context.routeLayer);assert(layer.children.length,'Routes do not immediately return');
 const hit=layer.querySelectorAll('.kyrgyz-movement-hit')[0],event=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
@@ -30,18 +30,18 @@ assert(observers.some(o=>o.target===context.routeLayer),'Layer control is not ob
 const selectedSource=fs.readFileSync('scripts/world/kyrgyz-study-runtime.js','utf8');
 Node.prototype.addEventListener=function(){};
 const selectedMap=new Node('g'),selectedKey=new Node('div');let selected;
-const selectedContext={current:()=>selected,createKyrgyzStudy,date:e=>createKyrgyzStudy.eventDate(e,'ru'),$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
+const selectedContext={course,year:1982,current:()=>selected,createKyrgyzStudy,date:e=>createKyrgyzStudy.eventDate(e,'ru'),$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
  make:(tag,cls,text)=>{const n=new Node(tag);n.textContent=text;return n;},t:k=>k,wl:r=>r[0],project:p=>p,layoutLabels(){},focusPlace(){}};
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function draw(){'),selectedSource.indexOf(' function choose(')),selectedContext);
 for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-study-pamir-naryn-2017',2],['witness-1982',1],['ky-study-iznik-tradition-1331',0]]){
- selected=course.record(id);selectedContext.draw();
+ selected=course.record(id);selectedContext.year=selected.from;selectedContext.draw();
  const paths=selectedMap.querySelectorAll('.kyrgyz-study-route');assert.equal(paths.length,count,'Selected-card route branches '+id);
  assert.equal(selectedKey.children.length,count?2:1,'One route legend per episode '+id);
  if(id==='witness-1982')assert(paths[0].attrs.d.includes(' Q'),'Air relocation lost its arc');
 }
 // Every older and modern episode has a meaningful symbol, with no generic dots.
 for(const episode of catalog.lessons){
- selected=episode;selectedContext.draw();
+ selected=episode;selectedContext.year=episode.from;selectedContext.draw();
  const pins=selectedMap.querySelectorAll('.kyrgyz-study-pin'),icons=selectedMap.querySelectorAll('.kyrgyz-event-icon');
  assert.equal(pins.length,episode.mapPlaces.length);
  assert.equal(icons.length,pins.length,'Meaningful markers in '+episode.id);
@@ -50,7 +50,7 @@ for(const episode of catalog.lessons){
 }
 // Modern event symbols use the same selected-card renderer as migration routes.
 for(const episode of catalog.lessons.filter(e=>e.eventSymbol)){
- selected=episode;selectedContext.draw();
+ selected=episode;selectedContext.year=episode.from;selectedContext.draw();
  const pins=selectedMap.querySelectorAll('.kyrgyz-study-pin'),icons=selectedMap.querySelectorAll('.kyrgyz-event-icon');
  assert.equal(pins.length,episode.mapPlaces.length,'Located modern event '+episode.id);
  assert.equal(icons.length,pins.length,'One event symbol per location '+episode.id);
@@ -66,4 +66,10 @@ let focused;const placeContext={current:()=>course.record('witness-1517'),mapSta
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function focusPlace('),selectedSource.indexOf(' function draw(){')),placeContext);
 placeContext.focusPlace(4);assert.deepEqual(focused,[77.97,42.03,24],'Place selection needs a readable local scale');
 placeContext.mapState.scale=40;placeContext.focusPlace(4);assert.equal(focused[2],40,'Place selection must not zoom an already close view out');
+
+context.document.body.classList.toggle("future-mode",false);change(context.document.body);
+for(const y of [1982,1983,1986,1987]){context.year=y;change(get('timelineYear'));const temporary=layer.children.filter(n=>n.getAttribute('data-movement')==='ky-study-turkey-temporary-1982');assert.equal(temporary.length,y===1982?2:0,'Temporary residence must not replay the 1982 relocation in '+y);}
+
+selected=course.record("ky-study-turkey-temporary-1982");selectedContext.year=1987;selectedContext.draw();assert.equal(selectedMap.querySelectorAll(".kyrgyz-study-route").length,0,"Selected residence must not replay 1982 arrows in 1987");
+
 console.log(JSON.stringify({pass:true,routeBoundaryYears:years.length,checks:'dated routes, layer toggle, tap once, drag, cancel, keyboard, pause, future mode'}));

@@ -147,6 +147,7 @@ function prepare(input){
  outerFrontiers.legacy(es,{frame,at,by,cite,I,D,B});
  iberianConquest.apply(es,{frame,at,by,cite,I,D,B});
  require('./harsha-frontier.cjs').apply(es);
+ require('./tang-suyab-chronology.cjs').apply(es);
  for(const id of ['abbasidIraq','ayyubid','mongol','ilkhanate'])cite(id,'iraqJazira');
  for(const e of es)e.frontierReviewVersion=13;
  return es;

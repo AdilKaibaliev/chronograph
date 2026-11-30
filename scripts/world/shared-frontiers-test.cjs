@@ -95,7 +95,9 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded)){
  }
  for(const key of Object.keys(old).filter(k=>!['id','from','to','sources',...reviewed].includes(k)))assert.deepEqual(a[key],old[key],'Changed original field '+a.id+' '+key);
  for(const id of old.sources)assert(a.sources.includes(id),'Lost source '+a.id);
- for(const id of a.sources)assert(old.sources.includes(id)||approvedSources.has(id),'Unreviewed source '+id);
+ for(const id of a.sources)assert(old.sources.includes(id)||approvedSources.has(id)||
+  (id==='qingWesternAdministration'&&a.entry==='1789-qing'&&a.from>=1759&&a.from<1864),
+  'Unreviewed source '+id);
 }
 const {legacyStateVisible}=require('./legacy-presentation.js');
 for(const [id,y]of [['earlyIslam',632],['rashidun',661],['umayyad',750],['tang',907],['northernSong',1127],['nicaea',1261]]){assert(legacyStateVisible(id,y-1));assert(!legacyStateVisible(id,y));}

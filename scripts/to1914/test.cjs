@@ -17,7 +17,7 @@ for(let y=1849;y<=1914;y++){
  const changedSamoanPhase=row=>['1914-american-samoa','1914-western-samoa'].includes(row.entry.id)&&y<row.entry.phases.find(p=>p.from>=1914)?.from;
  // Oregon's obsolete claims narrative is replaced by the independently
  // tested 1848/1853/1859 chronology; retain its identity in the map-ID check.
- const current=rows=>rows.filter(row=>!changedSamoanPhase(row)&&row.entry.id!=='1848-oregon').map(({entry,...item})=>({...item,entry:{...entry,phases:entry.phases.filter(p=>p.from<=y&&y<p.to)}}));assert.deepEqual(current(dh.at(y).filter(row=>!additional.has(row.entry.id))),current(h.at(y)));assert.deepEqual(dh.areasAt(y).filter(a=>!additional.has(a.entry)).map(a=>a.entry),h.areasAt(y).map(a=>a.entry),'Dated map selection '+y);
+ const current=rows=>require('../world/migration-phase-baseline.cjs')(rows,h,y).filter(row=>!changedSamoanPhase(row)&&row.entry.id!=='1848-oregon').map(({entry,...item})=>({...item,entry:{...entry,phases:entry.phases.filter(p=>p.from<=y&&y<p.to)}}));assert.deepEqual(current(dh.at(y).filter(row=>!additional.has(row.entry.id))),current(h.at(y)));assert.deepEqual(dh.areasAt(y).filter(a=>!additional.has(a.entry)).map(a=>a.entry),h.areasAt(y).map(a=>a.entry),'Dated map selection '+y);
  for(const r of c.regions)assert(h.at(y,r.id).length,'Empty region '+r.id+' in '+y);
  const mapped=new Set();for(const a of h.areasAt(y)){assert(h.get(a.entry,y));assert(!mapped.has(a.entry),'Duplicate area: '+a.entry);mapped.add(a.entry);}
  for(const p of h.at(y))assert(mapped.has(p.entry.id),'Unmapped profile '+p.entry.id);

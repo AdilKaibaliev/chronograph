@@ -158,10 +158,12 @@ for(const lang of [0,1,2])for(const y of [863,885,950,1291,1293,1295,800,1265,98
  const event=context.worldHistory.record(context.worldState.event);
  const landmarks=context.worldLayer.children.filter(n=>n.classList.contains('world-comparison-place'));
  assert.deepEqual(landmarks.map(n=>n.children[0].children[1].textContent),event.mapPlaces.map(p=>p[1][lang]));
- assert.equal(context.worldLayer.children.filter(n=>n.classList.contains('world-event-route')).length,event.route?1:0);
+ assert.equal(context.worldLayer.children.filter(n=>n.classList.contains('world-event-route')).length,(event.routes||[event.route]).filter(r=>r?.length>1).length);
 }
 context.worldState.event='';context.renderWorldMap();
 assert(!context.worldLayer.children.some(n=>n.classList.contains('world-comparison-place')||n.classList.contains('world-event-route')),'Old geography leaked into another selection');
+for(const year of [1982,1987]){context.year=year;context.worldState.event='ky-study-turkey-temporary-1982';context.renderWorldMap();assert.equal(context.worldLayer.children.filter(n=>n.classList.contains('world-event-route')).length,year===1982?2:0,'Residence interval replayed the arrival movement');}
+context.worldState.event='';
 const cameraContext={WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),worldState:{region:'all'},year:1758,
  stopPlay(){},worldShowLocations(){},switchPanel(){},renderYear(y){cameraContext.year=y;},queueLocationSave(){},
  $:()=>({scrollTop:0,focus(){}}),project:([lon,lat])=>[(lon+180)*4,(90-lat)*4],SVG_W:1440,SVG_H:720,
@@ -184,6 +186,10 @@ for(let lang=0;lang<3;lang++){
  cardContext.wl=row=>row[lang];cardContext.renderWorldEvent();
  const texts=cardContext.worldEventDetail.children.map(n=>n.textContent);
  assert(texts.includes(['Чарын–Чилик · Чалыш · Карашар · Турфан','Charyn–Chilik · Chalish · Karashahr · Turfan','Чарын–Чилик · Чалыш · Карашаар · Турпан'][lang]),'Independent destinations became a sequential route');
- assert(!texts.some(t=>t?.includes(' → ')),'Unsupported route sequence remains in the card');
+ const onward=['Карашар → Турфан','Karashahr → Turfan','Карашаар → Турпан'][lang];
+ assert(!texts.some(t=>t?.includes(onward)),'Independent destinations became consecutive stops');
+ const branches=cardContext.worldHistory.record('kyrgyz-witness-1508').routes;
+ assert.deepEqual(branches.map(r=>r[0]),[[78.9,43.55],[78.9,43.55]],'Both branches depart from Charyn–Chilik');
+ assert.deepEqual(branches.map(r=>r.at(-1)),[[86.57,42.06],[89.2,42.95]],'Keep both independently attested destinations');
 }
 console.log(JSON.stringify({status:'PASS',renderers:3,renders,regions:regions.length,years:(catalog.range?.max??1299)-609,territoriesIn1299:expectedAreas(1299).length,placesIn1299:expectedPlaces(1299).length,kyrgyzGeographyChecks:99,independentDestinationCards:3}));

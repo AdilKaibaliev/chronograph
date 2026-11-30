@@ -128,7 +128,7 @@ function worldChooseEvent(id){
  stopPlay();worldShowLocations();worldState.area='';worldState.event=id;worldState.selected=e.entry||'';worldState.mode='timeline';worldState.filters=false;
  if(worldState.region!=='all'&&worldState.region!==e.region&&!WORLD_HISTORY.eventRegions?.[id]?.includes(worldState.region))worldState.region=e.region;
  switchPanel('compare');renderYear(e.periodLabel&&year>=e.from&&year<=e.to?year:e.year);
- const lesson=WORLD_HISTORY.mapComparisons?.[id],focusPoints=lesson?lesson.places.map(p=>p[0]):[...(e.route||[]),...(e.mapPlaces||[]).map(p=>p[0])];
+ const lesson=WORLD_HISTORY.mapComparisons?.[id],focusPoints=lesson?lesson.places.map(p=>p[0]):[...(e.routes||[e.route]).filter(Boolean).flat(),...(e.mapPlaces||[]).map(p=>p[0])];
  if(focusPoints?.length){const pts=focusPoints.map(project),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,s=Math.min(lesson?.scale||e.mapScale||(e.mapPlaces?.length===1?4.2:24),SVG_W*.72/Math.max(14,Math.max(...xs)-Math.min(...xs)),SVG_H*.65/Math.max(14,Math.max(...ys)-Math.min(...ys)));animateCamera({scale:s,tx:SVG_W/2-cx*s,ty:SVG_H/2-cy*s});}else focusLonLat(...e.coord,e.region==='antarctica'?1.3:4.2);
  $('panel-compare').scrollTop=0;$('worldEventTitle')?.focus({preventScroll:true});queueLocationSave();
 }
@@ -319,7 +319,7 @@ function renderWorldMap(){
   label.textContent=wl(name);title.textContent=wl(name);inner.append(sn('circle',{r:4.5,class:'world-comparison-dot'}),label);group.append(inner,title);worldLayer.append(group);
  }
  if(event&&!lesson){
-  if(event.route?.length){const d=event.route.map((p,i)=>(i?'L':'M')+project(p).join(' ')).join(' ');const route=sn('path',{d,class:'world-event-route','marker-end':'url(#worldRouteArrow)'});route.append(sn('title'));route.firstChild.textContent=wt('route');worldLayer.append(route);}
+  for(const points of (event.routes||[event.route]).filter(r=>r?.length>1&&year>=(event.movementFrom??event.from)&&year<=(event.movementTo??event.to))){const d=points.map((p,i)=>(i?'L':'M')+project(p).join(' ')).join(' ');const route=sn('path',{d,class:'world-event-route','marker-end':'url(#worldRouteArrow)'});route.append(sn('title'));route.firstChild.textContent=wt('route');worldLayer.append(route);}
   const [x,y]=project(event.coord),g=sn('g',{class:'world-marker world-event-marker selected',transform:`translate(${x} ${y})`,'data-px':x,'data-py':y,role:'button',tabindex:0,'aria-label':wl(event.title)}),inner=sn('g',{class:'world-marker-inner'});
   inner.append(sn('circle',{r:12,class:'world-event-ring'}),sn('circle',{r:4,class:'world-event-dot'}));if(!event.mapPlaces?.length){const label=sn('text');label.textContent=wl(event.title);inner.append(label);}g.append(inner);g.onclick=()=>{switchPanel('compare');$('panel-compare').scrollTop=0;};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick();}};g.addEventListener('pointerdown',e=>e.stopPropagation());worldLayer.append(g);
  }

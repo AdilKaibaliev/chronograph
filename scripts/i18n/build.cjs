@@ -12,6 +12,7 @@ const readings=require('./period-readings.cjs');
 const narrativeEdits=require('./narrative-edits.cjs');
 rows.push(...Object.values(narrativeEdits));
 rows.push(...earlyFrontiers.messages);
+rows.push(...require('../world/tang-suyab-chronology.cjs').messages);
 const translatedEvents=JSON.parse(fs.readFileSync(root+'/events.json','utf8'));
 const additionalDescriptions=JSON.parse(fs.readFileSync(root+'/event-descriptions.json','utf8'));
 for(const [year,descriptions] of Object.entries(additionalDescriptions))translatedEvents[year]=[...translatedEvents[year].slice(0,2),...descriptions];
@@ -117,6 +118,7 @@ const worldTextRow=text=>[text,worldTranslate(text,'en'),worldTranslate(text,'ky
 worldData.events=[...worldData.events,...Object.entries(events).filter(([,e])=>e.coord).map(([y,e])=>({id:'atlas-'+y,from:+y,to:+y,year:+y,approx:false,region:['1171','1250'].includes(y)?'africa':'eurasia',kind:/Битва|Оборона|Поход|Экспансия/.test(e.type)?'war':/Дипломатия/.test(e.type)?'diplomacy':/Миграция/.test(e.type)?'migration':'politics',coord:e.coord,title:worldTextRow(e.title),text:worldTextRow(e.desc),sources:[],base:true}))];
 Object.assign(worldData.sources,incidentData.sources);
 const witnessData=require('../world/kyrgyz-witnesses.json');
+require('../world/migration-review.cjs').witnesses(witnessData);
 const kyrgyzStages=JSON.parse(source.match(/const KYRGYZ_STAGES=([^\n]+);/)[1]);
 worldData.sources.earlySira={title:'Ibn Hishām. Al-Sīra al-nabawiyya. Ibn Isḥāq, The Life of Muhammad, trans. A. Guillaume.'};
 worldData.sources.periodReadings={title:'Hugh Kennedy. The Prophet and the Age of the Caliphates. TDV İslâm Ansiklopedisi. Ebü’l-Fütûh el-Mûsevî.'};
@@ -171,6 +173,8 @@ worldData.events=[...incidentData.events.filter(e=>!e.referenceOnly),...worldDat
 require('../world/classroom-world.cjs').applyWorld(worldData);
 require('../world/kyrgyz-modern.cjs').applyWorld(worldData);
 require('../world/kyrgyz-border-treaties.cjs').applyWorld(worldData);
+require('../world/migration-review.cjs').world(worldData);
+worldData.sources=Object.fromEntries(Object.entries(worldData.sources).map(([id,s])=>[id,{title:s.title}]));
 html=html.replace('TIMELINE_MAX=2010;','TIMELINE_MAX=2026;').replaceAll('max="2010"','max="2026"').replace('1789,2010];','1789,2026];');
 const worldRuntime=fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');
 const incidentCatalog=require('../incidents/catalog.cjs');

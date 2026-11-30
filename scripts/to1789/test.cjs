@@ -16,7 +16,7 @@ for(let y=1601;y<=1789;y++){
  // The 1650 agreement and 1654 confiscation now divide the former 1624–1664
  // Dutch phase. The documentary boundary test checks those exact intervals.
  // Keep the original baseline comparison for every other field and profile.
- const current=rows=>rows.map(({entry,...item})=>{
+ const current=rows=>require('../world/migration-phase-baseline.cjs')(rows,h,y).map(({entry,...item})=>{
   const oldPhase=h.get(entry.id,y)?.phase;
   const reviewedDutch=entry.id==='1789-new-netherland'&&y>=1624&&y<1664;
   const reviewedZuhab=entry.id==='early-safavid'&&y>=1638&&y<1722;

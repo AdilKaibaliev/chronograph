@@ -46,6 +46,7 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
  require('./classroom-world.cjs').applyStudy(lessons,world);
  require('./kyrgyz-modern.cjs').applyStudy(lessons,world);
  require('./kyrgyz-border-treaties.cjs').applyStudy(lessons,world);
+ require('./migration-review.cjs').study(lessons);
  lessons.sort((a,b)=>a.year-b.year||(a.date||'').localeCompare(b.date||'')||(a.to-a.from)-(b.to-b.from)||a.id.localeCompare(b.id));
  const chapter=(id,title,intro,filter,question,answer)=>({id,title,intro,lessons:lessons.filter(filter).map(e=>e.id),question,answer});
  const chapters=[

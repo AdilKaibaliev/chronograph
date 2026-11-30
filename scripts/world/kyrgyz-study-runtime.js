@@ -52,7 +52,7 @@
   const symbol=createKyrgyzStudy.markerStyle(e),color=symbol.color;map.style.setProperty('--study-color',color);
   const symbolKey=make('span','kyrgyz-symbol-key',wl(symbol.label)+' · '+date(e)),keyIcon=sn('svg',{viewBox:'-12 -12 24 24','aria-hidden':'true',width:24,height:24});keyIcon.append(sn('rect',{x:-11,y:-11,width:22,height:22,rx:5,class:'kyrgyz-marker-badge'}),sn('path',{d:symbol.path,class:'kyrgyz-event-icon'}));symbolKey.prepend(keyIcon);key.replaceChildren(symbolKey);
   if(e.borderComparison)key.append(make('span','',wl(['Зелёный · Кыргызстан; песочный · Узбекистан','Green · Kyrgyzstan; sand · Uzbekistan','Жашыл · Кыргызстан; кум түстүү · Өзбекстан'])));
-  const routes=(e.routes||[e.route]).filter(r=>r?.length>1);
+  const routes=course.routesAt(e,year);
   for(const outline of e.borderOutlines||[]){
    const d=outline.polygons.map(r=>r.map((p,i)=>(i?'L':'M')+project(p).join(' ')).join(' ')+'Z').join(' ');
    const path=sn('path',{d,fill:'none',stroke:'#5d3a12','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'}),title=sn('title');title.textContent=wl(outline.title);path.append(title);map.append(path);
@@ -107,6 +107,7 @@
   if(e){article.append(make('div','kyrgyz-study-meta',wl(createKyrgyzStudy.eventStyle(e.eventSymbol)?.label||kinds[e.kind]||kinds.culture)+' · '+date(e)));const title=make('h3','',wl(e.title));title.tabIndex=-1;article.append(title,make('p','',wl(e.text)));
    const prompt=chapter.prompts?.[chapter.lessons.indexOf(e.id)];if(prompt){const task=make('section','kyrgyz-guided-task');task.append(make('h4','',wl(['Исследуйте карту','Explore the map','Картаны изилдеңиз'])),make('p','',wl(prompt)));article.append(task);}
    if(e.geographyNote)article.append(make('p','kyrgyz-study-geography',wl(e.geographyNote)));
+   if(e.relatedLessons?.length){const related=make('section','kyrgyz-study-places');related.append(make('h4','',wl(['Связанное переселение','Related relocation','Байланышкан көчүрүү'])));for(const id of e.relatedLessons){const target=course.record(id);if(!target)continue;const b=button(wl(target.title)+' · '+date(target)+' →',()=>{state.chapter='all';state.query='';choose(id);});b.dataset.relatedEpisode=id;related.append(b);}article.append(related);}
    const concurrent=make('section','kyrgyz-concurrent');concurrent.id='kyrgyzConcurrent';article.append(concurrent);
    const places=make('div','kyrgyz-study-places');places.append(make('h4','',t('places')));
    e.mapPlaces.forEach((p,i)=>{const b=button((i+1)+'. '+wl(p[1]),()=>focusPlace(i));b.dataset.studyPlace=i;b.setAttribute('aria-pressed','false');places.append(b);});

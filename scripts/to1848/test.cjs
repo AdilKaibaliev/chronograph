@@ -14,7 +14,7 @@ for(const id of ['yearRange','worldYearInput'])assert(new RegExp('id="'+id+'"[^>
 for(let y=1816;y<=1848;y++){
  // Only Oregon's reviewed 1848+ narrative is replaced. Dedicated annual
  // tests cover its new chronology; all older/unrelated narratives stay here.
- const current=rows=>rows.filter(r=>r.entry.id!=='1848-oregon'||y<1848).map(({entry,...item})=>{
+ const current=rows=>require('../world/migration-phase-baseline.cjs')(rows,h,y).filter(r=>r.entry.id!=='1848-oregon'||y<1848).map(({entry,...item})=>{
   // The new 1848 phase also shortens the preceding Oregon phase by one year.
   const normalize=p=>entry.id==='1848-oregon'?{...p,to:Math.min(p.to,1848)}:p;
   return {...item,phase:normalize(item.phase),entry:{...entry,phases:entry.phases.filter(p=>p.from<=y&&y<p.to).map(normalize)}};

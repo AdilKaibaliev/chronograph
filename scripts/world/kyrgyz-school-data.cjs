@@ -119,4 +119,5 @@ add('april-2010',2010,2010,'politics',['talas','bishkek'],['Апрельская
 add('june-2010',2010,2010,'war',['osh','jalal'],['Июньское межэтническое насилие','June interethnic violence','Июнь айындагы улуттар аралык зомбулук'],['Насилие на юге привело к гибели людей, разрушениям и массовому перемещению жителей.','Violence in the south caused deaths, destruction and mass displacement.','Түштүктөгү зомбулук адам өлүмүнө, кыйроолорго жана калктын жапырт жер которушуна алып келген.'],'modern','§ 25; с. 200–210');
 require('./kyrgyz-school-supplement.cjs')({add,places,books});
 require('./kyrgyz-movement-data.cjs')(events);
+require('./migration-review.cjs').school(events);
 module.exports={books,places,events};
