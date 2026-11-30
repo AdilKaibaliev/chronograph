@@ -68,6 +68,8 @@ module.exports=function kyrgyzStudyCatalog(world,witnesses,stages,ancient,textRo
   chapter('culture',['Хозяйство, связи и культура','Livelihoods, connections and culture','Чарба, байланыштар жана маданият'],['Караванные дороги, посольства, скотоводство и эпос.','Caravan roads, embassies, pastoralism and epic traditions.','Кербен жолдору, элчиликтер, мал чарбачылыгы жана эпос.'],e=>['economy','diplomacy','culture'].includes(e.kind)&&!e.tribal)
  ];
  const guided=require('./kyrgyz-guided-routes.cjs');
+ chapters.push(chapter('migration-atlas',['Переселения кыргызов · маршруты','Kyrgyz migrations · routes','Кыргыздардын көчүүлөрү · жолдор'],
+ ['Места исхода, конечные пункты и возвращения. Сравните даты переселений и события мира на общей шкале.','Departure regions, destinations and returns. Compare migration dates with world events on the common timeline.','Чыккан аймактар, акыркы жерлер жана кайтуулар. Көчүү даталарын жалпы убакыт тилкесиндеги дүйнө окуялары менен салыштырыңыз.'],e=>e.kind==='migration'&&!e.background&&!['ky-school-dungan-arrivals','ky-study-ili-resettlement-1881'].includes(e.id)));
  for(const route of guided)for(const id of route.lessons)if(!lessons.some(e=>e.id===id))throw new Error('Missing guided lesson: '+id);
  find(1916).sources.push('Гульзада Абдалиева. «Память об Уркуне, женские судьбы». В сборнике: Женские судьбы. Бишкек, 2024. С. 46–49.');
  chapters.splice(1,0,...guided);

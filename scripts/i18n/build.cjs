@@ -225,6 +225,9 @@ const kyrgyzTerritories=require('../world/kyrgyz-territories.cjs')(worldData,emp
 const territoryRuntime=fs.readFileSync(root+'/../world/kyrgyz-territories-core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createKyrgyzTerritories};",'')+'\nconst KYRGYZ_TERRITORIES='+JSON.stringify(kyrgyzTerritories).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/kyrgyz-territories-runtime.js','utf8');
 const frontierRuntime='const KYRGYZ_FRONTIERS='+JSON.stringify({version:kyrgyzFrontiers.version,sources:kyrgyzFrontiers.sources,records:kyrgyzFrontiers.records}).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/kyrgyz-frontiers-runtime.js','utf8');
 const studyEnd=html.lastIndexOf('})();');html=html.slice(0,studyEnd)+'\n'+studyRuntime+'\n'+fs.readFileSync(root+'/../world/kyrgyz-movement-runtime.js','utf8')+'\n'+frontierRuntime+'\n'+territoryRuntime+'\n'+html.slice(studyEnd);
+const classroomRuntime=fs.readFileSync(root+'/../world/classroom-core.js','utf8').replace("if(typeof module!=='undefined')module.exports=ChronographClassroom;",'')+'\n'+fs.readFileSync(root+'/../world/classroom-runtime.js','utf8');
+const classroomEnd=html.lastIndexOf('})();');html=html.slice(0,classroomEnd)+'\n'+classroomRuntime+'\n'+html.slice(classroomEnd);
+html=html.replace('</style>',fs.readFileSync(root+'/../world/classroom-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-study-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-frontiers-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-territories-style.css','utf8')+'\n</style>');

@@ -13,8 +13,10 @@ const patches={
 };
 Object.assign(patches['ky-study-turkey-temporary-1982'],{movementFrom:1982,movementTo:1982});
 patches['ky-school-return-1917'].geographyNote=schematic;
+Object.assign(patches,require('./kyrgyz-migration-destinations.cjs'));
+patches['witness-1987'].text=patches['witness-1987'].text.map((text,i)=>text.replace(i===0?'В 1987 году':i===1?'In 1987,':'1987-жылы',i===0?'В 1987–1988 годах':i===1?'In 1987–1988,':'1987–1988-жылдары'));
 function patch(e,id){const p=patches[id];if(p)Object.assign(e,structuredClone(p));}
-function witnesses(notes){for(const n of notes){const p=patches['witness-'+n.from];if(!p)continue;for(const [k,v]of Object.entries(p))n[k==='mapPlaces'?'places':k]=structuredClone(v);}}
+function witnesses(notes){for(const n of notes){const p=patches['witness-'+n.from];if(!p)continue;for(const [k,v]of Object.entries(p))n[k==='mapPlaces'?'places':k==='coord'?'place':k]=structuredClone(v);}}
 function world(c){
  c.sources['kyrgyz-witness-1703']={title:require('./kyrgyz-witnesses.json').find(n=>n.from===1703).source};
  c.sources.kyrgyzReturnSchool={title:'М. К. Иманкулов. История Кыргызстана. XX–XXI вв. 9 класс. Бишкек, 2014. §§ 1–3; с. 7–8, 24–25.'};

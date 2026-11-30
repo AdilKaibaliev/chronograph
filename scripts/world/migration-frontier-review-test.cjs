@@ -27,6 +27,10 @@ const returning=course.record('state-late-kyrgyz-tianshan-1917');assert.deepEqua
 for(const p of world.entries.find(e=>e.id==='1789-yenisei-communities').phases.filter(p=>p.from>=1703&&p.from<1849)){assert(p.text[0].includes('Минусинской котловины в Джунгарию'));assert(p.text[0].includes('Эмиль'));assert(p.sources.includes('kyrgyz-witness-1703'));}
 for(const p of world.entries.find(e=>e.id==='1789-qing').phases.filter(p=>p.from>=1759&&p.from<1864)){assert(p.text[0].includes('не означали прямого управления'));assert(p.sources.includes('qingWesternAdministration'));}
 const removal=course.record('witness-1703');assert.deepEqual(removal.route.at(-1),[83.89,46.64]);assert(!course.activeAt(removal.id,1809));assert.equal(removal.to,1703);
+for(const y of [1733,1757]){const lesson=course.record('witness-'+y),event=world.events.find(e=>e.id==='kyrgyz-witness-'+y);assert.deepEqual(event.routes,lesson.routes,'Shared migration branches '+y);assert.deepEqual(event.mapPlaces,lesson.mapPlaces);assert.equal(course.routesAt(lesson,y-1).length,0);assert.equal(course.routesAt(lesson,y+1).length,0);}
+const transfer1733=course.record('witness-1733');assert.deepEqual(transfer1733.routes.map(r=>r.at(-1)),[[123.92,47.35],[125.23,49.17],[127.5,49.97]]);assert.deepEqual(transfer1733.routes[1][0],transfer1733.route.at(-1));
+const transfer1757=course.record('witness-1757');assert.deepEqual(transfer1757.route[0],[96.84,47.74]);assert.deepEqual(transfer1757.routes[1][0],transfer1757.routes[0].at(-1));assert(transfer1757.text[0].includes('Улиастая'));
+assert(course.record('witness-1987').text.every(text=>text.includes('1987–1988')));
 for(const [id,destinations]of [['witness-1508',[[86.57,42.06],[89.2,42.95]]],['witness-1757',[[119.75,49.2],[123.5,48]]],['ky-study-turkey-temporary-1982',[[43.5,38.7],[38.31,38.35]]],['witness-1987',[[43.284,39.193],[43.284,39.193]]]]){
  const e=course.record(id);assert.deepEqual(e.routes.map(r=>r.at(-1)),destinations,id);for(const route of e.routes)for(const point of [route[0],route.at(-1)])assert(e.mapPlaces.some(([p])=>p.join(',')===point.join(',')),'Unnamed endpoint '+id);
 }

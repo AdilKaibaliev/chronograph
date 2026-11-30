@@ -182,8 +182,9 @@ assert(!readPeriod(1292).notes.some(n=>n.from===1293));
 assert.equal(readPeriod(1293).note.from,1293);
 assert(!readPeriod(1294).notes.some(n=>n.from===1293));
 assert(relocation1293.mapPlaces.every(([p])=>p[1]>45),'The northeastern relocation was moved to the Tian Shan');
+const reviewedWitnesses=structuredClone(require('./kyrgyz-witnesses.json'));require('./migration-review.cjs').witnesses(reviewedWitnesses);
 for(const y of [863,885,950,1291,1293,1733,1755,1758,1983,2023]){
- const n=require('./kyrgyz-witnesses.json').find(n=>n.from===y),e=publishedHistory.record('kyrgyz-witness-'+y);
+ const n=reviewedWitnesses.find(n=>n.from===y),e=publishedHistory.record('kyrgyz-witness-'+y);
  for(const field of ['title','text','geographyNote','mapScale'])assert.deepEqual(e[field],n[field]);
  assert.deepEqual(e.mapPlaces,n.places);assert.equal(payload.sources[e.sources[0]].title,n.source);
 }
@@ -192,7 +193,7 @@ assert.equal(jumgal1758.kind,'diplomacy','A diplomatic journey became a migratio
 assert.deepEqual(jumgal1758.route,[[74.8,41.95],[72.22,42.52]]);
 assert.equal(jumgal1758.mapPlaces.length,2);
 const east1733=publishedHistory.record('kyrgyz-witness-1733');
-assert.equal(east1733.kind,'migration');assert.equal(east1733.mapPlaces.length,2);
+assert.equal(east1733.kind,'migration');assert.equal(east1733.mapPlaces.length,4);
 assert.deepEqual(east1733.route.at(-1),[123.92,47.35]);
 const fuyu2023=publishedHistory.record('kyrgyz-witness-2023');
 // Distinguish source-era accounts, an inferred destination and military movement.
