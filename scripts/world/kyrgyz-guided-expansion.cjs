@@ -3,7 +3,7 @@
 // continuous journeys and do not create new territorial claims.
 module.exports=[
  {id:'lesson-eastward',guided:true,minutes:20,
-  title:['Урок · Переселения на восток','Lesson · Eastward relocations','Сабак · Чыгышка көчүүлөр'],
+  title:['Урок · Переселения кыргызских групп','Lesson · Relocations of Kyrgyz groups','Сабак · Кыргыз топторунун көчүүлөрү'],
   intro:['Проследите шесть перемещений кыргызских групп. Для каждого найдите время, исходный район, место назначения и причину. Сравните события того же года в мире.','Trace six movements of Kyrgyz groups. Identify the date, departure region, destination and cause of each, then compare the world in the same year.','Кыргыз топторунун алты көчүүсүн караңыз. Ар биринин убактысын, чыккан аймагын, барган жерин жана себебин табыңыз. Ошол жылдагы дүйнө окуялары менен салыштырыңыз.'],
   lessons:['witness-1293','witness-1295','witness-1703','witness-1733','witness-1757','witness-1916'],
   prompts:[
