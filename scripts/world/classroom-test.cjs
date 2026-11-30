@@ -8,6 +8,9 @@ assert(C.inView({coord:[50,50],routes:[[[-5,5],[15,5]]]},box,p=>p));assert(!C.in
 const world={events:[{id:'w',year:1703,coord:[1,1]},{id:'future',year:1800,coord:[1,1]},{id:'registry',year:1703,referenceOnly:true,coord:[1,1]}]},ancient={records:[{id:'bce',from:-2,to:1,coord:[1,1]}]},study={lessons:[{id:'k',year:1703,from:1703,to:1703,eventId:'w',coord:[1,1]}]};
 assert.deepEqual(C.candidates(world,ancient,study,1703).map(e=>e.id),['k']);assert.deepEqual(C.candidates(world,ancient,study,-1).map(e=>e.id),['bce']);assert.equal(C.candidates(world,ancient,study,1).length,0);assert.equal(C.candidates(world,ancient,study,1780,25)[0].id,'future');
 const catalog={chapters:[{id:'lesson',guided:true,lessons:['a','b']}]};
+const crossing={events:[-27,-26,-25,25,26,27].map(year=>({id:String(year),year}))};
+assert.deepEqual(new Set(C.candidates(crossing,{records:[]},{lessons:[]},-1,25).map(e=>e.year)),new Set([-26,-25,25]),'BCE window must skip the nonexistent year zero');
+assert.deepEqual(new Set(C.candidates(crossing,{records:[]},{lessons:[]},1,25).map(e=>e.year)),new Set([-25,25,26]));
 // A branching journey must not be flattened into one invented itinerary.
 const mapPlace=(x,y,name)=>[[x,y],[name,name,name]],branches={routes:[[[0,0],[1,1],[2,2]],[[0,0],[3,3]]],mapPlaces:[mapPlace(3,3,'D'),mapPlace(0,0,'A'),mapPlace(2,2,'C'),mapPlace(9,9,'reference')]};
 const stops=C.routeStops(branches);assert.deepEqual(stops.groups.map(g=>g.map(s=>s.label[0])),[['A','C'],['A','D']]);assert.deepEqual(stops.places.map(p=>p.label[0]),['reference']);assert.deepEqual(stops.groups[0].map(s=>s.role),['departure','destination']);
@@ -20,6 +23,9 @@ const parallelWorld={sources:{s:{title:'Book'}},events:[
  ...['eurasia','eurasia','africa','north'].map((region,i)=>({id:'p'+i,year:1703,coord:[i,1],region,sources:['s']}))]};
 assert.deepEqual(C.parallel(parallelWorld,{lessons:[{id:'k'}]},1703).map(e=>e.id),['p0','p2','p3']);
 assert.equal(C.parallel(parallelWorld,{lessons:[]},1704).length,0);
+const context=[{id:'period-context',from:1700,to:1710,contextTo:1709,contextType:'period',coord:[2,3],region:'africa',sources:['Period source']}];
+assert.equal(C.parallel(parallelWorld,{lessons:[]},1704,3,context)[0].sourceTitles[0],'Period source');
+assert.equal(C.parallel(parallelWorld,{lessons:[]},1710,3,context).length,0,'Do not keep an expired historical period');
 const progress=C.progress({activeLesson:'lesson',lessons:{lesson:{step:99,completed:['a','a','evil'],answers:{a:'x'.repeat(8000),evil:'ignore'}}}},catalog);assert.equal(progress.activeLesson,'lesson');assert.deepEqual(progress.lessons.lesson.completed,['a']);assert.equal(progress.lessons.lesson.step,1);assert.equal(progress.lessons.lesson.answers.a.length,6000);assert(!('evil'in progress.lessons.lesson.answers));
 assert.deepEqual(C.changed({a:'1',b:'2'},{a:'1',b:'3',c:'4'}),['b','c']);assert.notEqual(C.fingerprint('shape1'),C.fingerprint('shape2'));
 const html=fs.readFileSync('index.html','utf8'),read=name=>JSON.parse(html.match(new RegExp('const '+name+'=([^\\n]+);'))[1]);
@@ -35,6 +41,8 @@ assert(!newer('ky-study-khoton-arrival-1746').route,'Do not invent a precise loc
 const charysh=newer('ky-study-khoton-charysh-1747');assert.deepEqual(charysh.route.at(-1),[83.2,52]);assert.equal(charysh.year,1747);assert(charysh.regional);
 const exile=newer('ky-study-isabekov-exile-1929');assert.deepEqual(exile.route,[[77.2,42.4],[55.1,51.77]]);assert.equal(exile.from,1929);assert.equal(exile.to,1929);
 const courseModel=require('./kyrgyz-study-core.js').createKyrgyzStudy(actual),captivity=newer('ky-school-muhammad-captivity');assert(courseModel.routesAt(captivity,1517).length===1);assert.equal(courseModel.routesAt(captivity,1518).length,0,'Do not replay the captive’s transfer throughout imprisonment');
+const contextFor=y=>require('./kyrgyz-study-core.js').createKyrgyzStudy.contextCandidates(w,a,y,{localEventIds:actual.lessons.flatMap(e=>[e.id,e.eventId]).filter(Boolean)});
+for(const chapter of chapters)for(const id of chapter.lessons){const episode=newer(id),parallel=C.parallel(w,actual,episode.year,3,contextFor(episode.year));assert(parallel.length,'Missing parallel world context '+id);assert(parallel.every(e=>e.sourceTitles.length&&(e.from??e.year)<=episode.year&&episode.year<=e.contextTo),'Unsourced or anachronistic parallel context '+id);}
 for(const e of [turkestan,charysh,exile,newer('ky-study-khoton-arrival-1746')]){const event=w.events.find(x=>x.id===e.id);assert(event,'Episode missing from world chronology '+e.id);assert.deepEqual(event.route,e.route);}
 for(const c of chapters){assert(c.lessons.length);for(const id of c.lessons)assert(actual.lessons.some(e=>e.id===id));}
 for(const c of actual.chapters.filter(c=>c.guided)){

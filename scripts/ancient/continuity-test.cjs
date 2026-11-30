@@ -5,8 +5,12 @@ const read=n=>{const k='const '+n+'=',p=html.indexOf(k)+k.length;assert(p>=k.len
 const a=read('ANCIENT_BOUNDARIES'),c=read('ANCIENT_CONTINUITY'),legacy=read('LEGACY_CARTOGRAPHY'),empires=read('EMPIRES'),world=read('WORLD_HISTORY');
 const clip=require('../vendor/polygon-clipping.cjs'),G=require('../world/cartography-geometry.cjs');
 assert.deepEqual(c,require('./continuity.cjs')(a,legacy,empires,world),'Built continuity must match source');
+const evidence=read('ANCIENT_PREVIEW'),dara=evidence.records.find(r=>r.id==='dara-persian-control'),karin=evidence.records.find(r=>r.id==='theodosiopolis-persian-control');
+assert.equal(dara.from,604);assert.equal(karin.from,608);assert(karin.dateLabel[0].includes('607–608'));assert(!dara.route&&!karin.route,'Separate city captures are not one documented army itinerary');
 const area=g=>g.reduce((n,p)=>n+Math.abs(G.signed(p[0]))-p.slice(1).reduce((n,h)=>n+Math.abs(G.signed(h)),0),0);
 const contains=(g,p)=>g.some(r=>G.inside(r[0],p)&&!r.slice(1).some(h=>G.inside(h,p)));
+for(const y of [604,605,606,607,608]){const rome=c.bridges.find(r=>r.id==='roman-east'&&r.from<=y&&y<=r.to),front=c.frontiers.find(r=>r.from<=y&&y<=r.to);assert(front);assert(contains(front.geometry,dara.coord));assert(!contains(rome.geometry,dara.coord),'Do not paint captured Dara as Roman '+y);if(y>=608)assert(!contains(rome.geometry,karin.coord),'Do not paint surrendered Karin as Roman');}
+assert(!c.frontiers.some(r=>r.from<=609&&609<=r.to),'The 609 sourced outline replaces the interim theatre');
 const old=a.records.filter(r=>r.to===609),at=y=>c.supplement.records.filter(r=>r.from<=y&&y<=r.to);
 const bridges=c.bridges.filter(r=>r.from<=609&&r.to>=609);assert.equal(bridges.length,11);assert.equal(at(610).length,11);
 for(const r of old){const b=bridges.find(b=>b.id===r.id);if(b){const source=b.legacyId?G.multi(legacy.shapes[legacy.frames[b.legacyId].filter(f=>f[0]<=610).at(-1)[1]]):G.multi(require('../world/core.js').createWorldHistory(world).mapAreasAt(610).find(x=>x.entry===b.entry).polygons);assert(area(clip.xor(b.geometry,source))<1e-8,r.id+' changes at technical cutoff');}else{const next=at(610).find(x=>x.id===r.id);assert(next,r.id+' disappears');assert(area(clip.xor(r.geometry,next.geometry))<1e-8,r.id+' redraws at technical cutoff');}}

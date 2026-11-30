@@ -169,13 +169,18 @@
   }
   const seams=document.createElementNS(svg.namespaceURI,'g');seams.setAttribute('class','ancient-boundary-bands');seams.setAttribute('opacity',overlayOpacity);
   for(const s of boundaries.cartographicSeams.filter(s=>s.from<=year&&year<=s.to&&!environmentOnly)){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',pathFor(s.geometry));p.setAttribute('class','ancient-boundary-band');seams.append(p);}territoryMap.append(seams);
+  for(const f of (continuity.frontiers||[]).filter(f=>f.from<=year&&year<=f.to&&!environmentOnly)){
+   const ns=svg.namespaceURI,record=catalog.records.find(r=>r.id===f.id),defs=document.createElementNS(ns,'defs'),pattern=document.createElementNS(ns,'pattern');pattern.id='ancientWarHatch';pattern.setAttribute('patternUnits','userSpaceOnUse');pattern.setAttribute('width','5');pattern.setAttribute('height','5');const line=document.createElementNS(ns,'path');line.setAttribute('d','M-1,1L1,-1M0,5L5,0M4,6L6,4');line.setAttribute('class','ancient-war-hatch');pattern.append(line);defs.append(pattern);territoryMap.append(defs);
+   const base=document.createElementNS(ns,'path');base.setAttribute('d',pathFor(f.geometry));base.setAttribute('class','ancient-war-ground');base.setAttribute('fill-rule','evenodd');territoryMap.append(base);
+   const p=document.createElementNS(ns,'path');p.setAttribute('d',pathFor(f.geometry));p.setAttribute('fill-rule','evenodd');p.setAttribute('class','ancient-war-front');p.setAttribute('role','button');p.setAttribute('tabindex','0');p.setAttribute('aria-label',loc(record.title));p.dataset.ancientFrontier=f.id;const title=document.createElementNS(ns,'title');title.textContent=loc(record.title);p.append(title);bindMapAction(p,()=>{selected=f.id;renderPanels();switchPanel('selection');});territoryMap.append(p);
+  }
   for(const r of (year<610?active(year):[]).filter(r=>r.coord)){
    const [x,y]=project(r.coord),g=document.createElementNS(svg.namespaceURI,'g');g.setAttribute('transform',`translate(${x},${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',loc(r.title));g.dataset.ancientMarker=r.id;g.dataset.ancientKind=r.kind;
    // Nested inverse scale keeps labels legible without growing over the atlas.
    const inner=document.createElementNS(svg.namespaceURI,'g');inner.classList.add('ancient-marker-content');inner.setAttribute('transform',`scale(${1/(mapState.scale*(svg.getScreenCTM()?.a||1))})`);
    const circle=document.createElementNS(svg.namespaceURI,'circle');circle.setAttribute('r','4');
    const text=document.createElementNS(svg.namespaceURI,'text');text.setAttribute('x','8');text.setAttribute('y','4');text.textContent=loc(r.title);
-   const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=loc(r.title);inner.append(circle,text,title);g.append(inner);if(r.kind==='environment'){const ring=document.createElementNS(svg.namespaceURI,'circle');ring.setAttribute('r','11');ring.setAttribute('class','environment-halo');inner.prepend(ring);}
+   const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=loc(r.title);inner.append(circle,text,title);g.append(inner);if(r.kind==='city-control'){circle.remove();const flag=document.createElementNS(svg.namespaceURI,'path');flag.setAttribute('d','M-5,7V-8H5L2,-4L5,0H-5');flag.setAttribute('class','ancient-control-flag');inner.prepend(flag);}if(r.kind==='environment'){const ring=document.createElementNS(svg.namespaceURI,'circle');ring.setAttribute('r','11');ring.setAttribute('class','environment-halo');inner.prepend(ring);}
    const choose=()=>{selected=r.id;renderPanels();draw();switchPanel('selection');};g.addEventListener('pointerdown',e=>e.stopPropagation());g.onclick=e=>{e.stopPropagation();choose();};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}};map.append(g);
   }
   // Regional evidence uses hollow dashed symbols. It never acquires a state

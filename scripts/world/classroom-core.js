@@ -15,16 +15,17 @@ const ChronographClassroom={
   return (e.routes||[e.route]).filter(Boolean).some(route=>route.some((p,i)=>i&&this.segmentInBox(project(route[i-1]),project(p),box)));
  },
  candidates(world,ancient,study,year,span=0){
+  const ordinal=y=>y<0?y+1:y,centre=ordinal(year);
   const out=[],seen=new Set(),add=(e,source,exclusive=false)=>{
    const from=e.from??e.year,to=exclusive?(e.to===1?-1:e.to-1):(e.to??e.year??from);
-   if(!Number.isFinite(from)||!Number.isFinite(to)||from>year+span||to<year-span)return;
+   if(!Number.isFinite(from)||!Number.isFinite(to)||ordinal(from)>centre+span||ordinal(to)<centre-span)return;
    const key=e.eventId||e.id;if(seen.has(key))return;seen.add(key);
    out.push({...e,from,to,source,sourceKey:source+':'+e.id});
   };
   for(const e of study.lessons)if(!e.background)add(e,'kyrgyz');
   for(const e of world.events)if(!e.referenceOnly)add(e,'world');
   for(const e of ancient.records)add(e,'ancient',true);
-  return out.sort((a,b)=>(a.from===a.to?0:1)-(b.from===b.to?0:1)||Math.abs(a.from-year)-Math.abs(b.from-year)||a.from-b.from||a.id.localeCompare(b.id));
+  return out.sort((a,b)=>(a.from===a.to?0:1)-(b.from===b.to?0:1)||Math.abs(ordinal(a.from)-centre)-Math.abs(ordinal(b.from)-centre)||a.from-b.from||a.id.localeCompare(b.id));
  },
  routeStops(e){
   const named=e.mapPlaces||[],used=new Set();
@@ -38,10 +39,13 @@ const ChronographClassroom={
   const places=named.flatMap(([coord,label],index)=>used.has(index)?[]:[{coord,label,role:'place'}]);
   return {groups,places};
  },
- parallel(world,study,year,limit=3){
+ parallel(world,study,year,limit=3,contexts=[]){
   const local=new Set(study.lessons.flatMap(e=>[e.id,e.eventId]).filter(Boolean));
-  const rows=world.events.filter(e=>!local.has(e.id)&&!e.referenceOnly&&e.coord&&e.sources?.some(id=>world.sources[id]?.title)&&(e.from??e.year)<=year&&(e.to??e.year)>=year);
+  const rows=world.events.filter(e=>!local.has(e.id)&&!e.referenceOnly&&e.coord&&e.sources?.some(id=>world.sources[id]?.title)&&(e.from??e.year)<=year&&(e.to??e.year)>=year).map(e=>({...e,sourceTitles:e.sources.map(id=>world.sources[id]?.title).filter(Boolean),contextType:e.approx||e.from!==undefined&&e.from!==e.to?'interval':'event',contextTo:e.to??e.year}));
   rows.sort((a,b)=>Math.abs(a.year-year)-Math.abs(b.year-year)||a.id.localeCompare(b.id));
+  // A quiet year still has contemporary societies. Keep their full period label
+  // rather than presenting an older event as if it happened in the selected year.
+  for(const e of contexts)if(!e.referenceOnly&&!local.has(e.id)&&e.coord&&e.sources?.length&&!rows.some(r=>r.id===e.id)&&(e.from??e.year)<=year&&(e.contextTo??e.to??e.year)>=year)rows.push({...e,sourceTitles:e.sources});
   const selected=[],regions=new Set();
   for(const e of rows)if(!regions.has(e.region)){selected.push(e);regions.add(e.region);if(selected.length===limit)return selected;}
   for(const e of rows)if(!selected.includes(e)){selected.push(e);if(selected.length===limit)break;}

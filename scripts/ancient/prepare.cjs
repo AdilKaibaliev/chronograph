@@ -2,6 +2,7 @@
 const calendar=require('./calendar.js');
 module.exports=function prepareAncient(world,kyrgyz){
  const c=structuredClone(require('./catalog.cjs'));
+ const war=structuredClone(require('./roman-persian-war.cjs'));Object.assign(c.sources,war.sources);c.records.push(...war.records);
  const deep=structuredClone(require('./prehistory.cjs'));Object.assign(c.sources,deep.sources);c.records.push(...deep.records);c.trails=deep.trails;
  c.chronologyIntro=structuredClone(require('./chronology-intro.cjs'));
  c.scriptural=structuredClone(require('./scriptural.cjs'));

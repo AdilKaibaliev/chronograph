@@ -4,12 +4,23 @@ const m=JSON.parse(fs.readFileSync('verification-seo-build.json')),decode=urls=>
 const html=fs.readFileSync('index.html','utf8'),prefix='const WORLD_HISTORY=',i=html.indexOf(prefix)+prefix.length,full=JSON.parse(html.slice(i,html.indexOf(';\n',i))),core=require('../world/core.js');
 const original=core.createWorldHistory(full),size=urls=>[...new Set(urls)].reduce((n,u)=>n+m.assets.find(a=>a.url===u).bytes,0),digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function hydrate(v,arrays){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k],arrays);return v;}
-const arrays=Array.from({length:m.geometry.count},()=>[]),data=hydrate(startup,arrays),loaded=new Set(),lazy=core.createWorldHistory(data.WORLD_HISTORY),years=[610,624,840,1299,1300,1356,1453,1454,1600,1601,1700,1800,1824,1825,1830,1831,1832,1834,1850,1880,1900,1910,1916,1919,1939,1946,1961,1992,2011,2026];
-for(const y of years){for(const b of m.geometry.chunks.filter(c=>c.ranges.some(r=>r[0]<=y&&y<r[1])))if(!loaded.has(b.url)){
- const rows=decode(b.urls),fallback=b.fallback.flatMap(p=>JSON.parse(fs.readFileSync('public'+p)));assert.equal(digest(rows),digest(fallback),'Older-browser fallback');for(const [id,value]of rows)arrays[id].splice(0,arrays[id].length,...value);loaded.add(b.url);
- }const geometry=h=>h.mapAreasAt(y).map(a=>[a.id,a.polygons,a.mongolUnion,a.label,a.from,a.to]);assert.equal(digest(geometry(lazy)),digest(geometry(original)),'Changed geometry at '+y);}
+const arrays=Array.from({length:m.geometry.count},()=>[]),data=hydrate(startup,arrays),years=Array.from({length:2026-610+1},(_,i)=>610+i);
+let band='',lazy,shapeHashes=new WeakMap(),coldBands=0;const originalHashes=new WeakMap(),verifiedBundles=new Set();
+const shapeHash=(shape,cache)=>{if(!shape)return null;if(!cache.has(shape))cache.set(shape,digest(shape));return cache.get(shape);};
+for(const y of years){const bundles=m.geometry.chunks.filter(c=>c.ranges.some(r=>r[0]<=y&&y<r[1])),key=bundles.map(b=>b.url).join('|');
+ if(key!==band){
+  // A prior century's cached coordinates must not hide missing chunk ranges.
+  // Each loading band starts with empty geometry, exactly like a direct link.
+  for(const a of arrays)a.length=0;shapeHashes=new WeakMap();lazy=core.createWorldHistory(data.WORLD_HISTORY);band=key;coldBands++;
+  for(const b of bundles){const rows=decode(b.urls);if(!verifiedBundles.has(b.url)){const fallback=b.fallback.flatMap(p=>JSON.parse(fs.readFileSync('public'+p)));assert.equal(digest(rows),digest(fallback),'Older-browser fallback');verifiedBundles.add(b.url);}for(const [id,value]of rows)arrays[id].push(...value);}
+ }
+ const geometry=(h,cache)=>h.mapAreasAt(y).map(a=>[a.id,shapeHash(a.polygons,cache),shapeHash(a.mongolUnion,cache),a.label,a.from,a.to]);
+ assert.deepEqual(geometry(lazy,shapeHashes),geometry(original,originalHashes),'Changed geometry at '+y);
+}
 const sizes=years.map(y=>({year:y,bytes:size([...m.startupAssets,...m.geometry.chunks.filter(c=>c.ranges.some(r=>r[0]<=y&&y<r[1])||c.ranges.some(r=>r[0]<=610&&610<r[1])).flatMap(c=>c.urls)])}));assert(size(m.startupAssets)<10000000);assert(sizes.every(s=>s.bytes<18000000),'Startup budget');
 const publicHtml=fs.readFileSync('public/index.html','utf8');for(const src of m.runtimes)assert(publicHtml.includes('<link rel="preload" as="script" href="'+src+'">'),'Runtime discovered only after all geometry downloads');
+assert(publicHtml.includes('body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}'),'Never flash the embedded 624 snapshot before the requested date');
+assert(publicHtml.includes('body[data-atlas-ready="true"] #atlasBootScreen{display:none}'));
 async function loaderTest(legacy=false,bootFailure=''){
  const timers=new Set(),nodes=[],calls=[],failures=new Map(),errors=[];let activeRequests=0,maxRequests=0,runtimeFails=bootFailure==='runtime'?1:0;
  if(bootFailure==='startup')failures.set(m.geometry.startup[0],2);
@@ -28,4 +39,4 @@ async function loaderTest(legacy=false,bootFailure=''){
  assert.equal(timers.size,0,'Completed requests leave timeout timers running');
  assert(maxRequests<=4,'Too many concurrent network requests');
 }
-(async()=>{await loaderTest();await loaderTest(true);await loaderTest(false,'startup');await loaderTest(false,'runtime');console.log(JSON.stringify({pass:true,geometryYears:years.length,startupBytes:size(m.startupAssets),largestSelectedYear:Math.max(...sizes.map(s=>s.bytes)),checks:'lossless geometry, dates, gzip and fallback, latest request wins, bounded concurrency, transient recovery, resumable startup and runtime retry, no duplicate runtime, cleared timers'}));})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await loaderTest();await loaderTest(true);await loaderTest(false,'startup');await loaderTest(false,'runtime');console.log(JSON.stringify({pass:true,geometryYears:years.length,coldBands,startupBytes:size(m.startupAssets),largestSelectedYear:Math.max(...sizes.map(s=>s.bytes)),checks:'lossless annual geometry with cold-start bands, dates, gzip and fallback, latest request wins, bounded concurrency, transient recovery, resumable startup and runtime retry, no duplicate runtime, cleared timers'}));})().catch(e=>{console.error(e);process.exitCode=1;});

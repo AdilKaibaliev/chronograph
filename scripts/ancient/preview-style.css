@@ -22,6 +22,10 @@ body:not(.ancient-mode) .ancient-controls{display:none}
 #ancientTerritories{display:none}.ancient-mode #ancientTerritories{display:block}.future-mode #ancientTerritories{display:none!important}
 #ancientTerritories path{fill-opacity:var(--ancient-opacity,.55);stroke:var(--ancient-stroke,#615747);stroke-width:.8;stroke-linejoin:round;cursor:pointer}#ancientTerritories path:hover,#ancientTerritories path:focus{fill-opacity:.8;stroke:#302819;stroke-width:1.5;outline:none}
 #ancientTerritories .ancient-boundary-band{fill:#b4a98f;stroke:none;pointer-events:none}
+#ancientTerritories .ancient-war-ground{fill:#d6ccb5;fill-opacity:1;stroke:none;pointer-events:none}
+#ancientTerritories .ancient-war-front{fill:url(#ancientWarHatch);fill-opacity:1;stroke:#796957;stroke-width:.5;stroke-dasharray:2 2}
+#ancientTerritories .ancient-war-hatch{fill:none;stroke:#796957;stroke-width:.5}
+#ancientLayer .ancient-control-flag{fill:#8c6655;stroke:#fff5d9;stroke-width:1.5;paint-order:stroke}
 #ancientTerritories .ancient-boundary-bands>path,#ancientTerritories .ancient-shared-frontiers>path{fill-opacity:1!important}
 .continuity-map #ancientTerritories,.continuity-map #ancientLayer{display:block}.continuity-selection #panel-selection>.ancient-panel{display:block}.continuity-selection #panel-selection>:not(.ancient-panel){display:none!important}
 #ancientTerritories .ancient-continuity-band{fill:#cfc6b4;fill-opacity:1;stroke:none;cursor:pointer}
