@@ -2,6 +2,9 @@
 (()=>{
  const course=createKyrgyzStudy(KYRGYZ_STUDY),ns=svg.namespaceURI,layer=document.createElementNS(ns,'g');layer.id='kyrgyzMovements';viewport.insertBefore(layer,$('kyrgyzLocalMap'));
  const key=we('section','kyrgyz-movement-key');key.id='kyrgyzMovementKey';key.dataset.localeOwned='true';key.hidden=true;$('mapCard').append(key);
+ // The toolbar wraps on narrower maps and after a language change.
+ const toolbar=document.querySelector('.map-toolbar>.toolbar-block');
+ if(toolbar){const placeKey=()=>{key.style.top=Math.ceil(toolbar.getBoundingClientRect().bottom-$('mapCard').getBoundingClientRect().top+6)+'px';};new ResizeObserver(placeKey).observe(toolbar);placeKey();}
  const labels={title:['Направления движения','Movement directions','Жылыш багыттары'],war:['Поход','Campaign','Жортуул'],migration:['Переселение','Relocation','Көчүү'],other:['Связи и дороги','Connections and roads','Байланыштар жана жолдор'],pause:['Остановить движение','Pause movement','Кыймылды токтотуу'],play:['Показать движение','Animate movement','Кыймылды көрсөтүү']};
  let signature='',scheduled=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const sn=(tag,attrs={})=>{const e=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,v);return e;};

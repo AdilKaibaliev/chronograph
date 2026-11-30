@@ -9,7 +9,7 @@ for(let month=1;month<=12;month++)assert(!/[A-Za-z]/.test(createKyrgyzStudy.full
 const html=fs.readFileSync('index.html','utf8');
 const read=name=>{const prefix='const '+name+'=',at=html.indexOf(prefix);assert(at>=0,name);const start=at+prefix.length;return JSON.parse(html.slice(start,html.indexOf(';\n',start)));};
 const world=read('WORLD_HISTORY'),ancient=read('ANCIENT_PREVIEW'),catalog=read('KYRGYZ_STUDY'),course=createKyrgyzStudy(catalog);
-const guided=catalog.chapters.filter(c=>c.guided);assert.equal(guided.length,4);
+const guided=catalog.chapters.filter(c=>c.guided);assert.equal(guided.length,6);
 for(const c of guided){
  assert.equal(c.lessons.length,c.prompts.length);assert(c.minutes>=10&&c.minutes<=20);
  for(const [i,id]of c.lessons.entries()){const e=course.record(id);assert(e,id);assert(e.sources.length);assert(c.prompts[i].length===3&&c.prompts[i].every(s=>s.trim()));if(i)assert(course.record(c.lessons[i-1]).year<=e.year,'Ordered lesson '+c.id);}

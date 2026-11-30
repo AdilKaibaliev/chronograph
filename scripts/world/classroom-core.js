@@ -26,6 +26,15 @@ const ChronographClassroom={
   for(const e of ancient.records)add(e,'ancient',true);
   return out.sort((a,b)=>(a.from===a.to?0:1)-(b.from===b.to?0:1)||Math.abs(a.from-year)-Math.abs(b.from-year)||a.from-b.from||a.id.localeCompare(b.id));
  },
+ parallel(world,study,year,limit=3){
+  const local=new Set(study.lessons.flatMap(e=>[e.id,e.eventId]).filter(Boolean));
+  const rows=world.events.filter(e=>!local.has(e.id)&&!e.referenceOnly&&e.coord&&e.sources?.some(id=>world.sources[id]?.title)&&(e.from??e.year)<=year&&(e.to??e.year)>=year);
+  rows.sort((a,b)=>Math.abs(a.year-year)-Math.abs(b.year-year)||a.id.localeCompare(b.id));
+  const selected=[],regions=new Set();
+  for(const e of rows)if(!regions.has(e.region)){selected.push(e);regions.add(e.region);if(selected.length===limit)return selected;}
+  for(const e of rows)if(!selected.includes(e)){selected.push(e);if(selected.length===limit)break;}
+  return selected;
+ },
  progress(raw,catalog){
   const result={version:1,lessons:{}};if(!raw||typeof raw!=='object')return result;
   if(catalog.chapters.some(c=>(c.guided||c.id==='migration-atlas')&&c.id===raw.activeLesson))result.activeLesson=raw.activeLesson;

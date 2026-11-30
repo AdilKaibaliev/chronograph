@@ -72,6 +72,7 @@ const tribeRows=[
 for(const [id,title,text,mapPlaces] of tribeRows)events.push({id:'ky-study-tribe-'+id,year:1858,from:1856,to:1860,approx:true,periodLabel:['Середина XIX века · описание Валиханова','Mid-19th century · Valikhanov’s account','XIX кылымдын ортосу · Валихановдун баяны'],kind:'culture',coord:mapPlaces[0][0],mapPlaces,mapScale:13,regional:true,tribal:true,title,text,geographyNote:regionNote,sources:['ky-study-valikhanov']});
 const learning=require('./kyrgyz-learning-data.cjs');Object.assign(sources,learning.sources);events.push(...learning.events);
 const tianshan=require('./kyrgyz-tianshan-data.cjs');Object.assign(sources,tianshan.sources);events.push(...tianshan.events);
+const nineteenth=require('./kyrgyz-nineteenth-data.cjs');Object.assign(sources,nineteenth.sources);events.push(...nineteenth.events);
 for(const e of events){e.region='eurasia';e.approx??=e.from!==e.to;}
 for(const e of events)require('./migration-review.cjs').patch(e,e.id);
 module.exports={sources,events};

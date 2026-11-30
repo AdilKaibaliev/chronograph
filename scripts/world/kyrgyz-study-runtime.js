@@ -20,7 +20,7 @@
  const keyResize=new ResizeObserver(stackKeys);for(const item of [mapCard,paleo,layers,scope])if(item)keyResize.observe(item);stackKeys();
  const date=e=>createKyrgyzStudy.eventDate(e,language)||(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));
  const current=()=>state.open&&course.activeAt(state.selected,year)?course.record(state.selected):null;
- let resizing=0,renderedYear=null;
+ let resizing=0,renderedYear=null,pendingFocus=null;
  function scheduleLabels(){if(!resizing)resizing=requestAnimationFrame(()=>{resizing=0;layoutLabels();});}
  function layoutLabels(){
   if(!map.children.length)return;
@@ -80,7 +80,8 @@
   stopPlay();state.selected=id;state.open=true;state.expanded=false;panel.hidden=false;document.body.classList.add('kyrgyz-study-mode');
   worldState.event='';worldState.area='';worldState.selected='';
   if($('modal').classList.contains('show'))$('modalClose').click();
-  switchPanel('compare');renderYear(keepYear&&course.activeAt(id,year)?year:e.year);render();draw();if(move)focus(e);queueLocationSave();
+  pendingFocus=move?id:null;
+  switchPanel('compare');renderYear(keepYear&&course.activeAt(id,year)?year:e.year);render();draw();if(move&&course.activeAt(id,year)&&window.CHRONOGRAPH_LOADER?.pendingYear==null){focus(e);pendingFocus=null;}queueLocationSave();
   $('panel-compare').scrollTop=matchMedia('(max-width:700px)').matches?Math.max(0,panel.querySelector('.kyrgyz-study-article').offsetTop-panel.offsetTop):0;panel.querySelector('.kyrgyz-study-article h3')?.focus({preventScroll:true});
  }
  function close(){state.open=false;state.selected='';panel.hidden=true;document.body.classList.remove('kyrgyz-study-mode');map.replaceChildren();key.hidden=true;renderYear(year);queueLocationSave();$('kyrgyzParallel').focus({preventScroll:true});document.dispatchEvent(new Event('kyrgyz-context-change'));}
@@ -121,12 +122,12 @@
   if(chapter.question){const question=make('section','kyrgyz-study-question');question.append(make('h4','',t('question')),make('p','',wl(chapter.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(chapter.answer)));question.append(answer);panel.append(question);}
  }
  function open(){stopPlay();state.open=true;state.query='';state.selected='';panel.hidden=false;document.body.classList.add('kyrgyz-study-mode');switchPanel('compare');render();draw();focusLonLat(75.2,41.65,24);queueLocationSave();}
- document.addEventListener('kyrgyz-open-episode',ev=>{const e=course.record(ev.detail?.id);if(e&&(ev.detail?.navigate===true||course.activeAt(e.id,year))){if(!course.list(state.chapter).some(item=>item.id===e.id))state.chapter='all';state.query='';choose(e.id,false,ev.detail?.navigate!==true);}});
+ document.addEventListener('kyrgyz-open-episode',ev=>{const e=course.record(ev.detail?.id);if(e&&(ev.detail?.navigate===true||course.activeAt(e.id,year))){if(!course.list(state.chapter).some(item=>item.id===e.id))state.chapter='all';state.query='';choose(e.id,ev.detail?.focus===true,ev.detail?.navigate!==true);}});
  document.addEventListener('kyrgyz-return-to-episode',()=>{const e=current();if(e){focus(e);queueLocationSave();}});
  $('kyrgyzParallel').onclick=open;
  $('kyrgyzHistoryBtn').onclick=open;
  for(const id of ['worldExploreBtn','compareBtn','atlasBtn','futureBtn'])$(id)?.addEventListener('click',()=>{if(state.open)close();},true);
- new MutationObserver(()=>{if(state.open&&renderedYear!==year){if(!course.activeAt(state.selected,year))state.selected='';render();draw();queueLocationSave();}}).observe($('timelineYear'),{childList:true,characterData:true,subtree:true});
+ new MutationObserver(()=>{if(state.open&&renderedYear!==year){if(!course.activeAt(state.selected,year))state.selected='';render();draw();if(pendingFocus===state.selected){const e=current();if(e)focus(e);}pendingFocus=null;queueLocationSave();}}).observe($('timelineYear'),{childList:true,characterData:true,subtree:true});
  new MutationObserver(draw).observe($('panel-compare'),{attributes:true,attributeFilter:['hidden']});
  new MutationObserver(scheduleLabels).observe(viewport,{attributes:true,attributeFilter:['transform']});new ResizeObserver(scheduleLabels).observe(svg);
  localeSelect.addEventListener('change',()=>{if(state.open){render();draw();}});

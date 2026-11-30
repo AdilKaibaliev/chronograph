@@ -17,9 +17,10 @@ module.exports=[
  {id:'lesson-empire',guided:true,minutes:15,
   title:['Урок · XIX век, Үркүн и возвращение','Lesson · The 19th century, Ürkün and return','Сабак · XIX кылым, Үркүн жана кайтуу'],
   intro:['Проследите изменения власти и пути беженцев. На каждом шаге сравните местную историю с событиями того же года в мире.','Trace changes of authority and refugee movements. At each stop compare local history with the world in the same year.','Бийликтин өзгөрүшүн жана качкындардын жолдорун караңыз. Ар бир кадамда жергиликтүү тарыхты ошол эле жылдагы дүйнө окуялары менен салыштырыңыз.'],
-  lessons:['ky-school-ormon','ky-school-bugu-allegiance','ky-study-pishpek-1862','witness-1916','ky-school-return-1917','ky-school-refugee-assistance'],
+  lessons:['ky-school-ormon','ky-study-ormon-ili-1852','ky-school-bugu-allegiance','ky-study-pishpek-1862','witness-1916','ky-school-return-1917','ky-school-refugee-assistance'],
   prompts:[
    ['Сравните земли северных объединений с соседними владениями.','Compare the northern communities’ lands with neighbouring domains.','Түндүк бирикмелердин жерлерин коңшу ээликтер менен салыштырыңыз.'],
+   ['Найдите Чилик. Что подтверждает прошение Ормона и Умёталы, а чего оно ещё не устанавливает?','Locate the Chilik. What does Ormon and Umetaly’s petition confirm, and what does it not establish?','Чиликти табыңыз. Ормон менен Үмөтаалынын өтүнүчү эмнени ырастайт, эмнени али аныктабайт?'],
    ['Относится ли это событие ко всем кыргызским землям сразу?','Did this event apply to all Kyrgyz lands at once?','Бул окуя дароо бардык кыргыз жерлерине тиешелүү болгонбу?'],
    ['Найдите Пишпек и назовите участников осады.','Locate Pishpek and identify the participants in the siege.','Пишпекти таап, курчоого катышкандарды атаңыз.'],
    ['Проследите переход через Бедель. Что происходило в мире в 1916 году?','Trace the crossing through Bedel. What was happening elsewhere in 1916?','Бедел аркылуу өткөн жолду караңыз. 1916-жылы дүйнөдө эмне болуп жаткан?'],
