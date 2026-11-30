@@ -121,7 +121,7 @@ assert.equal(charyn.kind,'migration');assert.equal(charyn.to,1509);
 assert.deepEqual(charyn.route,[[78.9,43.55],[86.57,42.06]],'An unsupported Karashahr–Turfan sequence was introduced');
 assert.equal(charyn.mapPlaces.length,3);
 assert.equal(publishedHistory.record('kyrgyz-witness-1514').kind,'war','Military raid was classified as migration');
-assert(!publishedHistory.record('kyrgyz-witness-1522').route,'Winter quarters acquired an unsupported departure point');
+assert.deepEqual(publishedHistory.record('kyrgyz-witness-1522').route,[[75.99,39.47],[75.76,42.21]],'The 1522 return must connect only Kashgar and Kochkor, without invented passes');
 const kochkor=publishedHistory.record('kyrgyz-witness-1526');
 assert.deepEqual([kochkor.from,kochkor.year,kochkor.to],[1525,1526,1527]);
 assert(kochkor.approx,'Chronologically inferred relocation became an exact year');

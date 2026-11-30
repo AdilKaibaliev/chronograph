@@ -73,6 +73,8 @@ for(const [id,title,text,mapPlaces] of tribeRows)events.push({id:'ky-study-tribe
 const learning=require('./kyrgyz-learning-data.cjs');Object.assign(sources,learning.sources);events.push(...learning.events);
 const tianshan=require('./kyrgyz-tianshan-data.cjs');Object.assign(sources,tianshan.sources);events.push(...tianshan.events);
 const nineteenth=require('./kyrgyz-nineteenth-data.cjs');Object.assign(sources,nineteenth.sources);events.push(...nineteenth.events);
+const campaigns=require('./kyrgyz-campaign-learning.cjs');Object.assign(sources,campaigns.sources);events.push(...campaigns.events);
+const returns=require('./kyrgyz-return-exile.cjs');Object.assign(sources,returns.sources);events.push(...returns.events);
 for(const e of events){e.region='eurasia';e.approx??=e.from!==e.to;}
 for(const e of events)require('./migration-review.cjs').patch(e,e.id);
 module.exports={sources,events};

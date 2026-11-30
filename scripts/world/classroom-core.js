@@ -26,6 +26,18 @@ const ChronographClassroom={
   for(const e of ancient.records)add(e,'ancient',true);
   return out.sort((a,b)=>(a.from===a.to?0:1)-(b.from===b.to?0:1)||Math.abs(a.from-year)-Math.abs(b.from-year)||a.from-b.from||a.id.localeCompare(b.id));
  },
+ routeStops(e){
+  const named=e.mapPlaces||[],used=new Set();
+  const same=(a,b)=>Math.abs(a[0]-b[0])<1e-6&&Math.abs(a[1]-b[1])<1e-6;
+  const routes=(e.routes||[e.route]).filter(r=>Array.isArray(r)&&r.length>1);
+  const groups=routes.map(route=>route.flatMap((coord,i)=>{
+   const index=named.findIndex(p=>same(p[0],coord)),endpoint=i===0||i===route.length-1;
+   if(index<0&&!endpoint)return [];if(index>=0)used.add(index);
+   return [{coord,label:index>=0?named[index][1]:null,role:i===0?'departure':i===route.length-1?'destination':'stop'}];
+  }));
+  const places=named.flatMap(([coord,label],index)=>used.has(index)?[]:[{coord,label,role:'place'}]);
+  return {groups,places};
+ },
  parallel(world,study,year,limit=3){
   const local=new Set(study.lessons.flatMap(e=>[e.id,e.eventId]).filter(Boolean));
   const rows=world.events.filter(e=>!local.has(e.id)&&!e.referenceOnly&&e.coord&&e.sources?.some(id=>world.sources[id]?.title)&&(e.from??e.year)<=year&&(e.to??e.year)>=year);

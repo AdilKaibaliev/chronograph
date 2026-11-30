@@ -6,3 +6,5 @@
 
 .classroom-mobile-caption{display:none}@media(max-width:700px){.classroom-mobile-caption{display:block}}
 .classroom-reading,.classroom-parallel,.classroom-conclusion{margin:12px 0;padding:10px;border:1px solid #685738;border-radius:8px;font:12px/1.5 system-ui}.classroom-tools summary{cursor:pointer;color:#e3c588}.classroom-parallel section+section{border-top:1px solid #685738;margin-top:12px;padding-top:12px}.classroom-parallel h5{font:16px Georgia,serif;margin:10px 0 6px}.classroom-parallel small{display:block;color:#c6b38d;margin:6px 0}.classroom-reading ul{padding-left:18px}.classroom-conclusion strong{display:block;margin-top:10px}
+
+.classroom-route{margin:12px 0;padding:10px;border:1px solid #685738;border-radius:8px;font:12px/1.5 system-ui}.classroom-route ol,.classroom-route ul{padding-left:24px;margin:8px 0}.classroom-route li{padding:3px 0;color:#d7b973}.classroom-route button{display:block;text-align:left;width:100%;overflow-wrap:anywhere}.classroom-route small{display:block;font-size:10px;color:#c6b38d;margin-top:3px}.classroom-route section+section{border-top:1px solid #685738;margin-top:8px;padding-top:8px}

@@ -8,6 +8,11 @@ assert(C.inView({coord:[50,50],routes:[[[-5,5],[15,5]]]},box,p=>p));assert(!C.in
 const world={events:[{id:'w',year:1703,coord:[1,1]},{id:'future',year:1800,coord:[1,1]},{id:'registry',year:1703,referenceOnly:true,coord:[1,1]}]},ancient={records:[{id:'bce',from:-2,to:1,coord:[1,1]}]},study={lessons:[{id:'k',year:1703,from:1703,to:1703,eventId:'w',coord:[1,1]}]};
 assert.deepEqual(C.candidates(world,ancient,study,1703).map(e=>e.id),['k']);assert.deepEqual(C.candidates(world,ancient,study,-1).map(e=>e.id),['bce']);assert.equal(C.candidates(world,ancient,study,1).length,0);assert.equal(C.candidates(world,ancient,study,1780,25)[0].id,'future');
 const catalog={chapters:[{id:'lesson',guided:true,lessons:['a','b']}]};
+// A branching journey must not be flattened into one invented itinerary.
+const mapPlace=(x,y,name)=>[[x,y],[name,name,name]],branches={routes:[[[0,0],[1,1],[2,2]],[[0,0],[3,3]]],mapPlaces:[mapPlace(3,3,'D'),mapPlace(0,0,'A'),mapPlace(2,2,'C'),mapPlace(9,9,'reference')]};
+const stops=C.routeStops(branches);assert.deepEqual(stops.groups.map(g=>g.map(s=>s.label[0])),[['A','C'],['A','D']]);assert.deepEqual(stops.places.map(p=>p.label[0]),['reference']);assert.deepEqual(stops.groups[0].map(s=>s.role),['departure','destination']);
+const unnamed=C.routeStops({route:[[0,0],[1,1]],mapPlaces:[]});assert.equal(unnamed.groups[0][0].label,null);assert.equal(unnamed.groups[0][1].role,'destination');
+assert.deepEqual(C.routeStops({mapPlaces:[mapPlace(9,9,'battle')]}).groups,[],'A battlefield is not a migration route');
 const parallelWorld={sources:{s:{title:'Book'}},events:[
  {id:'k',year:1703,coord:[1,1],region:'eurasia',sources:['s']},
  {id:'no-source',year:1703,coord:[1,1],region:'africa',sources:['missing']},
@@ -23,6 +28,14 @@ const newer=id=>actual.lessons.find(e=>e.id===id);
 assert.equal(newer('ky-study-ormon-ili-1852').date,'1852-04-04');assert(!newer('ky-study-ormon-ili-1852').route,'Do not invent Ormon’s departure camp');
 assert.equal(newer('ky-study-uzun-agach-1860').date,'1860-11-02');assert.equal(newer('ky-study-uzun-agach-1860').route.length,5);assert(newer('ky-study-uzun-agach-1860').geographyNote[0].includes('Канаат-шаха'));
 assert.equal(newer('ky-study-tailak-qing-1825').from,1825);assert(!newer('ky-study-tailak-qing-1825').date,'No invented Gregorian day from the lunar month');
+const turkestan=newer('ky-study-turkestan-before1517');assert.equal(turkestan.from,1514);assert.equal(turkestan.to,1517);assert(turkestan.approx);assert(!turkestan.date&&!turkestan.route,'No precise date or army itinerary for the Turkestan battle');
+assert(turkestan.text[0].includes('Абдаллах'));assert(!turkestan.text[0].includes('Убайдулл'));
+assert.deepEqual(newer('witness-1522').route,[[75.99,39.47],[75.76,42.21]]);assert.deepEqual(w.events.find(e=>e.id==='kyrgyz-witness-1522').route,newer('witness-1522').route);
+assert(!newer('ky-study-khoton-arrival-1746').route,'Do not invent a precise location for Shorobe');
+const charysh=newer('ky-study-khoton-charysh-1747');assert.deepEqual(charysh.route.at(-1),[83.2,52]);assert.equal(charysh.year,1747);assert(charysh.regional);
+const exile=newer('ky-study-isabekov-exile-1929');assert.deepEqual(exile.route,[[77.2,42.4],[55.1,51.77]]);assert.equal(exile.from,1929);assert.equal(exile.to,1929);
+const courseModel=require('./kyrgyz-study-core.js').createKyrgyzStudy(actual),captivity=newer('ky-school-muhammad-captivity');assert(courseModel.routesAt(captivity,1517).length===1);assert.equal(courseModel.routesAt(captivity,1518).length,0,'Do not replay the captive’s transfer throughout imprisonment');
+for(const e of [turkestan,charysh,exile,newer('ky-study-khoton-arrival-1746')]){const event=w.events.find(x=>x.id===e.id);assert(event,'Episode missing from world chronology '+e.id);assert.deepEqual(event.route,e.route);}
 for(const c of chapters){assert(c.lessons.length);for(const id of c.lessons)assert(actual.lessons.some(e=>e.id===id));}
 for(const c of actual.chapters.filter(c=>c.guided)){
  assert.equal(c.prompts.length,c.lessons.length);assert(c.prompts.every(p=>p.length===3&&p.every(Boolean)));

@@ -19,7 +19,7 @@ for(const e of catalog.lessons){
  assert(!e.polygons&&!e.border,'No invented tribal boundaries '+e.id);
 }
 assert(ids.size>=100,'Retain earlier reviewed history, not just new cards');
-assert.equal(catalog.chapters.length,20);
+assert.equal(catalog.chapters.length,22);
 assert.deepEqual(new Set(course.list('migration-atlas').map(e=>e.id)),new Set(catalog.lessons.filter(e=>e.kind==='migration'&&!e.background&&!['ky-school-dungan-arrivals','ky-study-ili-resettlement-1881'].includes(e.id)).map(e=>e.id)));
 assert.deepEqual(new Set(course.list('border-treaties').map(e=>e.id)),new Set(require('./kyrgyz-border-treaties.cjs').events.map(e=>e.id)),'The new border chapter must contain each reviewed treaty episode');
 for(const c of catalog.chapters){
