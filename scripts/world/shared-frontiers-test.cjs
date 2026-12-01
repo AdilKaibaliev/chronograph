@@ -67,12 +67,13 @@ for(const r of c.tianShanReview?.records||[]){assert(['1789-kokand','1789-qing']
 // kazakh-review-test.cjs. Retain original ownership/color fields and date bounds.
 assert.equal(c.kazakhReview.version,1);
 for(const key of Object.keys(c.sources).filter(key=>key.startsWith('kazakh')))approvedSources.add(key);
+for(const key of Object.keys(require('./soviet-review.cjs').sources))approvedSources.add(key);
 // The 1.25 historical review intentionally changes these two profiles.
 // Its dedicated test independently checks cities, dependency dates and shared
 // geometry; every other original field and unrelated record stays protected.
 for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazakh-review-karakalpak-rsfsr')){
  const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
- const originalId=a.id.replace(/-kazakh-review-\d+$/,'');
+ const originalId=a.id.replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
  const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and
@@ -82,7 +83,11 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
  if(kazakh)reviewed.push('name','title','text','points','polygons','kind','approx','geometry','label');
- const kazakhNeighbour=a.id!==originalId&&(['early-shaybanid','early-bukhara','1789-bukhara'].includes(a.entry)||a.entry==='1939-uzbek');
+ if(a.sovietReviewed){
+  assert(c.sovietReview.records.some(r=>r.id===a.id&&r.entry===a.entry&&r.from===a.from&&r.to===a.to&&r.source===a.sovietReviewed),'Unregistered Soviet review '+a.id);
+  assert(a.sources.includes(a.sovietReviewed));reviewed.push('points','polygons','approx');
+ }
+ const kazakhNeighbour=/-kazakh-review-\d+/.test(a.id)&&(['early-shaybanid','early-bukhara','1789-bukhara'].includes(a.entry)||a.entry==='1939-uzbek');
  if(kazakhNeighbour){
   assert(a.sources.includes(a.entry==='1939-uzbek'?'kazakh1930':'kazakhBregel'));
   reviewed.push('points','polygons');

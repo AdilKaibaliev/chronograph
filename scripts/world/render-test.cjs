@@ -4,6 +4,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const catalog=JSON.parse(fs.readFileSync('index.html','utf8').match(/const WORLD_HISTORY=([\s\S]*?);\n/)[1]);
 const {createWorldHistory}=require('./core.js');
+const ChronographMilitary=require('./military-core.js');
 
 // Exercise the production renderers against a small SVG DOM. Geometry, layout and
 // pointer hit testing are covered by the browser review; this test covers which
@@ -39,6 +40,7 @@ const start=runtime.indexOf('function renderWorldMap(){');
 const end=runtime.indexOf('function updateWorldMarkerScale(){',start);
 assert(start>=0&&end>start,'Cannot locate the production map renderer');
 const context={
+ ChronographMilitary,
  WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),EMPIRES:JSON.parse(fs.readFileSync('index.html','utf8').match(/const EMPIRES=([^\n]+);/)[1]),translate:s=>s,language:'ru',
  year:1299,worldState:{region:'arctic',area:'',selected:'',event:''},
  layerState:{empires:true,places:true},overlayOpacity:.5,
@@ -179,6 +181,7 @@ for(const y of [863,885,950,1291,1293,800,843,984,988,1050,1154,1265,1295,1504,1
 // The 1508 source names Karashahr and Turfan as destinations without ordering
 // them. The card's location list must not invent an onward journey to Turfan.
 const cardContext={worldHistory:context.worldHistory,worldState:{event:'kyrgyz-witness-1508'},worldEventDetail:new SvgNode('section'),
+ ChronographMilitary,
  we:(tag,cls,value)=>{const n=new SvgNode(tag);n.setAttribute('class',cls);n.textContent=value;return n;},
  wt:k=>k,worldEventDate:e=>String(e.year),worldRecords:()=>[],appendWorldSources(){},renderWorldComparison(){}};
 vm.createContext(cardContext);vm.runInContext(runtime.slice(runtime.indexOf('function renderWorldEvent(){'),runtime.indexOf('function appendWorldLearning(')),cardContext);

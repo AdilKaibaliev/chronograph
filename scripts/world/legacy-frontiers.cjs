@@ -12,11 +12,13 @@ const taurusChinaReview=require('./taurus-china-review.cjs');
 const frankishPartitions=require('./frankish-partitions.cjs');
 const outerFrontiers=require('./frankish-outer-frontiers.cjs');
 const iberianConquest=require('./iberian-conquest.cjs');
+const caliphateReview=require('./caliphate-frontiers.cjs');
 const flat=m=>m.flatMap(p=>p.map(r=>r.slice(0,-1).map(p=>p.map(v=>+v.toFixed(8))))).filter(r=>Math.abs(G.signed(r))>1e-8);
 const I=(a,b)=>a.length&&b.length?flat(clip.intersection(G.multi(a),G.multi(b))):[];
 const D=(a,b)=>a.length&&b.length?flat(clip.difference(G.multi(a),G.multi(b))):a;
 const B=(x0,y0,x1,y1)=>G.union([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]]);
 const sources={
+ ...caliphateReview.sources,
  iraqJazira:'Ibn al-Athīr. Al-Kāmil fī al-taʾrīkh. TDV İslâm Ansiklopedisi. Nâsır-Lidînillâh, Tikrît, Erbil, Bedreddin Lü’lü’.',
  iberianConquest:iberianConquest.source,
  conquest:'Michael G. Morony. Arab Conquest of Iran. Encyclopaedia Iranica; Hugh Kennedy. The Great Arab Conquests.',
@@ -33,7 +35,6 @@ const sources={
  ...regionalReview.sources,...mediterraneanReview.sources,...anatolianReview.sources,...europeCentralReview.sources,...arabiaKhitaiReview.sources,...altaiJochiReview.sources,...taurusChinaReview.sources,...frankishPartitions.sources,...outerFrontiers.sources
 };
 const messages=[
- ...Object.values(iberianConquest.texts),
  ['Айюбидские владения Сирии','Ayyubid domains in Syria','Сириядагы Айюбийлердин ээликтери'],
  ['В 1250 году мамлюки установили власть в Египте. Айюбидские княжества Сирии сохранились до монгольского вторжения 1260 года.','In 1250 the Mamluks took power in Egypt. The Ayyubid principalities of Syria survived until the Mongol invasion of 1260.','1250-жылы мамлюктар Египетте бийликке келген. Сириядагы Айюбий княздыктары 1260-жылкы монгол чабуулуна чейин сакталган.'],
  ['Газна и Буст; правители признают верховенство Саманидов.','Ghazna and Bust; the rulers acknowledge Samanid overlordship.','Газна жана Буст; башкаруучулар Саманийлердин үстөмдүгүн тааныган.'],
@@ -41,9 +42,9 @@ const messages=[
  ['Караханидские владения под верховной властью Каракитаев.','Qarakhanid domains under Qara Khitai overlordship.','Каракытайлардын үстөмдүгү алдындагы Караханий ээликтери.'],
  ['Местные владения западнотюркской политической системы.','Local domains within the Western Turkic political system.','Батыш Түрк саясий системасындагы жергиликтүү ээликтер.'],
  ['Формирование Каракитайского государства; продвижение Елюй Даши на запад.','Formation of the Qara Khitai state; Yelü Dashi’s movement westward.','Каракытай мамлекетинин калыптанышы; Елюй Дашинин батышка жылышы.']
- ,...regionalReview.messages,...mediterraneanReview.messages,...anatolianReview.messages,...europeCentralReview.messages,...arabiaKhitaiReview.messages,...altaiJochiReview.messages,...taurusChinaReview.messages,...frankishPartitions.messages,...outerFrontiers.messages];
+ ,...regionalReview.messages,...mediterraneanReview.messages,...anatolianReview.messages,...europeCentralReview.messages,...arabiaKhitaiReview.messages,...altaiJochiReview.messages,...taurusChinaReview.messages,...frankishPartitions.messages,...outerFrontiers.messages,...Object.values(iberianConquest.texts),...caliphateReview.messages];
 function prepare(input){
- const es=structuredClone(input);if(es[0]?.frontierReviewVersion===13)return es;
+ const es=structuredClone(input);if(es[0]?.frontierReviewVersion===14)return es;
  const by=new Map(es.map(e=>[e.id,e])),at=(id,y)=>by.get(id)?.keyframes.filter(f=>f.year<=y).at(-1);
  // The generic geometry compiler also accepts stand-alone regional inputs.
  // Cross-state historical repairs require the complete chronological catalogue.
@@ -148,8 +149,9 @@ function prepare(input){
  iberianConquest.apply(es,{frame,at,by,cite,I,D,B});
  require('./harsha-frontier.cjs').apply(es);
  require('./tang-suyab-chronology.cjs').apply(es);
+ caliphateReview.apply(es,{frame,at,by,cite,I,D,B});
  for(const id of ['abbasidIraq','ayyubid','mongol','ilkhanate'])cite(id,'iraqJazira');
- for(const e of es)e.frontierReviewVersion=13;
+ for(const e of es)e.frontierReviewVersion=14;
  return es;
 }
 // [losing/overextended outline, authority at the shared edge, from, until, source]
@@ -157,7 +159,7 @@ const rules=[
  ['visigoths','umayyad',711,720,'iberianConquest'],
  ['byzantine','sasanian',610,633,'conquest'],['medievalByzantine','sasanian',633,651,'conquest'],
  ['sasanian','earlyIslam',630,632,'conquest'],['sasanian','rashidun',632,651,'conquest'],
- ['medievalByzantine','rashidun',636,661,'conquest'],['medievalByzantine','umayyad',661,750,'conquest'],
+ ['medievalByzantine','rashidun',633,661,'conquest'],['medievalByzantine','umayyad',661,750,'conquest'],
  ['tenKingdoms','northernSong',960,979,'china'],['liao','jinChina',1115,1125,'china'],['fiveDynasties','liao',907,960,'china'],
  ['easternTurkic','sui',610,618,'china'],['easternTurkic','tang',618,630,'china'],
  // The dated Kyrgyz political region receives its own fill from 648.
@@ -178,11 +180,11 @@ const rules=[
  ['khwarazmian','mongol',1218,1231,'mongol'],
  ['mongol','jinChina',1206,1215,'mongol'],['mongol','westernXia',1206,1227,'mongol'],['ilkhanate','abbasidIraq',1256,1258,'mongol'],
  ['jinChina','mongol',1215,1234,'mongol'],['southernSong','mongol',1235,1260,'mongol'],['southernSong','yuan',1260,1279,'mongol']
- ,...regionalReview.rules,...mediterraneanReview.rules,...anatolianReview.rules,...arabiaKhitaiReview.rules,...altaiJochiReview.rules,...taurusChinaReview.rules];
+ ,...regionalReview.rules,...mediterraneanReview.rules,...anatolianReview.rules,...arabiaKhitaiReview.rules,...altaiJochiReview.rules,...taurusChinaReview.rules,...caliphateReview.rules];
 function compiler(input){
  const es=prepare(input),by=new Map(es.map(e=>[e.id,e])),memo=new Map();
  const raw=(id,y)=>{const e=by.get(id),f=e?.keyframes.filter(f=>f.year<=y).at(-1);return e&&y>=e.from&&y<=e.to&&f&&!f.hidden?require('./cartography-reviewed.cjs').legacyGeometry(id,y,f.polys):[];};
- function shape(id,y,chain=[]){const key=id+'|'+y;if(memo.has(key))return memo.get(key);if(chain.includes(id))throw Error('Cyclic dated border rule '+chain.concat(id));let p=taurusChinaReview.geometry(id,y,raw(id,y),D);if(y===1299){const map=require('./bithynia-frontiers.cjs');if(id==='ottoman')p=map.extent(y);if(id==='lateByzantine')p=map.roman(p,y);}if(y>=1261&&id==='lateByzantine')p=require('./palaiologan-frontiers.cjs').roman(y);if(y===1261&&id==='epirus')p=require('./palaiologan-frontiers.cjs').epirus;p=require('./iraq-jazira.cjs').revise(id,y,p,D);if(id==='franceMedieval'&&y>=1278)p=D(p,require('./frontiers-141.json').areas.AND);for(const[a,b,from,to]of rules)if(a===id&&y>=from&&y<to)p=D(p,shape(b,y,chain.concat(id)));memo.set(key,p);return p;}
+ function shape(id,y,chain=[]){const key=id+'|'+y;if(memo.has(key))return memo.get(key);if(chain.includes(id))throw Error('Cyclic dated border rule '+chain.concat(id));let p=taurusChinaReview.geometry(id,y,raw(id,y),D);p=caliphateReview.geometry(id,y,p,D);if(y===1299){const map=require('./bithynia-frontiers.cjs');if(id==='ottoman')p=map.extent(y);if(id==='lateByzantine')p=map.roman(p,y);}if(y>=1261&&id==='lateByzantine')p=require('./palaiologan-frontiers.cjs').roman(y);if(y===1261&&id==='epirus')p=require('./palaiologan-frontiers.cjs').epirus;p=require('./iraq-jazira.cjs').revise(id,y,p,D);if(id==='franceMedieval'&&y>=1278)p=D(p,require('./frontiers-141.json').areas.AND);for(const[a,b,from,to]of rules)if(a===id&&y>=from&&y<to)p=D(p,shape(b,y,chain.concat(id)));memo.set(key,p);return p;}
  const years=new Set(es.flatMap(e=>[e.from,e.to+1,...e.keyframes.map(f=>f.year)]));for(const r of rules){years.add(r[2]);years.add(r[3]);}
  return {empires:es,shape,years:[...years].sort((a,b)=>a-b)};
 }

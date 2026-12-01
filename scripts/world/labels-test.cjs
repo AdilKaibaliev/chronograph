@@ -38,6 +38,9 @@ function marker(x,label,kind){
 const named=text('Shandong',1100,100),central=marker(1000,null,'world-event-marker'),landmark=marker(1100,named,'world-comparison-place');
 ctx.svg.style={setProperty(){}};ctx.worldLayer={querySelectorAll:()=>[central,landmark]};
 ctx.updateAtlasPlaceLabels=()=>{};ctx.worldState.selected='';
+// Layout uses the supplied marker fixtures; marker creation is checked by the
+// campaign inventory tests and the browser interaction review.
+ctx.renderMilitaryMarkers=()=>{};
 const runtime=fs.readFileSync(require('node:path').join(__dirname,'runtime.js'),'utf8');
 vm.runInContext(runtime.slice(runtime.indexOf('function updateWorldMarkerScale(){'),runtime.indexOf('function renderWorldSources(){')),ctx);
 ctx.updateWorldMarkerScale();assert.equal(named.style.display,'','Named destination must remain visible beside an unlabelled event marker');
@@ -46,6 +49,10 @@ for(const scale of [4.2,6,1]){
  assert(central.inner.transform.startsWith('scale('),'Unlabelled event marker must still scale');
 }
 assert.equal(named.style.display,'','Landmark label must return when zooming back out');
+const battleLabel=text('Battle of Badr',1000,100),battle=marker(1000,battleLabel,'world-military-marker');
+ctx.worldLayer.querySelectorAll=()=>[battle];
+for(const scale of [1,4.2,6]){ctx.mapState={scale,tx:0,ty:0};ctx.updateWorldMarkerScale();assert.equal(battle.inner.transform,`scale(${1/scale})`,'Military badge must keep a fixed screen size');}
+ctx.worldLayer.querySelectorAll=()=>[central,landmark];ctx.mapState={scale:1,tx:0,ty:0};
 console.log('PASS: event markers without duplicate titles preserve landmark labels and zoom without interrupting map initialization.');
 
 // A political name directly over a migration endpoint used to hide the

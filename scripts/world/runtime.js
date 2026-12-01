@@ -237,6 +237,7 @@ function renderWorldEvent(){
  const dismissButton=we('button','world-event-close','×');dismissButton.type='button';dismissButton.title=wt('close');dismissButton.setAttribute('aria-label',wt('close'));dismissButton.onclick=dismiss;worldEventDetail.append(dismissButton);
  const title=we('h4','',wl(e.title));title.id='worldEventTitle';title.tabIndex=-1;
  worldEventDetail.append(we('p','world-card-meta',worldEventDate(e)+' · '+wt(e.approx?'approx':'exact')),title,we('p','world-description',wl(e.text)));
+ const military=ChronographMilitary.style(e);if(military)worldEventDetail.insertBefore(we('p','world-military-kind',wl(military.label)),title);
  if(e.routeApprox)worldEventDetail.append(we('p','world-card-meta',wl(['Схема переселения · места отправления и прибытия','Migration schematic · origins and destinations','Көчүүнүн схемасы · жөнөгөн жана келген жерлер'])));
   if(e.geographyNote)worldEventDetail.append(we('p','world-card-meta',wl(e.geographyNote)));
   // Named places can include independent destinations outside the route.
@@ -290,6 +291,24 @@ function renderWorldCards(){
  if(!items.length&&!showStates)container.append(we('p','world-empty',wt(query?'noResults':'empty')));
 }
 function worldBasePolities(){const african=new Set(['aksum','fatimid','ayyubid','mamluk']);return displayEmpiresForYear(year).filter(e=>e.type!=='reference'&&(worldState.region==='all'||worldState.region==='eurasia'&&!african.has(e.id)||worldState.region==='africa'&&african.has(e.id)));}
+const militaryYears=ChronographMilitary.index(WORLD_HISTORY.events);
+function renderMilitaryMarkers(metrics){
+ for(const n of worldLayer.querySelectorAll('.world-military-marker'))n.remove();
+ const selected=worldHistory.record(worldState.event),records=[...(militaryYears.get(year)||[])];
+ const selectedInYear=selected&&(selected.dateAlternatives?selected.dateAlternatives.includes(year):selected.from<=year&&year<=selected.to),comparisonYear=selected&&WORLD_HISTORY.mapComparisons?.[selected.id]?.frames.some(f=>f[0]===year);
+ if(selected&&ChronographMilitary.style(selected)&&(selectedInYear||comparisonYear)&&!records.some(e=>e.id===selected.id))records.push(selected);
+ const sn=(name,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,name);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
+ const point=coord=>metrics.point(...project(coord)),groups=ChronographMilitary.groups(records,point);
+ function choose(group,id){worldChooseEvent(id);if(group.events.length<2)return;const list=we('fieldset','world-military-group');list.append(we('legend','',wl(['События рядом','Nearby events','Жакын жердеги окуялар'])));for(const e of group.events){const b=we('button','',worldEventDate(e)+' · '+wl(e.title));b.type='button';b.setAttribute('aria-pressed',String(e.id===id));b.onclick=()=>choose(group,e.id);list.append(b);}worldEventDetail.append(list);}
+ for(const group of groups){
+  const e=group.events.find(e=>e.id===worldState.event)||group.events[0],symbol=ChronographMilitary.style(e),[x,y]=project(e.coord),g=sn('g',{class:'world-marker world-military-marker'+(e.id===worldState.event?' selected':''),transform:'translate('+x+' '+y+')','data-px':x,'data-py':y,'data-military-event':e.id,'data-military-symbol':ChronographMilitary.type(e),role:'button',tabindex:0});
+  const label=wl(symbol.label)+' · '+wl(e.title)+(group.events.length>1?' · '+wl(['Событий: ','Events: ','Окуялар: '])+group.events.length:'');g.setAttribute('aria-label',label);
+  const inner=sn('g',{class:'world-marker-inner'}),title=sn('title'),name=sn('text');title.textContent=group.events.map(e=>worldEventDate(e)+' · '+wl(e.title)).join('\n');name.textContent=wl(e.title);
+  inner.append(sn('rect',{x:-12,y:-12,width:24,height:24,rx:5,class:'world-military-badge'}),sn('path',{d:symbol.path,class:'world-military-symbol'}),name);
+  if(group.events.length>1){const count=sn('text',{x:11,y:-9,class:'world-military-count'});count.textContent=group.events.length;inner.append(count);}
+  g.append(inner,title);g.onpointerdown=event=>event.stopPropagation();g.onclick=event=>{event?.stopPropagation();choose(group,e.id);};g.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();g.onclick();}};worldLayer.append(g);
+ }
+}
 function renderWorldMap(){
  worldLayer.replaceChildren();worldLayer.classList.toggle('hidden-layer',!layerState.places);
  const sn=(name,attrs)=>{const n=document.createElementNS(svg.namespaceURI,name);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,v);return n;};
@@ -320,6 +339,8 @@ function renderWorldMap(){
  }
  if(event&&!lesson){
   for(const points of (event.routes||[event.route]).filter(r=>r?.length>1&&year>=(event.movementFrom??event.from)&&year<=(event.movementTo??event.to))){const d=points.map((p,i)=>(i?'L':'M')+project(p).join(' ')).join(' ');const route=sn('path',{d,class:'world-event-route','marker-end':'url(#worldRouteArrow)'});route.append(sn('title'));route.firstChild.textContent=wt('route');worldLayer.append(route);}
+ }
+ if(event&&!lesson&&!ChronographMilitary.style(event)){
   const [x,y]=project(event.coord),g=sn('g',{class:'world-marker world-event-marker selected',transform:`translate(${x} ${y})`,'data-px':x,'data-py':y,role:'button',tabindex:0,'aria-label':wl(event.title)}),inner=sn('g',{class:'world-marker-inner'});
   inner.append(sn('circle',{r:12,class:'world-event-ring'}),sn('circle',{r:4,class:'world-event-dot'}));if(!event.mapPlaces?.length){const label=sn('text');label.textContent=wl(event.title);inner.append(label);}g.append(inner);g.onclick=()=>{switchPanel('compare');$('panel-compare').scrollTop=0;};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick();}};g.addEventListener('pointerdown',e=>e.stopPropagation());worldLayer.append(g);
  }
@@ -327,23 +348,25 @@ function renderWorldMap(){
 }
 function updateWorldMarkerScale(){
  const metrics=worldLabelMetrics(),{ratio,scale,detail,width:mapWidth,height:mapHeight}=metrics;
+ renderMilitaryMarkers(metrics);
  // The legacy city and campaign layers use SVG circles directly in the
  // zoomed viewport. Cap their visible radius in screen pixels.
  svg.style.setProperty('--atlas-city-radius',Math.min(3.2,4/scale)+'px');
  svg.style.setProperty('--atlas-campaign-radius',Math.min(3.3,4/scale)+'px');
- const priority=g=>g.classList.contains('world-event-marker')||g.classList.contains('world-comparison-place')?2:Number(g.dataset.worldPlace===worldState.selected);
+ const priority=g=>g.classList.contains('world-event-marker')||g.classList.contains('world-comparison-place')||g.classList.contains('world-military-marker')?2:Number(g.dataset.worldPlace===worldState.selected);
  const markers=[...worldLayer.querySelectorAll('.world-marker')].sort((a,b)=>priority(b)-priority(a));
  let occupied=[];
  function layoutMarker(g,entries){
   const important=priority(g)>0,font=important?12:Math.min(11,8+2*Math.log2(Math.max(1,detail)));
   g.querySelector('.world-marker-inner').setAttribute('transform',`scale(${Math.min(1,.55+detail*.18)/scale})`);
+  if(g.classList.contains('world-military-marker'))g.querySelector('.world-marker-inner').setAttribute('transform',`scale(${1/scale})`);
   g.style.display=!important&&detail<1.15?'none':'';
   const label=g.querySelector('text');if(!label)return;
   const [x,y]=metrics.point(+g.dataset.px,+g.dataset.py);
   label.style.display='none';if(entries.has(g.dataset.worldPlace)||x<0||y<0||x>mapWidth||y>mapHeight)return;
   if(!important&&detail<2.4)return;
   // Text and collision boxes use the same screen size even as marker symbols shrink.
-  const markerScale=Math.min(1,.55+detail*.18);
+  const markerScale=g.classList.contains('world-military-marker')?1:Math.min(1,.55+detail*.18);
   label.style.fontSize=font/markerScale+'px';label.style.strokeWidth=2/markerScale+'px';
   const width=worldLabelWidth(label.textContent,font)+6;
   for(const [dx,dy,anchor] of [[11,4,'start'],[11,-10,'start'],[-11,4,'end'],[11,19,'start'],[-11,-10,'end'],[-11,19,'end'],[11,-24,'start'],[11,33,'start']]){
@@ -370,7 +393,8 @@ function createTerritoryKey(){
  ['settlement',['Культура и расселение','Culture and settlement','Маданият жана жайгашуу'],['Район проживания или культурная область; не государственная граница.','Settlement or cultural region; not a state border.','Жашоо же маданий аймак; мамлекеттик чек ара эмес.']],
  ['overlap',['Пересечение реконструкций','Overlapping reconstructions','Реконструкциялардын кесилиши'],['Точечный участок открывает сведения об обоих контурах.','The dotted area opens information about both outlines.','Чекиттүү аймак эки контур тууралуу маалыматты ачат.']]
  ];
- const list=we('ul','');for(const [kind,title,text]of rows){const li=we('li',''),swatch=we('span','territory-key-swatch '+kind);swatch.setAttribute('aria-hidden','true');const words=we('span','');words.append(we('strong','',wl(title)),we('small','',wl(text)));li.append(swatch,words);list.append(li);}key.append(list);return key;
+ const list=we('ul','');for(const [kind,title,text]of rows){const li=we('li',''),swatch=we('span','territory-key-swatch '+kind);swatch.setAttribute('aria-hidden','true');const words=we('span','');words.append(we('strong','',wl(title)),we('small','',wl(text)));li.append(swatch,words);list.append(li);}key.append(list);
+ const military=we('ul','world-military-legend');for(const symbol of Object.values(ChronographMilitary.symbols)){const li=we('li'),icon=document.createElementNS(svg.namespaceURI,'svg'),path=document.createElementNS(svg.namespaceURI,'path');icon.setAttribute('viewBox','-13 -13 26 26');icon.setAttribute('width','23');icon.setAttribute('height','23');icon.setAttribute('aria-hidden','true');path.setAttribute('d',symbol.path);path.setAttribute('class','world-military-symbol');icon.append(path);li.append(icon,we('span','',wl(symbol.label)));military.append(li);}key.append(military);return key;
 }
 function renderWorldSources(){
  worldSources.replaceChildren(we('h4','',wt('title')));
