@@ -62,11 +62,18 @@ for(const id of Object.keys(require('./europe-central-review.cjs').sources))appr
 for(const id of Object.keys(require('./frankish-outer-frontiers.cjs').sources))approvedSources.add(id);
 for(const r of c.russiaEmpireReview?.records||[]){assert(c.sources[r.source],'Missing Russian treaty source');approvedSources.add(r.source);}
 for(const r of c.tianShanReview?.records||[]){assert(['1789-kokand','1789-qing'].includes(r.entry)&&r.from>=1825&&r.to<=1867,'Unexpected Tian Shan revision');assert.equal(r.source,'kyrgyzKokandValleys');assert(c.sources[r.source]);approvedSources.add(r.source);}
+// The December Kazakh review explicitly replaces the chronology and regional
+// outlines, with all 562 years and documentary city controls checked by
+// kazakh-review-test.cjs. Retain original ownership/color fields and date bounds.
+assert.equal(c.kazakhReview.version,1);
+for(const key of Object.keys(c.sources).filter(key=>key.startsWith('kazakh')))approvedSources.add(key);
 // The 1.25 historical review intentionally changes these two profiles.
 // Its dedicated test independently checks cities, dependency dates and shared
 // geometry; every other original field and unrelated record stays protected.
-for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded)){
- const old=byId.get(a.id==='zirid-1048'?'zirid-1014':a.id.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
+for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazakh-review-karakalpak-rsfsr')){
+ const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
+ const originalId=a.id.replace(/-kazakh-review-\d+$/,'');
+ const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and
  // annual adjacency checks live in frankish-outer-frontiers-test.cjs.
@@ -74,6 +81,12 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded)){
  const partitionYear=['1914-american-samoa','1914-western-samoa'].includes(a.entry)&&a.from===1899;
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
+ if(kazakh)reviewed.push('name','title','text','points','polygons','kind','approx','geometry','label');
+ const kazakhNeighbour=a.id!==originalId&&(['early-shaybanid','early-bukhara','1789-bukhara'].includes(a.entry)||a.entry==='1939-uzbek');
+ if(kazakhNeighbour){
+  assert(a.sources.includes(a.entry==='1939-uzbek'?'kazakh1930':'kazakhBregel'));
+  reviewed.push('points','polygons');
+ }
  if(a.borderReviewed){
   assert(['late-kyrgyz-tianshan','1939-uzbek'].includes(a.entry)&&a.from>=1991,'Unexpected border revision '+a.id);
   assert(a.sources.includes('ky-border-barak')&&a.sources.includes('ky-border-osm'));
@@ -94,10 +107,10 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded)){
   reviewed.push('name','title');
  }
  for(const key of Object.keys(old).filter(k=>!['id','from','to','sources',...reviewed].includes(k)))assert.deepEqual(a[key],old[key],'Changed original field '+a.id+' '+key);
- for(const id of old.sources)assert(a.sources.includes(id),'Lost source '+a.id);
+ for(const id of old.sources)if(!kazakh)assert(a.sources.includes(id),'Lost source '+a.id);
  for(const id of a.sources)assert(old.sources.includes(id)||approvedSources.has(id)||
-  (id==='qingWesternAdministration'&&a.entry==='1789-qing'&&a.from>=1759&&a.from<1864),
-  'Unreviewed source '+id);
+  (id==='qingWesternAdministration'&&((a.entry==='1789-qing'&&a.from>=1759&&a.from<1864)||(kazakh&&a.from>=1758&&a.to<=1822))),
+  'Unreviewed source '+id+' in '+a.id);
 }
 const {legacyStateVisible}=require('./legacy-presentation.js');
 for(const [id,y]of [['earlyIslam',632],['rashidun',661],['umayyad',750],['tang',907],['northernSong',1127],['nicaea',1261]]){assert(legacyStateVisible(id,y-1));assert(!legacyStateVisible(id,y));}
