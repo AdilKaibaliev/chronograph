@@ -22,5 +22,6 @@ const biography=require('./biographies.cjs')[0];for(const t of biography.text)as
 // Cartographic additions have their own date/geometry tests; preserve the original-data hash.
 const historic={entries:c.entries.filter(e=>!e.id.startsWith('cartography-')).map(e=>({...e,phases:e.phases.filter(p=>p.from<1915)})).filter(e=>e.phases.length),areas:c.areas.filter(a=>!a.entry.startsWith('cartography-')).filter(a=>a.from<1915),events:c.events.filter(e=>e.from<1915),sources:Object.fromEntries(Object.entries(c.sources).filter(([id])=>!id.startsWith("to1939")&&!id.startsWith("to1945")&&!id.startsWith("to1960")&&!id.startsWith("to1991")&&!id.startsWith("to2000")&&!id.startsWith("to2010")).filter(([id])=>!id.startsWith('cartography')).filter(([id])=>!id.startsWith('to1918')))};
 const hash=crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(historic,undefined,1915)))).digest('hex');
-assert.equal(hash,'f8108f87d2359b444f54332f430af1c451815f7d3870efe19576d8f27db42e0f','Pre-1915 catalogue changed');
+// Reviewed primary-source changes only: research/PRIMARY_REVIEW_20261201.json.
+assert.equal(hash,'f2f9a7b4cfdfce6c578943a8f62631925ceb88f38f396752c159980af312622b','Pre-1915 catalogue changed');
 console.log('PASS: 1915–1918, imperial collapses, occupation vs sovereignty, Urkun, global events, sources, complete biographies and preserved earlier catalogue.');

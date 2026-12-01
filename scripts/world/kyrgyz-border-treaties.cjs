@@ -85,7 +85,7 @@ for(const e of events.filter(e=>e.borderChange==='barak')){
  if(e.year===2023)e.periodLabel=['2023 · до исполнения обмена','2023 · before implementation','2023 · алмашуу аткарыла электе'];
 }
 add('tajik-ratification-2025','2025-03-31',[70.637222,40.05325],
- ['Таджикистан · ратификация пограничного договора','Tajikistan · border treaty ratification','Тажикстан · чек ара келишиминин ратификациясы'],
+ ['Таджикистан · обмен ратификационными грамотами','Tajikistan · exchange of ratification instruments','Тажикстан · ратификациялык грамоталар алмашылды'],
  ['После подписания договора 13 марта президенты обменялись ратификационными грамотами 31 марта в Худжанде. Обмен затронул, в частности, Достук Баткенского района. Дороги с нейтральным статусом по статье 1 не становятся территорией одной из сторон.',
   'After signing the treaty on 13 March, the presidents exchanged ratification instruments in Khujand on 31 March. The exchange included Dostuk in Batken district. Article 1 gives designated roads neutral status, not sovereignty of either state.',
   '13-мартта келишимге кол коюлгандан кийин президенттер 31-мартта Хожентте ратификациялык грамоталарды алмашкан. Алмашууга Баткен районундагы Достук да кирген. Биринчи берене боюнча нейтралдуу макамдагы жолдор тараптардын биринин аймагына айланбайт.'],['tajik','tajikExchange','dostuk','mchs'],{mapPlaces:[[[70.637222,40.05325],['Достук · Баткенский район','Dostuk · Batken district','Достук · Баткен району']]],regional:true});

@@ -37,7 +37,8 @@ for(const e of c.events.filter(e=>e.from>=1919))assert(h.get(e.entry,e.from),'Or
 // Compare all data through 1918 with the source before this extension (when available).
 const keepOutline=a=>!['1789-qing','late-moscow','early-russia','late-ming','late-france','1914-italy','late-yuan','late-chagatai','late-ilkhan','late-jochi'].includes(a.entry)&&!(a.entry==='1789-qing'&&a.from>=1755&&a.from<1759);
 const current={entries:c.entries.map(e=>({...e,phases:e.phases.filter(p=>p.from<1919)})).filter(e=>e.phases.length),areas:c.areas.filter(a=>a.from<1919),events:c.events.filter(e=>e.from<1919),outlines:c.outlines.filter(a=>a.from<1919&&keepOutline(a))};
-assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(require('./kyrgyz-baseline.cjs')(require('./arctic-baseline.cjs')(current,undefined,1919)))).digest('hex'),'217af069c851f6219d90e5e00aa2f78d665cd0576c1b8a263ebc1bfbbd928876','Catalogue through 1918 changed');
+// Reviewed primary-source changes only: research/PRIMARY_REVIEW_20261201.json.
+assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(require('./kyrgyz-baseline.cjs')(require('./arctic-baseline.cjs')(current,undefined,1919)))).digest('hex'),'30a16842a789bcc4b2723ae0177fb8a80d3de745665d132808da1a0b30311e60','Catalogue through 1918 changed');
 const baseline='.local-checks/interwar-baseline.json';if(fs.existsSync(baseline)){
  const old=JSON.parse(fs.readFileSync(baseline));old.outlines=old.outlines.filter(keepOutline);
  for(const key of Object.keys(current))assert.deepEqual(require('./kyrgyz-baseline.cjs')(require('./arctic-baseline.cjs')(current,undefined,1919))[key],old[key],'Earlier '+key+' changed');

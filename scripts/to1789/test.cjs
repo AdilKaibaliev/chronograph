@@ -10,7 +10,8 @@ for(const id of ['yearRange','worldYearInput'])assert(new RegExp('id="'+id+'"[^>
 assert(html.includes("'XVI','XVII','XVIII'"));assert(html.includes("'culture','nature','territory'"));
 const old={entries:c.entries.map(e=>({id:e.id,region:e.region,kind:e.kind,coord:e.coord,name:e.name,phases:e.phases.filter(p=>p.from<1601)})).filter(e=>e.phases.length),areas:c.areas.filter(a=>a.from<1601)};
 // Explicitly revised for the audited 1300 continuity fix (continuity-test.cjs).
-assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1601)))).digest('hex'),'b164cde6276ba7b3d781bf4b56045c609eba2a70c223860d8014e3e5b2ecabf4','Reviewed 610–1600 continuity baseline changed');
+// Reviewed primary-source changes only: research/PRIMARY_REVIEW_20261201.json.
+assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1601)))).digest('hex'),'1d2d2d8c0aaf52014044f986e5c3cbfd3c6c8976ae96becf93be486cd7af7e65','Reviewed 610–1600 continuity baseline changed');
 const dh=createWorldHistory(delivered);
 for(let y=1601;y<=1789;y++){
  // The 1650 agreement and 1654 confiscation now divide the former 1624–1664

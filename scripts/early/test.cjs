@@ -48,7 +48,7 @@ const absent=(id,y)=>{assert(!h.get(id,y),id+' has an anachronistic profile in '
 function contains(ring,[x,y]){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}return inside;}
 const covers=(id,y,point)=>area(id,y)?.polygons.some(r=>contains(r,point))||false;
 for(const [id,y] of [
- ['early-timbuktu-1468',1468],['early-granada-1492',1492],['early-guanahani-1492',1492],['early-safavid-1501',1501],
+ ['early-timbuktu-1468',1469],['early-granada-1492',1492],['early-guanahani-1492',1492],['early-safavid-1501',1501],
  ['early-cairo-1517',1517],['early-tenochtitlan-1521',1521],['early-panipat-1526',1526],['early-cusco-1533',1533],
  ['early-kazan-1552',1552],['early-vilcabamba-1572',1572],['early-tondibi-1591',1591],['early-sekigahara-1600',1600]
 ])assert.equal(c.events.find(e=>e.id===id)?.from,y,'Missing dated navigation milestone '+id);
@@ -67,7 +67,7 @@ const cairo=[31.24,30.04],damascus=[36.29,33.51],timbuktu=[-3.01,16.77];
 assert(!covers('early-ottoman-egypt-sham',1515,damascus));assert(covers('early-ottoman-egypt-sham',1516,damascus));
 assert(!covers('early-ottoman-egypt-sham',1516,cairo));assert(covers('early-ottoman-egypt-sham',1517,cairo));
 present('mamluk-late',1516);absent('mamluk-late',1517);
-assert(!covers('gao',1467,timbuktu));assert(covers('gao',1468,timbuktu));assert(!covers('gao',1591,timbuktu));
+assert(!covers('gao',1468,timbuktu));assert(covers('gao',1469,timbuktu));assert(!covers('gao',1591,timbuktu));
 present('mali',1600);present('early-songhay-dendi',1600);
 assert.notEqual(area('kilwa',1504).color,area('kilwa',1505).color);assert.equal(area('kilwa',1504).color,area('kilwa',1512).color);
 assert.equal(area('early-ottoman-egypt-sham',1517).color,area('late-ottoman',1517).color,'Ottoman regions lost their common colour');

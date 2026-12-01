@@ -7,7 +7,8 @@ assert.equal(c.range.min,610);assert(c.range.max>=1914);
 // Pecos is deliberately corrected from 1838; every other older record is preserved.
 // Cartographic additions have their own date/geometry tests; preserve the original-data hash.
 const old={entries:c.entries.filter(e=>!e.id.startsWith('cartography-')).map(e=>({...e,phases:e.phases.filter(p=>p.from<1849)})).filter(e=>e.phases.length&&e.id!=='pecos'),areas:c.areas.filter(a=>!a.entry.startsWith('cartography-')).filter(a=>a.from<1849&&a.entry!=='pecos'),events:c.events.filter(e=>e.from<1849),sources:Object.fromEntries(Object.entries(c.sources).filter(([id])=>!id.startsWith("to1939")&&!id.startsWith("to1945")&&!id.startsWith("to1960")&&!id.startsWith("to1991")&&!id.startsWith("to2000")&&!id.startsWith("to2010")).filter(([id])=>!id.startsWith('cartography')).filter(([id])=>!/^to(?:1914|1918)/.test(id)))};
-assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1849)))).digest('hex'),'35cbb03b5319d4fcbfe78a2494611b5c5dc1915f50c4ab92182484f462a8d0cd','Previous catalogue outside the explicit Pecos correction changed');
+// Reviewed primary-source changes only: research/PRIMARY_REVIEW_20261201.json.
+assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1849)))).digest('hex'),'7b70bb7667107a217d9a54ce8aeb2e190e79f00b3a7862abbd4ea56d81d1263e','Previous catalogue outside the explicit Pecos correction changed');
 for(const key of ['entries','areas'])assert.deepEqual(delivered[key],require('../world/published-catalog.cjs')[key]);
 assert.deepEqual(delivered.range,{...c.range,max:require('../incidents/integrate.cjs').timelineMax});
 assert(html.includes('name="chronograph-version" content="1.41.0"'));

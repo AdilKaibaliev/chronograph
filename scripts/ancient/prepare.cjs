@@ -28,7 +28,7 @@ module.exports=function prepareAncient(world,kyrgyz){
  const jin=c.records.find(r=>r.id==='western-jin-unification');jin.sources.push('western-jin-chronology');
  // A city reference does not imply that this city was a capital for the entire interval.
  c.records.find(r=>r.id==='rome-late').coord=[12.49,41.89];
- const kuk=c.records.find(r=>r.id==='kuk-drainage');kuk.to=2027;kuk.dateLabel=['Примерно с 2050 года до н. э. · длительная традиция','From about 2050 BCE · a long tradition','Б. з. ч. болжол менен 2050-жылдан · узак салт'];
+ const kuk=c.records.find(r=>r.id==='kuk-drainage');kuk.to=2027;kuk.dateLabel=['Начало дренажного земледелия · примерно 2400–2030 годы до н. э.','Onset of ditched cultivation · approximately 2400–2030 BCE','Арыктуу дыйканчылыктын башталышы · б. з. ч. болжол менен 2400–2030-жылдар'];kuk.onsetWindow=[-2400,-2030];kuk.approx=true;
  const chad=c.records.find(r=>r.id==='mega-chad-low');chad.to=1000;chad.dateLabel=['После примерно 3050 года до н. э. · меняющиеся водоёмы','After about 3050 BCE · changing water bodies','Б. з. ч. болжол менен 3050-жылдан кийин · өзгөргөн суу алаптары'];
  c.records.find(r=>r.id==='ghaggar-valley').dateLabel=['Долина в эпоху ранних поселений и городов Инда','Valley during early settlement and the Indus urban period','Алгачкы конуштар жана Инд шаарлары доорундагы өрөөн'];
  c.records.find(r=>r.id==='nile-ahramat').dateLabel=['Эпоха пирамид · примерно 2700–1700 годы до н. э.','Pyramid-building period · about 2700–1700 BCE','Пирамидалар доору · б. з. ч. болжол менен 2700–1700-жылдар'];

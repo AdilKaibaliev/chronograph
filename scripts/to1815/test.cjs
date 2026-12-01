@@ -21,7 +21,8 @@ for(const id of ['yearRange','worldYearInput'])assert(new RegExp('id="'+id+'"[^>
 assert(html.includes("'XVIII','XIX'"),'The nineteenth-century filter is missing');
 // Cartographic additions have their own date/geometry tests; preserve the original-data hash.
 const old={entries:c.entries.filter(e=>!e.id.startsWith('cartography-')).map(e=>({...e,phases:e.phases.filter(p=>p.from<1790)})).filter(e=>e.phases.length),areas:c.areas.filter(a=>!a.entry.startsWith('cartography-')).filter(a=>a.from<1790)};
-assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1790)))).digest('hex'),'14524ecd14c7eb7cdeef1d4ffd05d6e752c4e2040604f936c22a51279de9ef4a','Published 610–1789 catalogue changed');
+// Reviewed primary-source changes only: research/PRIMARY_REVIEW_20261201.json.
+assert.equal(crypto.createHash('sha256').update(JSON.stringify(require('../world/kyrgyz-baseline.cjs')(require('../world/arctic-baseline.cjs')(old,undefined,1790)))).digest('hex'),'710161d86c8f68fcf9a685ae07dd1a76991114a0e1d937dfc17f427c784d6a0b','Published 610–1789 catalogue changed');
 for(let y=1790;y<=1815;y++){
  const current=rows=>require('../world/migration-phase-baseline.cjs')(rows,h,y).map(({entry,...item})=>({...item,entry:{...entry,phases:entry.phases.filter(p=>p.from<=y&&y<p.to)}}));
  // Kraków is a new source-backed republic, independently checked for every

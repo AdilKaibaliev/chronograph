@@ -163,6 +163,11 @@ for(const note of witnessData.filter(n=>n.place&&!n.background)){
   ...(note.mapScale?{mapScale:note.mapScale}:{}),
   ...(note.geographyNote?{geographyNote:note.geographyNote}:{})});
 }
+// Source review: the Talas label centres a region, not an identified battlefield.
+worldData.sources.primaryTalas={title:'Сыма Гуан. Цзы чжи тун цзянь (資治通鑑), цзюань 216, Тяньбао 10 (751). Географическое сопоставление: TDV İslâm Ansiklopedisi, Talas Savaşı.'};
+const talasEvent=worldData.events.find(e=>e.id==='atlas-751');
+Object.assign(talasEvent,{kind:'war',regional:true,placeAccuracy:'regional',mapPlaces:[[[71.4,42.8],['Таласская долина · район Тараза и Атлаха','Talas Valley · Taraz–Atlakh area','Талас өрөөнү · Тараз жана Атлах аймагы']]],geographyNote:['Район сражения; точное поле боя не установлено.','Battle region; the exact battlefield has not been established.','Салгылаш болгон аймак; так майдан аныкталган эмес.']});
+talasEvent.sources.push('primaryTalas');
 for(const event of worldData.events.filter(e=>e.base)){
  assert(event.sources.length&&event.sources.every(id=>worldData.sources[id]),'Missing reference for '+event.id);
  if([800,900,950,1000,1100,1200].includes(event.year)||/(?:^|[\s·])(?:около|ок\.)\s*\d|традиционная точка/i.test(event.title[0]))event.approx=true;

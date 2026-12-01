@@ -1,0 +1,593 @@
+{
+  "reviewDate": "2026-12-01",
+  "scope": "Twenty-seven explicitly selected claims from early archaeology to 2025, not a completed audit of every atlas statement or polygon.",
+  "method": "Read primary passages, distinguish contemporary evidence from later narrative and modern calendar conversion, inspect the final compiled catalogue, and change only the supported claim. A source for a ruler or event does not establish a precise political boundary.",
+  "claims": [
+    {
+      "id": "deep-irhoud",
+      "years": [
+        -350000,
+        -280000
+      ],
+      "status": "confirmed",
+      "evidence": "Richter et al., Nature 2017,315±34 ka thermoluminescence estimate; Hublin et al., Nature 2017, early Homo sapiens morphology.",
+      "sources": [
+        "https://www.eva.mpg.de/fileadmin/content_files/human_evolution/Homo_Sapiens_presskit/nature22335_McPherron.pdf",
+        "https://pubmed.ncbi.nlm.nih.gov/28593953/"
+      ],
+      "change": "None; retain a rounded dating window.",
+      "limit": "Neither a date for the origin of humanity nor the lifetime of a people or state."
+    },
+    {
+      "id": "deep-shangshan-rice",
+      "years": [
+        -8000,
+        -6000
+      ],
+      "status": "confirmed",
+      "evidence": "Zuo et al., PNAS 2017, DOI 10.1073/pnas.1704304114, Conclusions: studied phytoliths about 10000–8000 calBP, possible domestication by 9400 calBP.",
+      "sources": [
+        "https://www.pnas.org/doi/10.1073/pnas.1704304114"
+      ],
+      "change": "None; retain approximate sample chronology.",
+      "limit": "Dates for three studied sites are not the full period or political extent of Shangshan culture."
+    },
+    {
+      "id": "deep-white-sands",
+      "years": [
+        -21000,
+        -19000
+      ],
+      "status": "confirmed",
+      "evidence": "Pigati et al., Science 2023, DOI 10.1126/science.adh 5007: pollen radiocarbon and luminescence support footprints at about 23000–21000 calBP.",
+      "sources": [
+        "https://geography.berkeley.edu/sites/default/files/science.adh5007.pdf"
+      ],
+      "change": "None; retain rounded dating and presence terminology.",
+      "limit": "A record of human presence, not the first arrival in the Americas."
+    },
+    {
+      "id": "kuk-drainage",
+      "years": [
+        -2400,
+        -2030
+      ],
+      "status": "clarified",
+      "evidence": "Denham et al., Science 301,189–193(2003), DOI 10.1126/science.1085255: phase 3 onset 4350–3980 calBP.",
+      "sources": [
+        "https://faculty.washington.edu/plape/pacificarchaut12/Denham%20et%20al%202003.pdf"
+      ],
+      "change": "Show the onset window approximately 2400–2030 BCE, rather than a single 2050 BCE threshold; add the excavation paper.",
+      "limit": "Earliest possible onset is approximate. The previous mounded cultivation method need not stop when ditches appear. No polity polygon inferred."
+    },
+    {
+      "id": "ky-border-tajik-ratification-2025",
+      "years": [
+        2025
+      ],
+      "status": "clarified",
+      "evidence": "Kyrgyz law 63,25 March 2025 (parliament 19 March); official Khujand report 31 March documents exchange of ratification instruments.",
+      "sources": [
+        "https://cbd.minjust.gov.kg/230024260/edition/29076/ru",
+        "https://cbd.minjust.gov.kg/230024463/edition/29362/ru",
+        "https://khovar.tj/2025/03/marosimi-imzoi-sanad-bajni-to-ikistonu-ir-iziston-va-ba-kor-andohtani-hatti-inti-oli-bar-i-500-kv-datka-su-d-i-loi-ai-casa-1000/"
+      ],
+      "change": "Rename 31 March event to exchange of ratification instruments in all three languages, retaining date and ID.",
+      "limit": "No new boundary geometry inferred from a ceremony report."
+    },
+    {
+      "id": "ky-border-kazakh-signature-2001",
+      "years": [
+        2001,
+        2008
+      ],
+      "status": "confirmed",
+      "evidence": "Kazakhstan law 459,2 July 2003, reproduces treaty 15 December 2001; Article 7 links entry into force to exchange of instruments; official record gives 5 August 2008.",
+      "sources": [
+        "https://adilet.zan.kz/rus/docs/Z030000459_",
+        "https://www.gov.kz/org/mfa/press/article/details/594?lang=ru"
+      ],
+      "change": "None; preserve separate signature and effectiveness events.",
+      "limit": "Article 2 requires the 1:50000 map annexes. Text alone cannot establish parcel outlines."
+    },
+    {
+      "id": "palau",
+      "years": [
+        1994
+      ],
+      "status": "confirmed",
+      "evidence": "US Proclamation 6726,27 September 1994, Statutes 108 pp 5631–5633: Compact effective 1 October 1994. UNGA 49/63 admits Palau 15 December 1994.",
+      "sources": [
+        "https://www.govinfo.gov/content/pkg/STATUTE-108/pdf/STATUTE-108-Pg5631.pdf",
+        "https://documents.un.org/api/symbol/access?l=en&s=A%2FRES%2F49%2F63&t=pdf"
+      ],
+      "change": "None; preserve distinct effectiveness and UN admission dates.",
+      "limit": "UN admission is not the start date of the Compact."
+    },
+    {
+      "id": "babylon-cyrus",
+      "years": [
+        -539
+      ],
+      "status": "clarified",
+      "evidence": "Nabonidus Chronicle, BM 35382, ABC 7, III.15–20. Ugbaru and Cyrus's troops enter before Cyrus himself.",
+      "sources": [
+        "https://www.livius.org/sources/content/mesopotamian-chronicles-content/abc-7-nabonidus-chronicle/"
+      ],
+      "change": "Distinguish the entry of the army from Cyrus's later arrival; add the relevant chronicle.",
+      "limit": "No new day-level calendar conversion or Mesopotamian polygon inferred."
+    },
+    {
+      "id": "alexander-conquests",
+      "years": [
+        -334,
+        -323
+      ],
+      "status": "bibliography-corrected",
+      "evidence": "Arrian, Anabasis I.11; III.1; V.3, 8, 19; VII.25–28. Babylonian astronomical diary −322 B, obverse 8′, BM 1881,0706.403.",
+      "sources": [
+        "https://en.wikisource.org/wiki/The_Anabasis_of_Alexander/Book_I/Chapter_XI",
+        "https://en.wikisource.org/wiki/The_Anabasis_of_Alexander/Book_III/Chapter_I",
+        "https://en.wikisource.org/wiki/The_Anabasis_of_Alexander/Book_V/Chapter_VIII",
+        "https://www.livius.org/sources/content/oriental-varia/a-contemporary-account-of-the-death-of-alexander/"
+      ],
+      "change": "Replace unrelated Parthian overview with campaign narrative and contemporary death record.",
+      "limit": "Arrian is a later author. Campaign date conversions belong to the edition; the diary supports the death, not the entire imperial outline."
+    },
+    {
+      "id": "cyprus-58-48",
+      "years": [
+        -58,
+        -48
+      ],
+      "status": "confirmed",
+      "evidence": "Cassius Dio 38.30.5 and 42.35.5–6: Roman appropriation, then assignment to Arsinoe and Ptolemy the younger.",
+      "sources": [
+        "https://lexundria.com/dio/38.30/cy",
+        "https://lexundria.com/dio/42.35/cy"
+      ],
+      "change": "None; retain dated transitions.",
+      "limit": "The second act is a transfer to members of the Ptolemaic house, not evidence of Cleopatra's personal possession at that moment."
+    },
+    {
+      "id": "vandal-raids",
+      "years": [
+        455
+      ],
+      "status": "confirmed",
+      "evidence": "Procopius, Wars III.5.1–5: sack of Rome and return of the fleet to Carthage.",
+      "sources": [
+        "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Procopius/Wars/3B%2A.html"
+      ],
+      "change": "None; retain exclusion of Rome from permanent Vandal territory.",
+      "limit": "The checked passage does not establish every later raid or a fourteen-day duration."
+    },
+    {
+      "id": "witness-648",
+      "years": [
+        648
+      ],
+      "status": "clarified",
+      "evidence": "Xin Tang shu 217下, 黠戛斯, 貞觀二十二年: personal visit, designation as Jiankun-fu and appointment of the local ruler.",
+      "sources": [
+        "https://zh.wikisource.org/wiki/新唐書/卷217下"
+      ],
+      "change": "Specify the offices and local appointee instead of vague renaming of a country.",
+      "limit": "Court designation does not establish direct Tang administration of the Yenisei."
+    },
+    {
+      "id": "atlas-751",
+      "years": [
+        751
+      ],
+      "status": "corrected",
+      "evidence": "Zizhi Tongjian 216, Tianbao 10: Gao Xianzhi reaches Talas, five days of confrontation and Karluk attack. Regional localisation cross-checked against TDV Talas Savaşı.",
+      "sources": [
+        "https://zh.wikisource.org/zh/資治通鑑/卷216",
+        "https://islamansiklopedisi.org.tr/talas-savasi"
+      ],
+      "change": "Replace modern Kyrgyz Talas city coordinate with a clearly regional Taraz–Atlakh display anchor [71.4,42.8].",
+      "limit": "The anchor centres a region. Neither exact battlefield nor battle polygon is established."
+    },
+    {
+      "id": "stage-847",
+      "years": [
+        847
+      ],
+      "status": "confirmed",
+      "evidence": "Xin Tang shu 217下: 大中元年 and investiture as 英武誠明可汗.",
+      "sources": [
+        "https://zh.wikisource.org/wiki/新唐書/卷217下"
+      ],
+      "change": "None.",
+      "limit": "Investiture does not define a Tang frontier."
+    },
+    {
+      "id": "witness-1293",
+      "years": [
+        1293
+      ],
+      "status": "confirmed",
+      "evidence": "Yuan shi 59, 肇州: Zhiyuan 30, relocation of Qirghiz, Us and Hanhanas, appointment of Qara-Batur.",
+      "sources": [
+        "https://zh.wikisource.org/wiki/元史/卷059"
+      ],
+      "change": "None; preserve the destination and schematic direction.",
+      "limit": "No intermediate stations or exact point of departure are specified."
+    },
+    {
+      "id": "witness-1295",
+      "years": [
+        1295,
+        1296
+      ],
+      "status": "confirmed",
+      "evidence": "Yuan shi 18, Yuanzhen 1, twelfth lunar month: relocation from Jinshan (縉山) to Shandong with land, cattle and seed.",
+      "sources": [
+        "https://zh.wikisource.org/wiki/元史/卷018"
+      ],
+      "change": "None; retain the cross-calendar range.",
+      "limit": "The lunar month is not European December; neither a Shandong town nor the exact road is specified."
+    },
+    {
+      "id": "early-timbuktu-1468",
+      "years": [
+        1469
+      ],
+      "status": "corrected",
+      "evidence": "Al-Saʿdi, Taʾrikh al-Sudan, chapter 12; Hunwick translation, Brill 2003, p.93: 4 or 5 Rajab 873 AH, January 1469.",
+      "sources": [
+        "https://id.scribd.com/document/354952196/John-O-Hunwick-Timbuktu-and-the-Songhay-Empire-BookZa-org-pdf",
+        "https://www.culture-islam.fr/contrees/sahel/as-sadi-tarikh-as-sudan-abderrahman-bn-abdallah-bn-imran-bn-amir-v-1660"
+      ],
+      "change": "1468 to 1469 for the event and the Gao/Timbuktu territorial transition; retain the stable event ID.",
+      "limit": "The older French translation's Gregorian 1468 parenthesis conflicts with 873 AH and Hunwick's conversion. Keep annual precision, not a newly asserted exact day. Chronicle written later, not eyewitness evidence."
+    },
+    {
+      "id": "ky-school-manap-biy",
+      "years": [
+        1601,
+        1650
+      ],
+      "status": "clarified",
+      "evidence": "Valikhanov, Notes on the Kyrgyz, section on manaps; Soltonoev, Kyrgyz history, account of Manap; textbook chapter 23.",
+      "sources": [
+        "https://silkadv.com/en/content/zapiski-o-kirgizah",
+        "https://speak.tatar/en/lit/kir/text/kyrgyz-taryhy-taryhyi-ocherkter-1-kitep-07/"
+      ],
+      "change": "Attribute the account to later sanjyra and historical writing; retain the approximate first half of the seventeenth century.",
+      "limit": "No documented exact life dates, battle in 1638, or boundary of Manap's authority. These are later records of tradition, not seventeenth-century eyewitness reports."
+    },
+    {
+      "id": "early-cebu",
+      "years": [
+        1898,
+        1899
+      ],
+      "status": "corrected",
+      "evidence": "FRUS 1898 doc 806, Otis report 19 October: Spanish garrisons and insurgents. FRUS 1899 doc 160 enclosure 2, report 1 April: Cebu among ports under American customs rules.",
+      "sources": [
+        "https://history.state.gov/historicaldocuments/frus1898/d806",
+        "https://history.state.gov/historicaldocuments/frus1899/d160"
+      ],
+      "change": "Transition in 1898, American administration and owner relation from 1899; preserve Manila 1898.",
+      "limit": "Port administration is not proof of control of every part of the island. No invented internal front line."
+    },
+    {
+      "id": "1914-cuba",
+      "years": [
+        1898,
+        1899
+      ],
+      "status": "corrected",
+      "evidence": "McKinley messages 5 December 1898 p.LXVI and 5 December 1899 pp.XXVIII–XXIX; Paris treaty ArticleI.",
+      "sources": [
+        "https://history.state.gov/historicaldocuments/frus1898/message-of-the-president",
+        "https://history.state.gov/historicaldocuments/frus1899/message-of-the-president",
+        "https://history.state.gov/historicaldocuments/frus1898/d712a"
+      ],
+      "change": "Separate 1898 war/partial occupation from military administration after 1 January 1899.",
+      "limit": "Occupation is not annexation; no new internal front line."
+    },
+    {
+      "id": "1914-puerto-rico",
+      "years": [
+        1898
+      ],
+      "status": "confirmed",
+      "evidence": "Presidential message 5 December 1898 p.LXVI records transfer 18 October 1898.",
+      "sources": [
+        "https://history.state.gov/historicaldocuments/frus1898/message-of-the-president"
+      ],
+      "change": "None; keep 1898 administration.",
+      "limit": "Later treaty ratification must not replace actual transfer date."
+    },
+    {
+      "id": "1914-western-samoa",
+      "years": [
+        1899,
+        1900
+      ],
+      "status": "confirmed",
+      "evidence": "Tripartite convention 2 December 1899, ArticleIV, exchange of ratifications 16 February 1900.",
+      "sources": [
+        "https://history.state.gov/historicaldocuments/frus1899/d625"
+      ],
+      "change": "None; global-review-135 already corrects base catalogue dates in the delivered data.",
+      "limit": "Do not patch the old base row without reading later overrides."
+    },
+    {
+      "id": "1914-american-samoa",
+      "years": [
+        1899,
+        1900,
+        1904
+      ],
+      "status": "confirmed",
+      "evidence": "Convention effective 16 February 1900; Tutuila deed 17 April 1900; Manu‘a deed 14 July 1904.",
+      "sources": [
+        "https://history.state.gov/historicaldocuments/frus1899/d625",
+        "https://history.state.gov/historicaldocuments/frus1929v01/d853",
+        "https://history.state.gov/historicaldocuments/frus1929v01/d855"
+      ],
+      "change": "None; delivered dates and island geometry already distinguish the deeds.",
+      "limit": "The 1899 inter-power agreement alone did not transfer all local administrations at once."
+    },
+    {
+      "id": "1991-guinea-bissau",
+      "years": [
+        1973,
+        1974
+      ],
+      "status": "corrected",
+      "evidence": "UN Juridical Yearbook 1974 chapterVI paragraph 20 p.170; GA 3061(XXVIII); Portugal's declaration signed 10 September 1974 and published 11 September.",
+      "sources": [
+        "https://legal.un.org/unjuridicalyearbook/pdfs/english/by_volume/1974/chpVI.pdf#page=33",
+        "https://digitallibrary.un.org/record/190987",
+        "https://diariodarepublica.pt/dr/detalhe/declaracao/1974-426753"
+      ],
+      "change": "Proclamation 24 September 1973; transitional phase 1973–1974; Portuguese recognition 10 September 1974, separate events and relation end.",
+      "limit": "Partial Portuguese military presence remains in 1973. Legal sources do not establish a precise internal front line."
+    },
+    {
+      "id": "global-frontier-acre-treaty",
+      "years": [
+        1903,
+        1904
+      ],
+      "status": "confirmed",
+      "evidence": "Brazil, Decreto no. 5.161 of 10 March 1904, original promulgation: signature at Petrópolis on 17 November 1903 and exchange of ratifications on 10 March 1904; treaty Articles I, IV, VIII and X.",
+      "sources": [
+        "https://www2.camara.leg.br/legin/fed/decret/1900-1909/decreto-5161-10-marco-1904-583837-publicacaooriginal-106599-pe.html"
+      ],
+      "change": "None; the delivered catalogue already separates provisional administration in 1903, the treaty signature and the 1904 transfer. Retain the later separate Peruvian settlement.",
+      "limit": "The treaty required demarcation and expressly left the dispute with Peru to separate negotiations. Its date does not establish every segment of the later Acre perimeter."
+    },
+    {
+      "id": "antarctica-treaty",
+      "years": [
+        1959,
+        1961
+      ],
+      "status": "confirmed",
+      "evidence": "Antarctic Treaty, UNTS vol. 402, no. 5778, pp. 72 and 74: signed 1 December 1959; entry into force 23 June 1961; Articles IV and XIII.",
+      "sources": [
+        "https://treaties.un.org/doc/Publication/UNTS/Volume%20402/volume-402-I-5778-English.pdf",
+        "https://treaties.un.org/pages/showDetails.aspx?objid=0800000280136dbc"
+      ],
+      "change": "None; retain signature in 1959, treaty system from 1961 and unresolved territorial claims.",
+      "limit": "Article IV preserves positions on claims and recognition; it neither awards the continent to a state nor resolves overlapping claims."
+    },
+    {
+      "id": "ky-gegun-modu",
+      "years": [
+        -201
+      ],
+      "status": "confirmed",
+      "evidence": "Sima Qian, Shiji, juan 110, account of Modu: Gekun (鬲昆) appears among the northern groups subdued after other campaigns and before the early Han confrontations.",
+      "sources": [
+        "https://zh.wikisource.org/wiki/史記/卷110"
+      ],
+      "change": "None; retain the attestation of the name and northern direction, an approximate chronological label, and regional-reference symbols rather than an exact capital or frontier.",
+      "limit": "This passage supplies no absolute year, measured boundary or settlement coordinate. Around 201 BCE is a conventional chronological placement; identifying Gekun with later Kyrgyz and locating regional references also requires later scholarship."
+    }
+  ],
+  "regressionBaselines": [
+    {
+      "file": "scripts/to1789/test.cjs",
+      "cut": 1601,
+      "sha": "1d2d2d8c0aaf52014044f986e5c3cbfd3c6c8976ae96becf93be486cd7af7e65",
+      "previousSha256": "b164cde6276ba7b3d781bf4b56045c609eba2a70c223860d8014e3e5b2ecabf4",
+      "changedRecords": {
+        "areas": [
+          "gao",
+          "timbuktu-late"
+        ],
+        "entries": [
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/to1815/test.cjs",
+      "cut": 1790,
+      "sha": "710161d86c8f68fcf9a685ae07dd1a76991114a0e1d937dfc17f427c784d6a0b",
+      "previousSha256": "14524ecd14c7eb7cdeef1d4ffd05d6e752c4e2040604f936c22a51279de9ef4a",
+      "changedRecords": {
+        "areas": [
+          "gao",
+          "timbuktu-late"
+        ],
+        "entries": [
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/to1848/test.cjs",
+      "cut": 1816,
+      "sha": "4669bdcdba3043a4ccdf44c4005a406af0d1685116871f7a741a51a1bd63f7cb",
+      "previousSha256": "ef69981bc749dd23713b5e34cd9c080218527af337204c80d6adec771d1c56d5",
+      "changedRecords": {
+        "events": [
+          "early-timbuktu-1468"
+        ],
+        "areas": [
+          "gao",
+          "timbuktu-late"
+        ],
+        "sources": [
+          "primarySudan"
+        ],
+        "entries": [
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/to1914/test.cjs",
+      "cut": 1849,
+      "sha": "7b70bb7667107a217d9a54ce8aeb2e190e79f00b3a7862abbd4ea56d81d1263e",
+      "previousSha256": "35cbb03b5319d4fcbfe78a2494611b5c5dc1915f50c4ab92182484f462a8d0cd",
+      "changedRecords": {
+        "events": [
+          "early-timbuktu-1468"
+        ],
+        "areas": [
+          "gao",
+          "timbuktu-late"
+        ],
+        "sources": [
+          "primarySudan"
+        ],
+        "entries": [
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/to1918/test.cjs",
+      "cut": 1915,
+      "sha": "f2f9a7b4cfdfce6c578943a8f62631925ceb88f38f396752c159980af312622b",
+      "previousSha256": "f8108f87d2359b444f54332f430af1c451815f7d3870efe19576d8f27db42e0f",
+      "changedRecords": {
+        "events": [
+          "early-timbuktu-1468"
+        ],
+        "areas": [
+          "1914-cuba",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ],
+        "sources": [
+          "primarySudan",
+          "to1914CebuPrimary",
+          "to1914CubaPrimary"
+        ],
+        "entries": [
+          "1914-cuba",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/world/to1939-test.cjs",
+      "cut": 1919,
+      "sha": "30a16842a789bcc4b2723ae0177fb8a80d3de745665d132808da1a0b30311e60",
+      "previousSha256": "217af069c851f6219d90e5e00aa2f78d665cd0576c1b8a263ebc1bfbbd928876",
+      "changedRecords": {
+        "events": [
+          "early-timbuktu-1468"
+        ],
+        "areas": [
+          "1914-cuba",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ],
+        "outlines": [
+          "1789-spain",
+          "1789-usa"
+        ],
+        "entries": [
+          "1914-cuba",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    },
+    {
+      "file": "scripts/world/to2010-baseline.json",
+      "cut": 2001,
+      "previousSha256": {
+        "entries": "36d650d93331e07f990a4fef2a2e3c43d58a78117559650d5506879a942b53ac",
+        "areas": "0d8578562c3e45d8569ac3263e7973ee26c429c15a8b28e90e49e4c7c65c9898",
+        "outlines": "bd84884414340898b972907de6c45d0987f99c99c693b5503e4f830bf3bea5c4",
+        "events": "4ee4dfb399bbbb754c84c06a17ff686e38bcc8f419f549c67178d20798c29bad",
+        "sources": "06aef09074996d5178d221daa152e5083d1489702da195908d5141158f4615f9",
+        "relations": "9c31a27fb487154e65baa064928adde28aa3e5936cdaaa0bfb77d5b194d3361e"
+      },
+      "sha256": {
+        "entries": "b0da93e4c0b3449b5f1d6e88f6097adc389226cc5d5ec66276549be4504c1c85",
+        "areas": "87c02073335b601120c2be979a654e8900b607ce7cd6c6802f2b375c4d6fcbd3",
+        "outlines": "7a86e4f85232c6e325dfaa776fef2d8b7eb532ed25363d73710e0e68e2cfa795",
+        "events": "a532413c5ef86570e56a29e8bfa4e6522111781a2155add1bec876d2d0ad4fb2",
+        "sources": "1195ac102c25bc7c13f20b9568b2c5e6a017d36d422891a0f51125c4297b94da",
+        "relations": "e5c47aedfcaf99d82eed25ef25ef4d8160e1be3076d1f9b97ed51613457d9f93"
+      },
+      "changedRecords": {
+        "entries": [
+          "1914-cuba",
+          "1991-guinea-bissau",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ],
+        "areas": [
+          "1914-cuba",
+          "1991-guinea-bissau",
+          "early-cebu",
+          "gao",
+          "timbuktu-late"
+        ],
+        "outlines": [
+          "1789-spain",
+          "1789-usa",
+          "late-portugal"
+        ],
+        "events": [
+          "1991-event-guinea-bissau",
+          "1991-event-guinea-bissau-declaration",
+          "early-timbuktu-1468"
+        ],
+        "sources": [
+          "primarySudan",
+          "to1914CebuPrimary",
+          "to1914CubaPrimary",
+          "to1991GuineaPrimary",
+          "to1991guinea-bissau"
+        ],
+        "relations": [
+          "1991-guinea-bissau",
+          "early-cebu"
+        ]
+      },
+      "allUnlistedRecordsUnchanged": true
+    }
+  ],
+  "baselineCommit": "b8d5b96417430714fd2cbe397d0936052caeffd2"
+}
