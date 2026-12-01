@@ -32,7 +32,12 @@ for(const id of require('./witness-event-ids.cjs'))integratedIds.add(id);
 // coverage in world/test.cjs; compare all unrelated events unchanged.
 const revisedWitnessIds=new Set(require('./kyrgyz-witnesses.json').filter(n=>n.replacesEvent).map(n=>n.replacesEvent));
 const stableEvent=e=>{if(e.id!=='1991-event-afghanistan')return e;const{text,sources,periodLabel,classroomPriority,...unchanged}=e;return unchanged;};
-for(const key of ['entries','areas','outlines','events'])assert.equal(digest(key==='events'?raw[key].filter(e=>!e.id.startsWith('atlas-')&&!integratedIds.has(e.id)).map(stableEvent):raw[key]),digest(key==='events'?require('./published-catalog.cjs')[key].filter(e=>!revisedWitnessIds.has(e.id)).map(stableEvent):require('./published-catalog.cjs')[key]),'Delivered '+key);
+const published=require('./published-catalog.cjs');
+const baselineIds=new Set(published.events.map(e=>e.id));
+const reviewedEvents={events:structuredClone(published.events),sources:{}};
+require('./islam-integrate.cjs')(reviewedEvents);
+for(const e of reviewedEvents.events)if(!baselineIds.has(e.id))integratedIds.add(e.id);
+for(const key of ['entries','areas','outlines','events'])assert.equal(digest(key==='events'?raw[key].filter(e=>!e.id.startsWith('atlas-')&&!integratedIds.has(e.id)).map(stableEvent):raw[key]),digest(key==='events'?reviewedEvents.events.filter(e=>baselineIds.has(e.id)&&!revisedWitnessIds.has(e.id)).map(stableEvent):published[key]),'Delivered '+key);
 const baseline='.local-checks/to1945-baseline.json';if(fs.existsSync(baseline)){
  const old=JSON.parse(fs.readFileSync(baseline)),archived=require('./arctic-baseline.cjs')(c,undefined,1940);
  assert.equal(digest(archived.entries.map(e=>({...e,phases:e.phases.filter(p=>p.from<1940)})).filter(e=>e.phases.length)),digest(old.entries),'Earlier text changed');

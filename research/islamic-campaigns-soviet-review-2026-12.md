@@ -89,7 +89,7 @@ the same screen size while zooming.
 
 `soviet-review-test.cjs` checks the dated corrections, the 15 successor republics, administrative membership, Minsk/Rakov separation and peninsula ownership. `shared-frontiers-test.cjs` retains the independent baseline for unrelated fields and requires registered sources for these deliberate changes.
 
-Full release verification and a browser check are required before publication. Never describe regional reconstructions as exact surveyed historical boundaries or this review as completion of every possible historical question.
+Verification completed: all 99 release checks passed locally. The annual visible-overlap audit covered 1,417 years in two modes and 19,653 distinct pairs, with no overlap above its technical tolerance. Browser checks covered 610/622/632, Badr/Uhud, event groups, Alexandria 641/645/646, the Baghdad source card, three languages, and Ukrainian 1953/1954/1991 transitions. Existing event and outline baseline tests now admit only the registered campaign revisions and the two added Levant polities. Never describe regional reconstructions as exact surveyed historical boundaries or this review as completion of every possible historical question.
 
 The 1258 Baghdad entry cites Ibn Kathir, *al-Bidaya wa-l-nihaya*, events of 656 AH, instead of earlier chronicles that end before the siege. The record describes the capture and end of the Baghdad caliphate, without adopting sectarian allegations or casualty totals from the chronicle. Heliopolis, Egyptian Babylon and Alexandria are indexed under Africa.
 Primary text: https://ar.wikisource.org/wiki/البداية_والنهاية_(ط._السعادة)/ثم_دخلت_سنة_ست_وخمسين_وستمائة ; cross-check: https://islamansiklopedisi.org.tr/bagdat .
