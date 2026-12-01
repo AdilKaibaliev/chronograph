@@ -9,6 +9,7 @@ const checks = [
   'scripts/support/contact-ui-test.cjs',
   'scripts/i18n/build.cjs',
   'scripts/world/primary-review-test.cjs',
+  'scripts/world/kazakh-review-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',
