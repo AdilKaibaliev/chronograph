@@ -1,6 +1,6 @@
 # Primary-source review, 1 December 2026
 
-This review checks 27 specified claims across early archaeology, antiquity, medieval history, colonial administration and modern treaties. Eleven claims were corrected or clarified; sixteen retain their existing chronology. It is not certification of every statement, state outline, or period in the atlas. The machine-readable companion lists the precise passage, action and evidential limits for each claim.
+This review checks 28 specified claims across early archaeology, antiquity, medieval history, colonial administration and modern treaties. Eleven claims were corrected or clarified; seventeen retain their existing chronology. It is not certification of every statement, state outline, or period in the atlas. The machine-readable companion lists the precise passage, action and evidential limits for each claim.
 
 ## Corrections carried into the atlas
 
@@ -33,3 +33,5 @@ The seven historical regression fingerprints were refreshed only after reproduci
 Browser checks covered Russian cards for Timbuktu 1468/1469, Talas 751, Guinea-Bissau 1973/1974, Kuk around 2200 BCE and the 2025 exchange of ratification instruments; English cards for Cebu and Cuba in 1898/1899; and the Kyrgyz Manap Biy card in 1638. Map rendering was also checked across 609/610, 1299/1300 and 2010/2011. No browser console errors were observed in these checks.
 
 All 96 required release checks passed across the recorded local runs. Completed checks were reused only where the final input data were unchanged; reviewed regression fixtures were checked again. Vercel runs the complete required suite for publication.
+
+A final visual check of Egypt in 539 BCE found similar colours, not an early Persian conquest: Memphis, Sais, Pelusium and Thebes remain with the 26th Dynasty through 526 BCE and pass to Persia in 525 BCE. Herodotus III.10–16 confirms the conquest sequence; the annual conversion follows the established chronology. The independent Egyptian fill is now blue, and city-control regression checks protect the transition. Desert boundaries are not certified by these city checks.

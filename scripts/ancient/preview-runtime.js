@@ -34,7 +34,9 @@
  const boundaryEntities=new Map(boundaries.entities.map(e=>[e.id,e])),boundaryPaths=new WeakMap();
  const sharedStateIds={'roman-east':'byzantine',sasanian:'sasanian',sui:'sui','turk-west':'westernTurkic','turk-east':'easternTurkic',franks:'franks',visigoth:'visigoths',lombard:'lombards',aksum:'aksum'};
  const sharedWorldIds={makuria:'dongola',alodia:'alwa'};
- const ancientAppearance=id=>{const e=EMPIRES.find(e=>e.id===sharedStateIds[id]);if(e)return {color:e.color,title:translate(e.id==='easternTurkic'?e.name:e.short,language)};const a=WORLD_HISTORY.areas.find(a=>a.entry===sharedWorldIds[id]);return {color:a?.color,title:a?loc(a.name).split(' · ')[0]:null};};
+ // Egypt and Persia must remain visually distinct before the conquest in 525 BCE.
+ const ancientColors={'egypt-26':'#4b8fa5'};
+ const ancientAppearance=id=>{const e=EMPIRES.find(e=>e.id===sharedStateIds[id]);if(e)return {color:e.color,title:translate(e.id==='easternTurkic'?e.name:e.short,language)};const a=WORLD_HISTORY.areas.find(a=>a.entry===sharedWorldIds[id]);return {color:a?.color||ancientColors[id],title:a?loc(a.name).split(' · ')[0]:null};};
  const pathFor=g=>{if(boundaryPaths.has(g))return boundaryPaths.get(g);const d=g.map(p=>p.map(r=>r.map((v,i)=>{const q=project(v);return(i?'L':'M')+q.map(n=>n.toFixed(3)).join(',');}).join('')+'Z').join('')).join('');boundaryPaths.set(g,d);return d;};
  const visibleTerritories=()=>environmentOnly&&year<610?[]:(year<610?boundaries.records.filter(r=>r.from<=year&&year<=r.to).map(r=>{const bridge=continuity.bridges.find(b=>b.id===r.id&&b.from<=year&&year<=b.to);return bridge?{...r,...bridge}:r;}):continuity.supplement.records.filter(r=>r.from<=year&&year<=r.to)).sort((a,b)=>b.areaDegrees-a.areaDegrees);
  let selected=null,region='all',environmentOnly=false;

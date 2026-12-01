@@ -25,6 +25,12 @@ const report={source:data.source,frames:years.length,entities:data.entities.leng
 const assert=require('node:assert/strict');
 function inside(ring,[x,y]){let b=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],p=ring[j];if((a[1]>y)!==(p[1]>y)&&x<(p[0]-a[0])*(y-a[1])/(p[1]-a[1])+a[0])b=!b;}return b;}
 const contains=(id,year,point)=>data.records.some(r=>r.id===id&&r.from<=year&&year<=r.to&&r.geometry.some(p=>inside(p[0],point)&&!p.slice(1).some(h=>inside(h,point))));
+// Herodotus III.10–16: Pelusium, Memphis and Sais pass to Cambyses after battle.
+// The annual transition is 525 BCE; do not backdate it to Cyrus's Babylon conquest.
+for(const point of [[31.25,29.85],[30.77,30.96],[32.54,31.04],[32.65,25.7]]){
+ for(const year of [-550,-539,-530,-526]){assert(contains('egypt-26',year,point),'Independent Egypt '+year+' '+point);assert(!contains('achaemenid',year,point),'Premature Persian Egypt '+year+' '+point);}
+ assert(contains('achaemenid',-525,point),'Persian conquest of Egypt '+point);assert(!contains('egypt-26',-525,point),'Egyptian independence must end in 525 BCE '+point);
+}
 for(const [year,owner,other]of [[-59,'ptolemaic','roman-republic'],[-58,'roman-republic','ptolemaic'],[-49,'roman-republic','ptolemaic'],[-48,'ptolemaic','roman-republic'],[-31,'ptolemaic','roman-republic'],[-30,'roman-republic','ptolemaic'],[-27,'roman-empire','ptolemaic']]){assert(contains(owner,year,[33,35]),'Cyprus '+year+' '+owner);assert(!contains(other,year,[33,35]));}
 for(const [year,point]of [[455,[12.5,41.9]],[458,[14,41.1]],[462,[14,41.1]]]){assert(contains('roman-west',year,point));assert(!contains('vandal',year,point));}
 assert(!data.entities.some(e=>/Kyrgyz|Great Yuan/.test(e.sourceName)),'No unsupported early Kyrgyz polygon or mislabeled Dayuan');

@@ -1,6 +1,6 @@
 {
   "reviewDate": "2026-12-01",
-  "scope": "Twenty-seven explicitly selected claims from early archaeology to 2025, not a completed audit of every atlas statement or polygon.",
+  "scope": "Twenty-eight explicitly selected claims from early archaeology to 2025, not a completed audit of every atlas statement or polygon.",
   "method": "Read primary passages, distinguish contemporary evidence from later narrative and modern calendar conversion, inspect the final compiled catalogue, and change only the supported claim. A source for a ruler or event does not establish a precise political boundary.",
   "claims": [
     {
@@ -390,6 +390,24 @@
       ],
       "change": "None; retain the attestation of the name and northern direction, an approximate chronological label, and regional-reference symbols rather than an exact capital or frontier.",
       "limit": "This passage supplies no absolute year, measured boundary or settlement coordinate. Around 201 BCE is a conventional chronological placement; identifying Gekun with later Kyrgyz and locating regional references also requires later scholarship."
+    },
+    {
+      "id": "egypt-cambyses-525",
+      "years": [
+        -550,
+        -539,
+        -530,
+        -526,
+        -525
+      ],
+      "status": "confirmed",
+      "evidence": "Herodotus, Histories III.10–16, distinguishes the battle at Pelusium, the fall of Memphis and Cambyses at Sais. The 525 BCE conversion follows the accepted chronology cross-checked against Edda Bresciani, Encyclopaedia Iranica, Egypt i.",
+      "sources": [
+        "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Herodotus/3A%2A.html",
+        "https://www.iranicaonline.org/articles/egypt-i/"
+      ],
+      "change": "Political geometry and dates already correct at Memphis, Sais, Pelusium and Thebes. Give the independent 26th Dynasty a distinct blue fill, preventing adjacent Egypt and Persia from looking like one state. Add city-control regression checks.",
+      "limit": "The city checks do not certify every desert boundary. Herodotus III.4–9 describes an Arabian passage agreement; the source does not supply a surveyed Sinai polygon."
     }
   ],
   "regressionBaselines": [
