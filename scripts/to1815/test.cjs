@@ -18,10 +18,14 @@ const stableEvent=e=>{if(e.id!=='1991-event-afghanistan')return e;const{text,sou
 // Apply only the explicit campaign registry to the independent event baseline.
 // Existing records retain fields not revised by that registry; its new IDs are
 // checked separately by caliphate-review-test, not mistaken for old events.
-const eventBaseline=require('../world/published-catalog.cjs').events;
+const publishedBaseline=require('../world/published-catalog.cjs');
+const eventBaseline=publishedBaseline.events;
 const baselineIds=new Set(eventBaseline.map(e=>e.id));
-const reviewedEvents={events:structuredClone(eventBaseline),sources:{}};
+const reviewedEvents=structuredClone(publishedBaseline);
 require('../world/islam-integrate.cjs')(reviewedEvents);
+// The China review supplies explicitly sourced additions and revisions to
+// Hong Kong/Macao references. Preserve every other baseline event in full.
+require('../world/china-history.cjs').applyWorld(reviewedEvents);
 for(const e of reviewedEvents.events)if(!baselineIds.has(e.id))addedEventIds.add(e.id);
 assert.deepEqual(delivered.events.filter(e=>!e.base&&!addedEventIds.has(e.id)).map(stableEvent),reviewedEvents.events.filter(e=>baselineIds.has(e.id)&&!revisedWitnessIds.has(e.id)).map(stableEvent));
 assert(html.includes('const TIMELINE_MIN='+require('../ancient/catalog.cjs').range.min+',TIMELINE_MAX='+require('../incidents/integrate.cjs').timelineMax+';'),'Built timeline limits must match the ancient and modern catalogues');
