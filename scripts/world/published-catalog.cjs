@@ -26,6 +26,7 @@ c=require('./soviet-successors.cjs')(c);
 require('./migration-review.cjs').world(c);
 require('./kyrgyz-frontiers.cjs').cite(c);
 c=require('./mongol-late-review.cjs').apply(c);
+c=require('./regional-review-146.cjs').apply(c);
 // Register political periods before compiling shared and coastal outlines.
 require('./kyrgyz-modern.cjs').applyPoliticalPeriods(c);
 require('./kyrgyz-border-treaties.cjs').applyGeometry(c);
