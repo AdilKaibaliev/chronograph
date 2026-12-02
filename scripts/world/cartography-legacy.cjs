@@ -7,7 +7,7 @@ const {prepare}=require('./outline-policy.cjs');
 module.exports=empires=>{
  const review=require('./legacy-frontiers.cjs').compiler(empires);empires=review.empires;
  const fs=require('node:fs'),path=require('node:path'),hash=require('node:crypto').createHash('sha256').update(JSON.stringify(empires));
- for(const file of ['cartography-legacy.cjs','legacy-frontiers.cjs','bithynia-frontiers.cjs','palaiologan-frontiers.cjs','iraq-jazira.cjs','frontiers-141.json','early-boundary-review.cjs','mediterranean-review.cjs','anatolian-review.cjs','europe-central-review.cjs','arabia-khitai-review.cjs','altai-jochi-review.cjs','taurus-china-review.cjs','cartography-reviewed.cjs','qing-stages.cjs','mongol-frontiers.cjs','coast-geometry.cjs','cartography-geometry.cjs','outline-policy.cjs','land-coasts.json','land-coast-tiles.json'])hash.update(fs.readFileSync(path.join(__dirname,file)));
+ for(const file of ['cartography-legacy.cjs','legacy-frontiers.cjs','caliphate-frontiers.cjs','caliphate-transitions.cjs','bithynia-frontiers.cjs','palaiologan-frontiers.cjs','iraq-jazira.cjs','frontiers-141.json','early-boundary-review.cjs','mediterranean-review.cjs','anatolian-review.cjs','europe-central-review.cjs','arabia-khitai-review.cjs','altai-jochi-review.cjs','taurus-china-review.cjs','cartography-reviewed.cjs','qing-stages.cjs','mongol-frontiers.cjs','coast-geometry.cjs','cartography-geometry.cjs','outline-policy.cjs','land-coasts.json','land-coast-tiles.json'])hash.update(fs.readFileSync(path.join(__dirname,file)));
  hash.update(JSON.stringify(require('./pacific-land.cjs')));
  hash.update(fs.readFileSync(path.join(__dirname,'steppe-contours.cjs')));
  hash.update(fs.readFileSync(path.join(__dirname,'harsha-frontier.cjs')));

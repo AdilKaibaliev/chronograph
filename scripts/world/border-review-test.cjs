@@ -22,7 +22,10 @@ for(const[id,y,p,want]of [
  ['rashidun',637,[44.6,33.1],true],['umayyad',710,[-5.99,37.39],false],
  ['umayyad',711,[-5.99,37.39],false],['umayyad',712,[-5.99,37.39],true],['umayyad',711,[-.89,41.65],false],
  ['umayyad',714,[-.89,41.65],true],['umayyad',714,[-5.85,43.36],false],
- ['abbasid',900,[59.6,36.3],false],['abbasid',945,[44.36,33.31],true],
+ // Buyid entry in 945 and Seljuk entry in 1055 changed temporal rule over
+ // Baghdad. Caliphal religious authority is not another territorial fill.
+ ['abbasid',900,[59.6,36.3],false],['abbasid',945,[44.36,33.31],false],
+ ['buyids',945,[44.36,33.31],true],['greatSeljuk',1055,[44.36,33.31],true],
  ['umayyad',714,[18,35],false],['umayyad',714,[39,20],false]
 ])legacy(id,y,p,want);
 for(const e of empires){assert.equal(new Set(e.keyframes.map(f=>f.year)).size,e.keyframes.length,'Duplicate frame '+e.id);}

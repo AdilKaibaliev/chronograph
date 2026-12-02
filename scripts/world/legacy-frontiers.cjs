@@ -12,13 +12,13 @@ const taurusChinaReview=require('./taurus-china-review.cjs');
 const frankishPartitions=require('./frankish-partitions.cjs');
 const outerFrontiers=require('./frankish-outer-frontiers.cjs');
 const iberianConquest=require('./iberian-conquest.cjs');
-const caliphateReview=require('./caliphate-frontiers.cjs');
+const caliphateReview=require('./caliphate-frontiers.cjs'),caliphateTransitions=require('./caliphate-transitions.cjs');
 const flat=m=>m.flatMap(p=>p.map(r=>r.slice(0,-1).map(p=>p.map(v=>+v.toFixed(8))))).filter(r=>Math.abs(G.signed(r))>1e-8);
 const I=(a,b)=>a.length&&b.length?flat(clip.intersection(G.multi(a),G.multi(b))):[];
 const D=(a,b)=>a.length&&b.length?flat(clip.difference(G.multi(a),G.multi(b))):a;
 const B=(x0,y0,x1,y1)=>G.union([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]]);
 const sources={
- ...caliphateReview.sources,
+ ...caliphateReview.sources,...caliphateTransitions.sources,
  iraqJazira:'Ibn al-Athīr. Al-Kāmil fī al-taʾrīkh. TDV İslâm Ansiklopedisi. Nâsır-Lidînillâh, Tikrît, Erbil, Bedreddin Lü’lü’.',
  iberianConquest:iberianConquest.source,
  conquest:'Michael G. Morony. Arab Conquest of Iran. Encyclopaedia Iranica; Hugh Kennedy. The Great Arab Conquests.',
@@ -42,9 +42,9 @@ const messages=[
  ['Караханидские владения под верховной властью Каракитаев.','Qarakhanid domains under Qara Khitai overlordship.','Каракытайлардын үстөмдүгү алдындагы Караханий ээликтери.'],
  ['Местные владения западнотюркской политической системы.','Local domains within the Western Turkic political system.','Батыш Түрк саясий системасындагы жергиликтүү ээликтер.'],
  ['Формирование Каракитайского государства; продвижение Елюй Даши на запад.','Formation of the Qara Khitai state; Yelü Dashi’s movement westward.','Каракытай мамлекетинин калыптанышы; Елюй Дашинин батышка жылышы.']
- ,...regionalReview.messages,...mediterraneanReview.messages,...anatolianReview.messages,...europeCentralReview.messages,...arabiaKhitaiReview.messages,...altaiJochiReview.messages,...taurusChinaReview.messages,...frankishPartitions.messages,...outerFrontiers.messages,...Object.values(iberianConquest.texts),...caliphateReview.messages];
+ ,...regionalReview.messages,...mediterraneanReview.messages,...anatolianReview.messages,...europeCentralReview.messages,...arabiaKhitaiReview.messages,...altaiJochiReview.messages,...taurusChinaReview.messages,...frankishPartitions.messages,...outerFrontiers.messages,...Object.values(iberianConquest.texts),...caliphateReview.messages,...caliphateTransitions.messages];
 function prepare(input){
- const es=structuredClone(input);if(es[0]?.frontierReviewVersion===14)return es;
+ const es=structuredClone(input);if(es[0]?.frontierReviewVersion===15)return es;
  const by=new Map(es.map(e=>[e.id,e])),at=(id,y)=>by.get(id)?.keyframes.filter(f=>f.year<=y).at(-1);
  // The generic geometry compiler also accepts stand-alone regional inputs.
  // Cross-state historical repairs require the complete chronological catalogue.
@@ -150,8 +150,9 @@ function prepare(input){
  require('./harsha-frontier.cjs').apply(es);
  require('./tang-suyab-chronology.cjs').apply(es);
  caliphateReview.apply(es,{frame,at,by,cite,I,D,B});
+ caliphateTransitions.apply(es,{frame,at,by,cite,I,D,B});
  for(const id of ['abbasidIraq','ayyubid','mongol','ilkhanate'])cite(id,'iraqJazira');
- for(const e of es)e.frontierReviewVersion=14;
+ for(const e of es)e.frontierReviewVersion=15;
  return es;
 }
 // [losing/overextended outline, authority at the shared edge, from, until, source]
@@ -180,7 +181,7 @@ const rules=[
  ['khwarazmian','mongol',1218,1231,'mongol'],
  ['mongol','jinChina',1206,1215,'mongol'],['mongol','westernXia',1206,1227,'mongol'],['ilkhanate','abbasidIraq',1256,1258,'mongol'],
  ['jinChina','mongol',1215,1234,'mongol'],['southernSong','mongol',1235,1260,'mongol'],['southernSong','yuan',1260,1279,'mongol']
- ,...regionalReview.rules,...mediterraneanReview.rules,...anatolianReview.rules,...arabiaKhitaiReview.rules,...altaiJochiReview.rules,...taurusChinaReview.rules,...caliphateReview.rules];
+ ,...regionalReview.rules,...mediterraneanReview.rules,...anatolianReview.rules,...arabiaKhitaiReview.rules,...altaiJochiReview.rules,...taurusChinaReview.rules,...caliphateReview.rules,...caliphateTransitions.rules];
 function compiler(input){
  const es=prepare(input),by=new Map(es.map(e=>[e.id,e])),memo=new Map();
  const raw=(id,y)=>{const e=by.get(id),f=e?.keyframes.filter(f=>f.year<=y).at(-1);return e&&y>=e.from&&y<=e.to&&f&&!f.hidden?require('./cartography-reviewed.cjs').legacyGeometry(id,y,f.polys):[];};

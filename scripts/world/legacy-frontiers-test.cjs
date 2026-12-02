@@ -36,10 +36,10 @@ assert.equal(es.find(e=>e.id==='ayyubid').to,1259);
 assert.deepEqual(F.prepare(es),es,'Preparation must be idempotent');
 // Every existing early profile is preserved and unchanged profiles retain
 // their records byte-for-byte (apart from the explicit review version).
-const added=['jerusalemKingdom','zengidSyria'];
+const added=['jerusalemKingdom','zengidSyria','tahiridKhorasan','khorasanSuccessors'];
 assert.deepEqual(es.filter(e=>!added.includes(e.id)).map(e=>e.id),raw.map(e=>e.id));
 assert.deepEqual(es.filter(e=>added.includes(e.id)).map(e=>e.id),added);
-for(const id of added)assert(es.find(e=>e.id===id).source.includes('Ибн аль-Асир'),'Missing source for '+id);
+for(const id of added)assert(es.find(e=>e.id===id).source.includes(id==='tahiridKhorasan'||id==='khorasanSuccessors'?'Ат-Табари':'Ибн аль-Асир'),'Missing source for '+id);
 for(const id of ['kyrgyzKhaganate','yeniseiKyrgyz','kyrgyzMongol','yuan']){const{frontierReviewVersion,...e}=es.find(e=>e.id===id);assert.deepEqual(e,raw.find(e=>e.id===id),id);}
 {const expected=structuredClone(raw.find(e=>e.id==='tang'));require('./tang-suyab-chronology.cjs').apply([expected]);const {frontierReviewVersion,...actual}=es.find(e=>e.id==='tang');assert.deepEqual(actual,expected,'Tang: only the reviewed garrison chronology and source change');}
 {const{frontierReviewVersion,source,...e}=es.find(e=>e.id==='goldenHorde');const{source:prior,...r}=raw.find(e=>e.id==='goldenHorde');assert.deepEqual(e,r);assert.equal(source,prior+' '+F.sources.semirechyeFrontier);}

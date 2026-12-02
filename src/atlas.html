@@ -762,19 +762,8 @@ function worldStateForYear(y){
 
 
 
-function campaignPath(points,arc=28){
-  if(!points || points.length<2) return '';
-  let d='';
-  points.forEach((pt,i)=>{
-    const [x,y]=project(pt);
-    if(i===0){ d=`M${x} ${y}`; }
-    else{
-      const [px,py]=project(points[i-1]);
-      const mx=(px+x)/2, my=(py+y)/2-arc;
-      d+=` Q${mx} ${my} ${x} ${y}`;
-    }
-  });
-  return d;
+function campaignPath(points){
+  return points?.length>1?linePath(points):'';
 }
 function drawCampaign(points, kind){
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -790,11 +779,9 @@ function drawCampaign(points, kind){
 }
 function renderCampaigns(y){
   campaignLayer.innerHTML='';if(!layerState.campaigns)return;
+  if(typeof ISLAM_CAMPAIGN_ROUTES!=='undefined')for(const r of ISLAM_CAMPAIGN_ROUTES)if(r.year===y&&y>=632)drawCampaign(r.points,y<661?'rashidun':'umayyad');
   if(y>=610&&y<=621){const west=y<614?[[44.58,33.09],[40.8,34.2],[37,36]]:y<619?[[44.58,33.09],[39.8,33.4],[35.21,31.77]]:[[44.58,33.09],[39.8,33.4],[35.21,31.77],[31.24,30.05]];drawCampaign(west,'sasanian');}
   if(y>=622&&y<=629){drawCampaign(y<627?[[28.98,41.01],[35.5,39.8],[41,39],[43.2,38]]:[[28.98,41.01],[36,40.2],[43,39.6],[43.25,36.37],[44.58,33.09]],'byzantine');}
-  if(y>=634&&y<=651){drawCampaign([[39.61,24.47],[36.3,33.5],[44.4,32],[52,32]],'rashidun');if(y>=640)drawCampaign([[39.61,24.47],[35.2,31.8],[31.2,30]],'rashidun');}
-  if(y>=670&&y<=740){drawCampaign([[36.3,33.5],[20,32],[5,35],[-5,38]],'umayyad');drawCampaign([[44,34],[57,36],[68,40],[75,41]],'umayyad');}
-  if(y>=1037&&y<=1095)drawCampaign([[60,37],[52,36],[44,36],[38,39],[33,40]],'seljuk');
   if(y>=1206&&y<=1260){drawCampaign([[104,47],[88,45],[72,43],[60,40],[50,36]],'mongol');if(y>=1235)drawCampaign([[85,49],[65,52],[45,51],[30,50]],'mongol');}
   if(y===1299)drawCampaign([[30.18,40.02],[30.7,40.3],[31,40.7]],'ottoman');
 }
@@ -1096,13 +1083,10 @@ function renderPlaces(y,e){
   }
 }
 
-function curvedPath(a,b){
-  const A=project(a),B=project(b),mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2-35;
-  return `M${A[0]} ${A[1]} Q${mx} ${my} ${B[0]} ${B[1]}`;
-}
+function curvedPath(a,b){return linePath([a,b]);}
 function renderRoute(e){
-  routeLayer.innerHTML=''; if(!e.route) return;
-  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class','route');p.setAttribute('d',curvedPath(e.route[0],e.route[1]));routeLayer.appendChild(p);
+  routeLayer.innerHTML=''; const points=typeof ISLAM_ROUTE_PATHS!=='undefined'?(ISLAM_ROUTE_PATHS[year]||e.route):e.route;if(!points) return;
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('class','route');p.setAttribute('d',linePath(points));routeLayer.appendChild(p);
 }
 
 

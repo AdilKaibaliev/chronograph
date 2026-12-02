@@ -60,7 +60,9 @@ const {createChronographTranslator}=require('./core.js');createChronographTransl
 const originalSourceTranslator=createChronographTranslator(rows);
 for(const e of empires){const old=originalEmpires.find(o=>o.id===e.id);if(!old){rows.push([e.source,e.source,e.source]);continue;}if(e.source!==old.source){const added=e.source.slice(old.source.length);rows.push([e.source,originalSourceTranslator(old.source,'en')+added,originalSourceTranslator(old.source,'ky')+added]);}}
 rows.push(['Антарктида','Antarctica','Антарктида'],['Географический ориентир.','Geographic reference.','Географиялык багыт белгиси.']);
+const islamRouteData=require('../world/islam-routes.cjs');
 let html=require('../late/prepare.cjs')(source).replaceAll('CHRONOGRAPH 1.0 RC3.8','CHRONOGRAPH 1.41.0');
+html=html.replace('function renderRoute(e){','const ISLAM_ROUTE_PATHS='+JSON.stringify(Object.fromEntries(islamRouteData.records.filter(r=>r.id==="atlas-"+r.year).map(r=>[r.year,r.points])))+';\nconst ISLAM_CAMPAIGN_ROUTES='+JSON.stringify(islamRouteData.records)+';\nfunction renderRoute(e){');
 // Replace the archived inter-event narration in every view that uses activeEvent.
 const activeStart=html.indexOf('function activeEvent(y){');
 const previousStart=html.indexOf('  const keys=Object.keys(EVENTS)',activeStart);
@@ -180,6 +182,7 @@ require('../world/classroom-world.cjs').applyWorld(worldData);
 require('../world/kyrgyz-modern.cjs').applyWorld(worldData);
 require('../world/kyrgyz-border-treaties.cjs').applyWorld(worldData);
 require('../world/migration-review.cjs').world(worldData);
+islamRouteData.apply(worldData);
 worldData.sources=Object.fromEntries(Object.entries(worldData.sources).map(([id,s])=>[id,{title:s.title}]));
 html=html.replace('TIMELINE_MAX=2010;','TIMELINE_MAX=2026;').replaceAll('max="2010"','max="2026"').replace('1789,2010];','1789,2026];');
 const worldRuntime=fs.readFileSync(root+'/../world/military-core.js','utf8').replace("if(typeof module!=='undefined')module.exports=ChronographMilitary;",'')+'\n'+fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');

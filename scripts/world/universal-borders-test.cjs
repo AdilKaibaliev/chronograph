@@ -7,7 +7,7 @@ assert.deepEqual(c.cartography.outlinePolicy.profiles,[...new Set(c.areas.map(a=
 assert.equal(c.cartography.outlinePolicy.frames.length,c.areas.length);
 // The sourced Levant review adds these two independent polities; they must
 // use the same outline policy as every pre-existing early state.
-assert.deepEqual(l.outlinePolicy.profiles,[...empires.map(e=>e.id),'jerusalemKingdom','zengidSyria'].sort(),'An early polity bypasses the common policy');
+assert.deepEqual(l.outlinePolicy.profiles,[...empires.map(e=>e.id),'jerusalemKingdom','zengidSyria','tahiridKhorasan','khorasanSuccessors'].sort(),'An early polity bypasses the common policy');
 const shape=(id,y)=>l.shapes[l.frames[id].filter(r=>r[0]<=y).at(-1)[1]];
 const points=[
  [1217,[75.99,39.47],false,'Kashgar before Karakhitai conquest'],[1218,[75.99,39.47],true,'Kashgar'],

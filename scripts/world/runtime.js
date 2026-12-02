@@ -239,6 +239,8 @@ function renderWorldEvent(){
  worldEventDetail.append(we('p','world-card-meta',worldEventDate(e)+' · '+wt(e.approx?'approx':'exact')),title,we('p','world-description',wl(e.text)));
  const military=ChronographMilitary.style(e);if(military)worldEventDetail.insertBefore(we('p','world-military-kind',wl(military.label)),title);
  if(e.routeApprox)worldEventDetail.append(we('p','world-card-meta',wl(['Схема переселения · места отправления и прибытия','Migration schematic · origins and destinations','Көчүүнүн схемасы · жөнөгөн жана келген жерлер'])));
+  if(e.routeNote)worldEventDetail.append(we('p','world-card-meta',wl(e.routeNote)));
+  if(e.routeStops?.length)worldEventDetail.append(we('p','world-route-stops',e.routeStops.map(p=>wl(p[1])).join(' → ')));
   if(e.geographyNote)worldEventDetail.append(we('p','world-card-meta',wl(e.geographyNote)));
   // Named places can include independent destinations outside the route.
   // Their list must not assert an itinerary between every displayed marker.
@@ -333,7 +335,7 @@ function renderWorldMap(){
  }
  const event=worldHistory.record(worldState.event);
  const lesson=event&&WORLD_HISTORY.mapComparisons?.[event.id];
- for(const [coord,name] of lesson?.places||event?.mapPlaces||[]){
+ for(const [coord,name] of lesson?.places||event?.routeStops||event?.mapPlaces||[]){
   const [x,y]=project(coord),group=sn('g',{class:'world-marker world-comparison-place',transform:'translate('+x+' '+y+')','data-px':x,'data-py':y}),inner=sn('g',{class:'world-marker-inner'}),label=sn('text'),title=sn('title');
   label.textContent=wl(name);title.textContent=wl(name);inner.append(sn('circle',{r:4.5,class:'world-comparison-dot'}),label);group.append(inner,title);worldLayer.append(group);
  }
