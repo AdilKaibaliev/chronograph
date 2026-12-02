@@ -118,12 +118,17 @@ async function runChecks() {
     console.log(`Running ${file}`);
     const started = Date.now();
     return new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [file], { cwd: projectRoot, stdio: 'inherit' });
+      // Keep the catalogue compiler below the build container's RAM limit.
+      // A bounded heap makes V8 collect temporary polygon graphs before the
+      // operating system kills the process; buffers and the CLI need headroom.
+      const args = file === 'scripts/i18n/build.cjs'
+        ? ['--max-old-space-size=4096', '--expose-gc', file] : [file];
+      const child = spawn(process.execPath, args, { cwd: projectRoot, stdio: 'inherit' });
       active.add(child);
       child.once('error', error => { failed = true; reject(new Error(`${file}: ${error.message}`)); });
-      child.once('close', code => {
+      child.once('close', (code, signal) => {
         active.delete(child);
-        if (code !== 0) { failed = true; reject(new Error(`${file}: exit ${code}`)); return; }
+        if (code !== 0) { failed = true; reject(new Error(`${file}: ${signal ? 'signal ' + signal : 'exit ' + code}`)); return; }
         completed.add(file);
         console.log(`Passed ${file} (${Math.round((Date.now() - started) / 1000)}s)`);
         resolve();
