@@ -68,12 +68,42 @@ for(const r of c.tianShanReview?.records||[]){assert(['1789-kokand','1789-qing']
 assert.equal(c.kazakhReview.version,1);
 for(const key of Object.keys(c.sources).filter(key=>key.startsWith('kazakh')))approvedSources.add(key);
 for(const key of Object.keys(require('./soviet-review.cjs').sources))approvedSources.add(key);
+// Keep the successor review narrowly dated. These overlays describe control
+// within a recognised country; they are new records, not replacement states.
+assert.equal(c.successorReview.version,1);
+const successorControls={
+ 'successor-control-transnistria':[1992,2027,'1991-moldova','successorMoldova'],
+ 'successor-control-abkhazia':[2008,2027,'1918-georgia','successorGeorgia'],
+ 'successor-control-south-ossetia':[2008,2027,'1918-georgia','successorGeorgia'],
+ 'successor-control-crimea':[2014,2027,'1918-ukraine','successorUkraineWar'],
+ 'successor-control-donbas':[2015,2022,'1918-ukraine','successorUkraineWar'],
+ 'successor-control-karabakh-1994':[1994,2020,'1918-azerbaijan','successorKarabakh1994'],
+ 'successor-control-karabakh-2020':[2020,2023,'1918-azerbaijan','successorKarabakh2020']
+};
+assert.deepEqual([...c.successorControl.entries].sort(),Object.keys(successorControls).sort());
+for(const [id,[from,to,parent,source]]of Object.entries(successorControls)){
+ const rows=c.areas.filter(a=>a.entry===id);assert.equal(rows.length,1,'Unexpected control frames '+id);
+ const a=rows[0];assert.deepEqual([a.from,a.to,a.recognisedSovereign],[from,to,parent]);
+ assert.equal(a.kind,'influence');assert.equal(a.controlStatus,'effective');assert.equal(a.cartographicOverlay,'control');
+ assert(!a.sovereign&&!a.overlord);assert.deepEqual(a.sources,[source,'successorGeometry']);
+ for(const s of a.sources)assert(c.sources[s],'Missing control source '+s);
+ assert.equal(c.entries.find(e=>e.id===id).kind,'region');
+}
+// Reconstruct the already-approved shared geometry independently. The 1939
+// correction may remove the Lithuanian sector only; it may not change any
+// other part of the USSR, BSSR or occupied eastern Poland.
+const beforeVilnius=require('./shared-frontiers.cjs')(require('./frontier-review.cjs')(structuredClone(raw)));
+const lithuania=c.areas.find(a=>a.entry==='1918-lithuania'&&a.from===1939&&a.to===1940);
+const vilniusShape=c.cartography.shapes[c.cartography.areas[lithuania.id]];
+const federationEntries=['1918-armenia','1918-azerbaijan','1918-georgia'];
 // The 1.25 historical review intentionally changes these two profiles.
 // Its dedicated test independently checks cities, dependency dates and shared
 // geometry; every other original field and unrelated record stays protected.
 for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazakh-review-karakalpak-rsfsr')){
+ if(Object.hasOwn(successorControls,a.entry))continue; // Fully checked above and by soviet-successors-test.
  const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
- const originalId=a.id.replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
+ const federation=federationEntries.includes(a.entry)&&/-federation-\d+$/.test(a.id);
+ const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
  const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and
@@ -82,6 +112,28 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  const partitionYear=['1914-american-samoa','1914-western-samoa'].includes(a.entry)&&a.from===1899;
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
+ const successorSources=[];
+ if(a.sources.includes('successorVilnius1939')){
+  assert.deepEqual([a.from,a.to],[1939,1940],'Vilnius revision escaped its dated frame');
+  assert(['1918-lithuania','1789-belarus-russia','1939-poland-east','1939-ussr'].includes(a.entry));
+  successorSources.push('successorVilnius1939');assert(c.sources.successorVilnius1939);
+  if(a.entry==='1918-lithuania')reviewed.push('text');
+  else {
+   const prior=beforeVilnius.areas.find(r=>r.entry===a.entry&&r.from<=1939&&1939<r.to);
+   const shape=beforeVilnius.cartography.shapes[beforeVilnius.cartography.areas[prior.id]]||G.union(prior.polygons);
+   const changed=clip.xor(G.multi(shape),G.multi(a.polygons));
+   assert(surface(clip.difference(changed,G.multi(vilniusShape)))<1e-6,'Vilnius correction escaped its sector '+a.id);
+   assert(surface(clip.intersection(G.multi(a.polygons),G.multi(vilniusShape)))<1e-6,'Lithuanian sector still overlaps '+a.id);
+   reviewed.push('points','polygons');
+  }
+ }
+ if(federation){
+  assert([old.from,1922,1936].includes(a.from)&&[1922,1936,old.to].includes(a.to),'Unexpected federation split '+a.id);
+  if(a.from===1922&&a.to===1936){
+   assert(a.sources.includes('sovietFounding')&&c.sources.sovietFounding);
+   successorSources.push('sovietFounding');reviewed.push('title','text');
+  }
+ }
  if(kazakh)reviewed.push('name','title','text','points','polygons','kind','approx','geometry','label');
  if(a.sovietReviewed){
   assert(c.sovietReview.records.some(r=>r.id===a.id&&r.entry===a.entry&&r.from===a.from&&r.to===a.to&&r.source===a.sovietReviewed),'Unregistered Soviet review '+a.id);
@@ -113,7 +165,7 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  }
  for(const key of Object.keys(old).filter(k=>!['id','from','to','sources',...reviewed].includes(k)))assert.deepEqual(a[key],old[key],'Changed original field '+a.id+' '+key);
  for(const id of old.sources)if(!kazakh)assert(a.sources.includes(id),'Lost source '+a.id);
- for(const id of a.sources)assert(old.sources.includes(id)||approvedSources.has(id)||
+ for(const id of a.sources)assert(old.sources.includes(id)||approvedSources.has(id)||successorSources.includes(id)||
   (id==='qingWesternAdministration'&&((a.entry==='1789-qing'&&a.from>=1759&&a.from<1864)||(kazakh&&a.from>=1758&&a.to<=1822))),
   'Unreviewed source '+id+' in '+a.id);
 }
