@@ -23,5 +23,9 @@ module.exports=c=>{
  c.successorControl.entries.push('successor-control-karabakh-2020');
  // The smaller Donbas outline represents the consolidated pre-invasion line,
  // not the rapid movements of spring 2014.
+ for(const a of c.areas.filter(a=>a.controlStatus==='effective')){
+  if(a.entry==='successor-control-crimea')a.effectiveController='1991-russia';
+  else a.effectiveColour=({'successor-control-transnistria':'#8a7666','successor-control-abkhazia':'#8e9270','successor-control-south-ossetia':'#a48c6d','successor-control-donbas':'#927982','successor-control-karabakh':'#a58a7b','successor-control-karabakh-2020':'#a58a7b'})[a.entry]||'#927982';
+ }
  return c;
 };

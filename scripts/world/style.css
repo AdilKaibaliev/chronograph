@@ -126,3 +126,6 @@
 
 .world-selected-geography #routeLayer,.world-selected-geography #campaignLayer{display:none}
 .world-route-stops{line-height:1.65;color:#d9bd82}.world-event-route{stroke-linejoin:round;stroke-linecap:round}
+.world-territory.effective-fill>path.world-context-outline{fill-opacity:var(--area-opacity)!important;stroke-dasharray:none;stroke-width:1.1}
+.world-control-view{max-width:100%;min-width:10rem;font:inherit;color:inherit;background:#29261c;border:1px solid #867243;border-radius:6px;padding:5px}
+.world-map-steps{flex-wrap:wrap}.world-map-steps .world-control-view{flex:1 1 100%;font-size:11px}.world-map-steps .world-territories-toggle{flex:1 1 44%}

@@ -42,7 +42,7 @@ assert(start>=0&&end>start,'Cannot locate the production map renderer');
 const context={
  ChronographMilitary,
  WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),EMPIRES:JSON.parse(fs.readFileSync('index.html','utf8').match(/const EMPIRES=([^\n]+);/)[1]),translate:s=>s,language:'ru',
- year:1299,worldState:{region:'arctic',area:'',selected:'',event:''},
+ year:1299,worldState:{region:'arctic',area:'',selected:'',event:'',controlView:'recognised'},
  layerState:{empires:true,places:true},overlayOpacity:.5,
  empireLayer:{querySelectorAll:s=>s.includes('[data-empire-type=empire]')?[{getAttribute:()=> 'M0 0L10 0L10 10Z'}]:[]},
  worldDefs:new SvgNode('defs'),worldTerritoryLayer:new SvgNode('g'),worldTerritoryLabels:new SvgNode('g'),worldLayer:new SvgNode('g'),
@@ -207,4 +207,19 @@ for(const [y,id,parent]of [[1995,'successor-control-transnistria','1991-moldova'
  assert.equal(node.children[0].getAttribute('role'),'button');assert(node.children[0].onpointerup&&node.children[0].onkeydown);
  assert(context.worldTerritoryLayer.children.some(n=>n.getAttribute('data-occupation-coverage')==='true'));
 }
-console.log(JSON.stringify({status:'PASS',renderers:3,renders,regions:regions.length,years:(catalog.range?.max??1299)-609,territoriesIn1299:expectedAreas(1299).length,placesIn1299:expectedPlaces(1299).length,kyrgyzGeographyChecks:99,independentDestinationCards:3}));
+// The default uses control fills; the legal outline is an optional reference.
+context.worldState.controlView='effective';context.worldState.area='';
+for(const y of [2014,2026,2013,2026]){
+ context.year=y;context.renderWorldTerritories();
+ const nodes=context.worldTerritoryLayer.children,crimea=nodes.find(g=>g.dataset.worldArea==='successor-control-crimea');
+ if(y>=2014){
+  assert.equal(crimea.dataset.effectiveFill,'true');
+  assert.equal(crimea.children[0].getAttribute('fill'),context.worldHistory.mapAreasAt(y).find(a=>a.entry==='1991-russia').color);
+  assert.match(nodes.find(g=>g.dataset.worldArea==='1918-ukraine').getAttribute('mask'),/^url\(#worldControlCutout/);
+  const defs=context.worldDefs.children.find(g=>g.getAttribute('data-control-defs')==='true');
+  assert(defs.children.some(g=>g.getAttribute('id')==='worldEffectiveCoverage'));
+ }else assert(!crimea,'Future control visible in 2013');
+}
+context.worldState.recognisedOutline=true;context.renderWorldTerritories();assert(context.worldTerritoryLayer.children.some(g=>g.getAttribute('data-recognised-reference')==='true'));
+context.worldState.controlView='recognised';context.renderWorldTerritories();assert(!context.worldTerritoryLayer.children.some(g=>g.dataset.effectiveFill==='true'));
+console.log(JSON.stringify({status:'PASS',renderers:3,renders,regions:regions.length,years:(catalog.range?.max??1299)-609,territoriesIn1299:expectedAreas(1299).length,placesIn1299:expectedPlaces(1299).length,kyrgyzGeographyChecks:99,independentDestinationCards:3,effectiveControlChecks:6}));

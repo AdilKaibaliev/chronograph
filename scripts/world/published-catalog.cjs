@@ -19,6 +19,7 @@ c=require('./treaty-frontiers.cjs').records(c);
 c=require('./russia-empire-review.cjs')(c);
 c=require('./tian-shan-review.cjs')(c);
 c=require('./qing-western-frontier.cjs')(c);
+c=require('./china-frontiers.cjs')(c);
 c=require('./kazakh-review.cjs')(c);
 c=require('./soviet-review.cjs')(c);
 c=require('./soviet-successors.cjs')(c);
@@ -45,4 +46,6 @@ for(const key of Object.keys(cart.areas))cart.areas[key]=publishedShape(cart.are
 for(const frame of cart.mongol)frame.shape=publishedShape(frame.shape);
 cart.shapes=shapes;
 c.cartography.outlinePolicy={version:1,frames:c.areas.map(a=>[a.id,a.entry,a.from,a.to,a.kind,c.cartography.areas[a.id]]),profiles:[...new Set(c.areas.map(a=>a.entry))].sort()};
+Object.assign(c.sources,require('./china-history.cjs').sources,require('./china-modern-events.cjs').sources);
+require('./china-modern-events.cjs').apply(c);
 module.exports=c;

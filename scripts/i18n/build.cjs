@@ -190,6 +190,7 @@ Object.assign(worldData.sources,kyrgyzStudyData.sources);
 worldData.events=[...incidentData.events.filter(e=>!e.referenceOnly),...worldData.events,...kyrgyzStudyData.events,...incidentData.events.filter(e=>e.referenceOnly)];
 require('../world/islam-integrate.cjs')(worldData);
 require('../world/classroom-world.cjs').applyWorld(worldData);
+require('../world/china-history.cjs').applyWorld(worldData);
 require('../world/kyrgyz-modern.cjs').applyWorld(worldData);
 require('../world/kyrgyz-border-treaties.cjs').applyWorld(worldData);
 require('../world/migration-review.cjs').world(worldData);
@@ -247,6 +248,9 @@ const frontierRuntime='const KYRGYZ_FRONTIERS='+JSON.stringify({version:kyrgyzFr
 const studyEnd=html.lastIndexOf('})();');html=html.slice(0,studyEnd)+'\n'+studyRuntime+'\n'+fs.readFileSync(root+'/../world/kyrgyz-movement-runtime.js','utf8')+'\n'+frontierRuntime+'\n'+territoryRuntime+'\n'+html.slice(studyEnd);
 const classroomRuntime=fs.readFileSync(root+'/../world/classroom-core.js','utf8').replace("if(typeof module!=='undefined')module.exports=ChronographClassroom;",'')+'\n'+fs.readFileSync(root+'/../world/classroom-runtime.js','utf8');
 const classroomEnd=html.lastIndexOf('})();');html=html.slice(0,classroomEnd)+'\n'+classroomRuntime+'\n'+html.slice(classroomEnd);
+const chinaHistory=require('../world/china-history.cjs').trail(worldData,ancientForStudy);
+const chinaEnd=html.lastIndexOf('})();');html=html.slice(0,chinaEnd)+'\nconst CHINA_HISTORY='+JSON.stringify(chinaHistory).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/china-history-runtime.js','utf8')+'\n'+html.slice(chinaEnd);
+html=html.replace('</style>',fs.readFileSync(root+'/../world/china-history-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/classroom-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-study-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-frontiers-style.css','utf8')+'\n</style>');

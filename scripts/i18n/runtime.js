@@ -25,7 +25,7 @@ function localizePage(){
   const guideLink=document.getElementById('atlasGuideLink');
   if(guideLink){guideLink.setAttribute('href','/'+language+'/guide');guideLink.setAttribute('aria-label',({en:'About Chronograph Atlas',ru:'Об атласе Хронограф',ky:'Хронограф атласы жөнүндө'})[language]);}
   const sliceNote=document.querySelector('.map-slice-note[data-locale-owned]');
-  if(sliceNote)sliceNote.textContent=year>=2011?({ru:'Государственные границы · события года',en:'State boundaries · events of the year',ky:'Мамлекеттик чек аралар · жылдын окуялары'})[language]:translate('Границы приблизительны · дата среза в карточке',language);
+  if(sliceNote)sliceNote.textContent=year>=2011?({ru:'Территории · события года',en:'Territories · events of the year',ky:'Аймактар · жылдын окуялары'})[language]:translate('Границы приблизительны · дата среза в карточке',language);
   document.querySelector('.brand-title').textContent=brand[0];
   document.querySelector('.brand-sub').textContent=brand[1];
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);

@@ -120,6 +120,7 @@
   $('modal').classList.add('show');$('modal').querySelector('.modal-box').scrollTop=0;body.querySelector('button')?.focus({preventScroll:true});
  }
  function showChina(){
+   if(typeof showChinaHistory==='function'){showChinaHistory();return;}
   stopPlay();deepModalMode=null;historyTopic='china';const body=$('modalBody');body.replaceChildren();body.dataset.ancientOwned='true';body.dataset.localeOwned='true';
   body.append(make('h2','',loc(['Китай · поселения, царства и империи','China · settlements, states and empires','Кытай · конуштар, падышалыктар жана империялар'])));
   const reference=make('details','china-reference');reference.append(make('summary','',loc(catalog.chinaReference.title)));
@@ -129,6 +130,7 @@
   $('modal').classList.add('show');$('modal').querySelector('.modal-box').scrollTop=0;body.querySelector('button')?.focus({preventScroll:true});
  }
  function chooseTerritory(r,focus=true){selected='territory:'+r.id;clearTextPlace();renderPanels();draw();switchPanel('selection');if(focus)focusLonLat(...r.anchor,4);}
+  document.addEventListener('chronograph:china-ancient',event=>{const r=catalog.records.find(r=>r.id===event.detail&&catalog.chinaTrail.includes(r.id));if(r)openRecord(r);});
  function renderControls(){
   if(year<610&&$('worldExploreBtn')){$('worldExploreBtn').textContent=loc(['Мир','World','Дүйнө']);$('worldExploreBtn').title=loc(['Параллельная история мира','Parallel world history','Дүйнөнүн параллелдүү тарыхы']);}
   controls.replaceChildren(make('div','section-label',t('preview')));

@@ -1,0 +1,27 @@
+{
+  "reviewed": "2026-12-02",
+  "scope": "China reading route on the shared timeline, selected primary-source event corrections and Taiwan coastal/admin geography",
+  "chronology": {
+    "earlySites": "Tianyuan c. 42–39 ka cal BP, rounded to c. 40000–37000 BCE; Xianrendong pottery c. 20–19 ka cal BP, rounded to c. 18000–17000 BCE. Archaeological locations, not retrospective ethnic/state territories.",
+    "dynasticTransitions": "Use existing dated Qin/Han/Three Kingdoms/Jin/Northern-Southern/Sui/Tang/Five Dynasties/Song/Liao/Jin/Xia/Yuan/Ming/Qing records. Yuan name in 1271 is not conflated with Southern Song conquest in 1279.",
+    "modern": "PRC proclamation 1949, Hainan campaign April–May 1950, reform plenum December 1978, Shenzhen SEZ August 1980, WTO accession December 2001, Astana speech September 2013, Wuhan restrictions January 2020, 2025 statistics published February 2026."
+  },
+  "geometry": {
+    "taiwanCoast": "Main island ring extracted from the project's Natural Earth 1:10m coastal geometry. Restores Hsinchu omitted by the previous coarse ring.",
+    "qingAdministration": "1723 Changhua/Tamsui western plain corridor; 1810 addition of Yilan plain. Central mountain territory excluded. The interior frontier is a regional reconstruction, not surveyed county limits.",
+    "retainedChecks": "Qing excludes Bishkek in 1800; modern PRC excludes Taiwan and Mongolia; Hainan change in 1950; Lhasa change in 1951. Existing Tang and Qing western-frontier source audits retained."
+  },
+  "sources": [
+    "Shang et al., PNAS 104 (2007), 6573–6578; Wu et al., Science 336 (2012), 1696–1700",
+    "Jiu Tang shu, juan 3, Zhenguan 14; Song shi, juan 47, Xiangxing 2",
+    "National Palace Museum, Opening the Mountains and Pacifying the Indigenous Peoples; Taichung administrative history; Yilan Founding Memorial Hall",
+    "FRUS 1950 VI, document 174; PRC Ministry of National Defense, Hainan campaign; NPC announcement 10 September 1980",
+    "Hong Kong Legislative Council Companion §1.1; Macao Yearbook 2019 history; ROC presidential office local government directory",
+    "CPC Third Plenum records; Shenzhen district government SEZ anniversary; WTO China accession file; PRC MFA speech 7 September 2013; WHO–China Joint Mission report 2020; NBS Statistical Communiqué published 28 February 2026"
+  ],
+  "limits": [
+    "Annual regional polygons do not reconstruct day-by-day front lines or every warlord district.",
+    "Japanese colonial Taiwan's mountainous interior needs a separate campaign-level survey; the inherited national-level outline is not a claim of uniform local control from 1895.",
+    "The effective-control renderer uses the catalogue's dated control/occupation polygons. It does not invent absent front-line geometry, including unmodelled changes in mainland Ukraine."
+  ]
+}

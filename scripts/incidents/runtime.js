@@ -35,7 +35,7 @@ const eventMapSliceNote=document.querySelector('.map-slice-note');
 eventMapSliceNote.dataset.localeOwned='true';
 worldHistoryHook=()=>{
  eventPreviousHistoryHook?.();
- eventMapSliceNote.textContent=year>=2011?wl(['Государственные границы · события года','State boundaries · events of the year','Мамлекеттик чек аралар · жылдын окуялары']):translate('Границы приблизительны · дата среза в карточке',language);
+ eventMapSliceNote.textContent=year>=2011?wl(['Территории · события года','Territories · events of the year','Аймактар · жылдын окуялары']):translate('Границы приблизительны · дата среза в карточке',language);
  if(year!==eventAccentYear){eventAccentYear=year;if(!document.body.classList.contains('future-mode'))showYearEventAccents(year);}
 };
 // Old shared links to the removed mode now open the corresponding ordinary year.

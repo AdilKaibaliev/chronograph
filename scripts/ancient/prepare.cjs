@@ -24,6 +24,7 @@ module.exports=function prepareAncient(world,kyrgyz){
  for(const id of ['spring-autumn','warring-states'])c.records.find(r=>r.id===id).sources=['zhou-states'];
  c.chinaTrail=[...require('./east-asia.cjs').records.map(r=>r.id),'yangshao','qin-unification','western-han','eastern-han','sui-unification',...china.records.map(r=>r.id)];
  const centres=structuredClone(require('./china-centres.cjs'));Object.assign(c.sources,centres.sources);c.records.push(...centres.records);c.chinaTrail.push(...centres.records.map(r=>r.id));
+ const chinaEarly=structuredClone(require('./china-early-sites.cjs'));Object.assign(c.sources,chinaEarly.sources);c.records.push(...chinaEarly.records);c.chinaTrail.push(...chinaEarly.records.map(r=>r.id));
  c.chinaReference={svg:require('node:fs').readFileSync(require('node:path').join(__dirname,'china-reference-250.svg'),'utf8'),title:['Семь царств · около 250 года до н. э.','Seven states · about 250 BCE','Жети падышалык · б. з. ч. болжол менен 250-жыл'],source:'Ian Remsen. Warring States c. 250 BC (2025), CC0. Based on The Cambridge History of China, vol. 1 (1986), p. 39.',legend:[['#f5ab3a',['Цинь','Qin','Цинь']],['#e85bbf',['Чжао','Zhao','Чжао']],['#83608e',['Янь','Yan','Янь']],['#c35356',['Вэй','Wei','Вэй']],['#44c27d',['Ци','Qi','Ци']],['#dfe0df',['Хань','Han','Хань']],['#00adbc',['Чу','Chu','Чу']]]};
  const jin=c.records.find(r=>r.id==='western-jin-unification');jin.sources.push('western-jin-chronology');
  // A city reference does not imply that this city was a capital for the entire interval.

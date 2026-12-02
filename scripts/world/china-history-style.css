@@ -1,0 +1,6 @@
+.china-period{width:100%;padding:9px;background:#29261c;border:1px solid #867243;border-radius:7px;color:inherit;font:inherit;margin-bottom:12px}
+.china-history-stops{display:grid;gap:6px}
+.china-history-stop{display:grid;grid-template-columns:8rem 1fr;gap:12px;align-items:center;text-align:left;color:inherit;background:rgba(175,151,91,.08);border:1px solid rgba(175,151,91,.35);border-radius:8px;padding:10px;cursor:pointer;font:inherit}
+.china-history-stop:hover,.china-history-stop:focus-visible{background:rgba(175,151,91,.22);outline:2px solid #b59b61;outline-offset:1px}
+.china-history-date{font-size:.85em;color:#d4bb80}
+@media(max-width:480px){.china-history-stop{grid-template-columns:6.5rem 1fr;font-size:13px}}
