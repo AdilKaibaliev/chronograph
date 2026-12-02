@@ -103,7 +103,7 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  if(Object.hasOwn(successorControls,a.entry))continue; // Fully checked above and by soviet-successors-test.
  const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
  const federation=federationEntries.includes(a.entry)&&/-federation-\d+$/.test(a.id);
- const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/-china-\d+$/,'').replace(/-mongol-\d+$/,(suffix)=>['late-yuan','late-ming'].includes(a.entry)?'':suffix).replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
+ const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/(?:-r146-\d+)+$/,'').replace(/-china-\d+$/,'').replace(/-mongol-\d+$/,(suffix)=>['late-yuan','late-ming'].includes(a.entry)?'':suffix).replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
  const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and
@@ -113,6 +113,19 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
  const successorSources=[];
+ // The regional 146 correction changes only these dated outlines. Its own
+ // test checks annual ownership, neighbouring intersections and the 1824
+ // transition independently; all unrelated fields below remain immutable.
+ const regional146=(c.regionalReview146?.records||[]).filter(r=>r.representation==='areas'&&r.entry===a.entry&&r.from<=a.from&&a.to<=r.to);
+ if(regional146.length){
+  const windows={'early-florence':[1454,1860],'early-papal':[1454,1860],'early-johor':[1819,2027],'1848-singapore':[1819,2027],'1789-great-britain':[1819,1940]};
+  const bounds=windows[a.entry];assert(bounds&&a.from>=bounds[0]&&a.to<=bounds[1],'Regional review escaped its dates '+a.id);
+  const sourceEntries={review146Tuscany:['early-florence','early-papal'],review146Abruzzo:['early-papal'],review146Singapore:['early-johor','1848-singapore','1789-great-britain']};
+  for(const r of regional146){assert(sourceEntries[r.source]?.includes(a.entry)&&a.sources.includes(r.source)&&c.sources[r.source],'Unregistered regional source '+a.id);successorSources.push(r.source);}
+  reviewed.push('points','polygons');
+  if(a.entry==='early-johor'&&a.from>=1824&&a.to<=1849)reviewed.push('name','title','text');
+  if(a.entry==='early-johor'&&a.from>=1914&&a.to<=1940){assert(a.sources.includes('review146Johor'));successorSources.push('review146Johor');reviewed.push('text');}
+ }
  const chinaFrame=c.chinaFrontierReview.frames.find(f=>f.id===a.id);
  if(chinaFrame){
   assert(['1789-qing','1789-taiwan-qing','japan'].includes(a.entry));
