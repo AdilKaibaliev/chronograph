@@ -1,6 +1,5 @@
 // A reading route on the shared atlas timeline. Opening a stop never filters
 // other countries off the map.
-let chinaHistoryOpen=false;
 function chinaHistoryGo(row){
  $('modalClose').click();stopPlay();
  if(row.source==='ancient'){document.dispatchEvent(new CustomEvent('chronograph:china-ancient',{detail:row.record}));return;}
@@ -11,7 +10,7 @@ function chinaHistoryGo(row){
  queueLocationSave();
 }
 function showChinaHistory(){
- stopPlay();chinaHistoryOpen=true;const body=$('modalBody');body.replaceChildren();body.dataset.chinaOwned='true';body.dataset.localeOwned='true';
+ stopPlay();const host=$('modalBody'),body=we('section','china-history');host.replaceChildren(body);delete host.dataset.chinaOwned;delete host.dataset.ancientOwned;delete host.dataset.localeOwned;body.dataset.localeOwned='true';
  body.append(we('h2','',wl(['История Китая','History of China','Кытай тарыхы'])),we('p','world-card-meta',ancientCalendar.format(CHINA_HISTORY.range[0],language)+' — '+ancientCalendar.format(2026,language)));
  const select=we('select','china-period');select.id='chinaHistoryPeriod';select.setAttribute('aria-label',wl(['Период истории Китая','Period of Chinese history','Кытай тарыхынын мезгили']));
  const periods=[['all',['Все периоды','All periods','Бардык мезгилдер']],['ancient',['До 610 года','Before 610','610-жылга чейин']],['medieval',['610–1299','610–1299','610–1299']],['imperial',['1300–1911','1300–1911','1300–1911']],['modern',['1912–2026','1912–2026','1912–2026']]];
@@ -23,4 +22,3 @@ function showChinaHistory(){
 }
 const chinaHistoryButton=we('button','btn',wl(['Китай','China','Кытай']));chinaHistoryButton.id='chinaHistoryBtn';chinaHistoryButton.type='button';chinaHistoryButton.dataset.localeOwned='true';chinaHistoryButton.onclick=showChinaHistory;$('layersBtn').after(chinaHistoryButton);
 localeSelect.addEventListener('change',()=>{chinaHistoryButton.textContent=wl(['Китай','China','Кытай']);if($('modal').classList.contains('show')&&$('modalBody').querySelector('.china-history-stops'))showChinaHistory();});
-$('modalClose').addEventListener('click',()=>{chinaHistoryOpen=false;delete $('modalBody').dataset.chinaOwned;});
