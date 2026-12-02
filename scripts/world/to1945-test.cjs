@@ -34,8 +34,11 @@ const revisedWitnessIds=new Set(require('./kyrgyz-witnesses.json').filter(n=>n.r
 const stableEvent=e=>{if(e.id!=='1991-event-afghanistan')return e;const{text,sources,periodLabel,classroomPriority,...unchanged}=e;return unchanged;};
 const published=require('./published-catalog.cjs');
 const baselineIds=new Set(published.events.map(e=>e.id));
-const reviewedEvents={events:structuredClone(published.events),sources:{}};
+const reviewedEvents=structuredClone(published);
 require('./islam-integrate.cjs')(reviewedEvents);
+// Include the same explicitly reviewed Chinese additions and source revisions
+// as the delivery pipeline, while retaining every unrelated baseline field.
+require('./china-history.cjs').applyWorld(reviewedEvents);
 for(const e of reviewedEvents.events)if(!baselineIds.has(e.id))integratedIds.add(e.id);
 for(const key of ['entries','areas','outlines','events'])assert.equal(digest(key==='events'?raw[key].filter(e=>!e.id.startsWith('atlas-')&&!integratedIds.has(e.id)).map(stableEvent):raw[key]),digest(key==='events'?reviewedEvents.events.filter(e=>baselineIds.has(e.id)&&!revisedWitnessIds.has(e.id)).map(stableEvent):published[key]),'Delivered '+key);
 const baseline='.local-checks/to1945-baseline.json';if(fs.existsSync(baseline)){
