@@ -34,7 +34,7 @@ for(const id of ['1991-russia','1789-usa','1789-canada','late-kyrgyz-tianshan','
 for(const id of ['1789-canada','thule'])assert.deepEqual(area(id,1999).polygons,area(id,1998).polygons,'Nunavut confused with state or settlement boundary '+id);
 let pairs=0;const checked=new Set();
 for(let y=1992;y<=2000;y++){
- const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
+ const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];if(a.overlord===b.entry||b.overlord===a.entry||a.overlord&&a.overlord===b.overlord)continue;
   if(a.b[0]>=b.b[2]||a.b[2]<=b.b[0]||a.b[1]>=b.b[3]||a.b[3]<=b.b[1])continue;

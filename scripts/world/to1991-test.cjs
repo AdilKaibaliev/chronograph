@@ -47,7 +47,7 @@ const file='.local-checks/to1991-catalog-baseline.json';if(fs.existsSync(file)){
 // intentionally separate layers; they are not rival sovereign claims.
 let pairs=0;const checked=new Set();
 for(let y=1946;y<=1991;y++){
- const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
+ const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];if(a.overlord===b.entry||b.overlord===a.entry||a.overlord&&a.overlord===b.overlord)continue;
   if(a.b[0]>=b.b[2]||a.b[2]<=b.b[0]||a.b[1]>=b.b[3]||a.b[3]<=b.b[1])continue;

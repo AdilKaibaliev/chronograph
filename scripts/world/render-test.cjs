@@ -100,7 +100,7 @@ function checkRender(year,region){
    assert.equal(group.children.length,1,'Context duplicates the shared compositor');
   }
  }
- const occupation=expected.filter(a=>a.relationship==='occupation'||a.cartographicOverlay==='resistance'),hatches=context.worldTerritoryLayer.children.filter(p=>p.getAttribute('data-occupation-coverage')==='true');
+ const occupation=expected.filter(a=>a.relationship==='occupation'||a.cartographicOverlay==='resistance'||a.controlStatus==='effective'),hatches=context.worldTerritoryLayer.children.filter(p=>p.getAttribute('data-occupation-coverage')==='true');
  assert.equal(hatches.length,occupation.length?1:0,'Occupation is missing or painted repeatedly');
  if(occupation.length)for(const a of occupation)assert(hatches[0].getAttribute('d').includes(context.polygonPath(a.polygons)),'Lost occupation territory '+a.entry);
  const dependent=context.worldTerritoryLayer.children.find(p=>p.getAttribute('data-dependent-fills')==='true');assert(dependent);assert.equal(dependent.getAttribute('mask'),'url(#worldDependencyOutside)');
@@ -194,5 +194,17 @@ for(let lang=0;lang<3;lang++){
  const branches=cardContext.worldHistory.record('kyrgyz-witness-1508').routes;
  assert.deepEqual(branches.map(r=>r[0]),[[78.9,43.55],[78.9,43.55]],'Both branches depart from Charyn–Chilik');
  assert.deepEqual(branches.map(r=>r.at(-1)),[[86.57,42.06],[89.2,42.95]],'Keep both independently attested destinations');
+}
+// Effective-control areas stay on top of the selected recognised state so
+// their transparent hit surface remains reachable by pointer and keyboard.
+context.wl=row=>row[0];
+for(const [y,id,parent]of [[1995,'successor-control-transnistria','1991-moldova'],[2008,'successor-control-abkhazia','1918-georgia'],[2014,'successor-control-crimea','1918-ukraine'],[2021,'successor-control-karabakh-2020','1918-azerbaijan']]){
+ context.worldState.area=parent;context.worldState.selected=parent;context.worldState.event='';
+ const rows=checkRender(y,'all'),node=findArea(rows,id);
+ assert(node?.classList.contains('effective-control'),'Missing typed control layer '+id);
+ assert(rows.indexOf(node)>rows.indexOf(findArea(rows,parent)),'Control area hidden behind selected country '+id);
+ assert.equal(node.dataset.recognisedSovereign,parent);
+ assert.equal(node.children[0].getAttribute('role'),'button');assert(node.children[0].onpointerup&&node.children[0].onkeydown);
+ assert(context.worldTerritoryLayer.children.some(n=>n.getAttribute('data-occupation-coverage')==='true'));
 }
 console.log(JSON.stringify({status:'PASS',renderers:3,renders,regions:regions.length,years:(catalog.range?.max??1299)-609,territoriesIn1299:expectedAreas(1299).length,placesIn1299:expectedPlaces(1299).length,kyrgyzGeographyChecks:99,independentDestinationCards:3}));

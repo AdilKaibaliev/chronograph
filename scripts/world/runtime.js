@@ -23,7 +23,7 @@ Object.assign(worldText,{
  state:['Государство / политический центр','State / political centre','Мамлекет / саясий борбор'],uninhabited:['Нет подтверждённых поселений','No confirmed settlements','Ырасталган конуштар жок'],
  overview:['Государства и общества','States and societies','Мамлекеттер жана коомдор'],chronology:['Хронология','Chronology','Хронология'],
  active:['Центры и общества','Centres and societies','Борборлор жана коомдор'],
- legend:['Цвет — владения · пунктир — влияние · контрастная штриховка — оккупация · светлая — культуры и расселение','Colour: domains · dashed: influence · strong hatching: occupation · light hatching: cultures and settlement','Түс — ээликтер · пунктир — таасир · коюу штрих — оккупация · ачык штрих — маданияттар жана конуштар'],
+ legend:['Цвет — владения · пунктир — влияние · контрастная штриховка — оккупация или отдельный контроль · светлая — культуры и расселение','Colour: domains · dashed: influence · strong hatching: occupation or separate control · light hatching: cultures and settlement','Түс — ээликтер · пунктир — таасир · коюу штрих — оккупация же өзүнчө көзөмөл · ачык штрих — маданияттар жана конуштар'],
  geography:['Контуры передают приблизительные области для указанного периода.','Outlines represent approximate areas for the stated period.','Контурлар көрсөтүлгөн мезгилдеги болжолдуу аймактарды берет.'],
  dating:['Точные даты и приблизительные периоды обозначены раздельно.','Exact dates and approximate periods are labelled separately.','Так даталар менен болжолдуу мезгилдер өзүнчө белгиленет.'],
  search:['Событие, государство, место или год…','Event, state, place or year…','Окуя, мамлекет, жер же жыл…'],filters:['Поиск и фильтры','Search and filters','Издөө жана чыпкалар'],
@@ -391,7 +391,7 @@ function createTerritoryKey(){
  const rows=[
  ['domain',['Владения','Domains','Ээликтер'],['Политическая власть; статус указан в карточке.','Political authority; the card identifies its status.','Саясий бийлик; макамы карточкада көрсөтүлгөн.']],
  ['influence',['Влияние','Influence','Таасир'],['Область влияния или зависимости.','An area of influence or dependency.','Таасир же көз карандылык аймагы.']],
- ['occupation',['Оккупация','Occupation','Оккупация'],['Военный контроль в указанный период.','Military control during the stated period.','Көрсөтүлгөн мезгилдеги аскердик көзөмөл.']],
+ ['occupation',['Оккупация и отдельный контроль','Occupation and separate control','Оккупация жана өзүнчө көзөмөл'],['Фактический контроль в указанный период; статус территории указан в карточке.','Effective control during the stated period; the card identifies the territory’s status.','Көрсөтүлгөн мезгилдеги иш жүзүндөгү көзөмөл; аймактын макамы карточкада жазылган.']],
  ['settlement',['Культура и расселение','Culture and settlement','Маданият жана жайгашуу'],['Район проживания или культурная область; не государственная граница.','Settlement or cultural region; not a state border.','Жашоо же маданий аймак; мамлекеттик чек ара эмес.']],
  ['overlap',['Пересечение реконструкций','Overlapping reconstructions','Реконструкциялардын кесилиши'],['Точечный участок открывает сведения об обоих контурах.','The dotted area opens information about both outlines.','Чекиттүү аймак эки контур тууралуу маалыматты ачат.']]
  ];
@@ -445,7 +445,10 @@ function renderWorldHistory(){
 }
 let worldLabelFrame=0;
 function scheduleWorldLabels(){if(!worldLabelFrame)worldLabelFrame=requestAnimationFrame(()=>{worldLabelFrame=0;updateWorldMarkerScale();});}
-new MutationObserver(scheduleWorldLabels).observe(viewport,{attributes:true,attributeFilter:['transform']});
+// A viewport transform must receive its inverse label scale before paint.
+// Scheduling a second animation frame showed oversized labels during large zooms.
+function updateWorldLabelsBeforePaint(){if(worldLabelFrame){cancelAnimationFrame(worldLabelFrame);worldLabelFrame=0;}updateWorldMarkerScale();}
+new MutationObserver(updateWorldLabelsBeforePaint).observe(viewport,{attributes:true,attributeFilter:['transform']});
 new ResizeObserver(scheduleWorldLabels).observe(svg);
 const worldComparisonLayout=()=>{document.body.classList.toggle('world-comparison',!$('panel-compare').hidden);updateWorldCaption();};
 new MutationObserver(worldComparisonLayout).observe($('panel-compare'),{attributes:true,attributeFilter:['hidden']});worldComparisonLayout();

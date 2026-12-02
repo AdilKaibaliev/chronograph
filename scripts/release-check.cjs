@@ -13,6 +13,7 @@ const checks = [
   'scripts/world/caliphate-review-test.cjs',
   'scripts/world/caliphate-routes-test.cjs',
   'scripts/world/soviet-review-test.cjs',
+  'scripts/world/soviet-successors-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',

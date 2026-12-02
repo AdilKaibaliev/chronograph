@@ -51,6 +51,10 @@ function renderWorldAreaDetail(){
   for(const [i,f]of frames.entries()){const b=we('button','',(f.approx?'≈ ':'')+Math.max(610,f.from));b.type='button';b.setAttribute('aria-pressed',String(f.from<=year&&year<(frames[i+1]?.from??Infinity)));b.title=wl(f.title);b.onclick=()=>{stopPlay();worldState.area=f.entry;renderYear(Math.max(610,f.from));};phases.append(b);}worldAreaDetail.append(phases);
  }
  const phase=worldHistory.get(a.entry,year)?.phase;
+ if(a.controlStatus&&a.recognisedSovereign){
+  const recognised=worldHistory.get(a.recognisedSovereign,year)?.entry;
+  if(recognised){const b=we('button','world-imperial-parent',wl(['Международно признанная территория: ','Internationally recognised territory: ','Эл аралык таанылган аймак: '])+wl(recognised.name));b.type='button';b.onclick=()=>worldChooseTerritory(a.recognisedSovereign);heading.after(b);}
+ }
  if(phase)appendWorldLearning(worldAreaDetail,phase,'area-'+a.entry,true);
  appendWorldSources(worldAreaDetail,[...new Set([...a.sources,...(phase?.sources||[])])]);
  
@@ -137,7 +141,7 @@ function renderWorldTerritories(){
  const rank={uninhabited:0,cultural:1,landscape:2,influence:3,settlement:4,polity:5};
  // Like the original Eurasian layer, every active territory remains on the map.
  // A selected region filters the cards and chronology only.
- const areas=worldHistory.mapAreasAt(year).sort((a,b)=>Number(a.relationship==='occupation')-Number(b.relationship==='occupation')||Number(a.entry===worldState.area)-Number(b.entry===worldState.area)||Number(Boolean(b.politicalOutline))-Number(Boolean(a.politicalOutline))||rank[a.kind]-rank[b.kind]);
+ const areas=worldHistory.mapAreasAt(year).sort((a,b)=>Number(a.relationship==='occupation'||a.controlStatus==='effective')-Number(b.relationship==='occupation'||b.controlStatus==='effective')||Number(a.entry===worldState.area)-Number(b.entry===worldState.area)||Number(Boolean(b.politicalOutline))-Number(Boolean(a.politicalOutline))||rank[a.kind]-rank[b.kind]);
  // A highlighted province is bounded by its dated sovereign outline. Keep the
  // clips outside the feature layer and replace them on every year change;
  // cached feature nodes therefore cannot retain an obsolete parent frontier.
@@ -173,6 +177,7 @@ function renderWorldTerritories(){
   if(a.politicalOutline)g.classList.toggle('political-outline',true);
   if(a.dependencyOutline){g.classList.toggle('imperial-dependency',true);g.setAttribute('data-overlord',a.overlord);}
   if(a.relationship==='occupation')g.classList.toggle('military-occupation',true);
+  if(a.controlStatus){g.classList.add('effective-control');g.setAttribute('data-recognised-sovereign',a.recognisedSovereign);}
   if(a.cartographicOverlay)g.classList.add('context-'+a.cartographicOverlay);
   if(a.overlord===worldState.area)g.classList.toggle('related-selected',true);
   if(a.detachedProvince)g.classList.toggle('detached-province',true);
@@ -214,7 +219,7 @@ function renderWorldTerritories(){
  }
  // Occupation records can overlap (a theatre and one of its provinces).
  // Paint their common hatch once rather than stacking semi-transparent strokes.
- const occupation=areas.filter(a=>a.relationship==='occupation'||a.cartographicOverlay==='resistance');
+ const occupation=areas.filter(a=>a.relationship==='occupation'||a.cartographicOverlay==='resistance'||a.controlStatus==='effective');
  if(occupation.length)worldTerritoryLayer.append(sn('path',{'data-occupation-coverage':'true',d:occupation.map(a=>worldPolygonPath(a.polygons)).join(' '),fill:'url(#worldOccupationHatch)','fill-rule':'nonzero',stroke:'none','pointer-events':'none'}));
 }
 let worldLabelMeasureContext;

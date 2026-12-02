@@ -21,6 +21,7 @@ c=require('./tian-shan-review.cjs')(c);
 c=require('./qing-western-frontier.cjs')(c);
 c=require('./kazakh-review.cjs')(c);
 c=require('./soviet-review.cjs')(c);
+c=require('./soviet-successors.cjs')(c);
 require('./migration-review.cjs').world(c);
 require('./kyrgyz-frontiers.cjs').cite(c);
 // Register political periods before compiling shared and coastal outlines.

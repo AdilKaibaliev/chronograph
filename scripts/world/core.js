@@ -50,7 +50,7 @@ function createWorldHistory(catalog){
  ].sort((a,b)=>a.from-b.from||a.to-b.to||a.id.localeCompare(b.id));
  const recordsById=new Map(records.map(e=>[e.id,e])),regionalRecords=new Map([['all',records]]);
  const timeline=(region='all')=>{if(!regionalRecords.has(region))regionalRecords.set(region,records.filter(e=>e.region===region||catalog.eventRegions?.[e.id]?.includes(region)));return regionalRecords.get(region).slice();};
- const record=id=>recordsById.get(id)||null;
+ const record=id=>recordsById.get(catalog.eventAliases?.[id]||id)||null;
  const entry=id=>entries.get(id)||null;
  const frames=id=>(framesByEntry.get(id)||[]).slice();
  const mappedFrames=new Map();

@@ -34,7 +34,7 @@ const old=G.multi(area('1918-scs',2005).polygons),next=clip.union(G.multi(area('
 const surface=m=>Math.abs(m.flat().reduce((s,r)=>s+G.signed(r),0));assert(surface(clip.xor(old,next))<.0001,'Balkan partition changed exterior');
 let pairs=0;const checked=new Set();
 for(let y=2001;y<=2010;y++){
- const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
+ const rows=h.mapAreasAt(y).filter(a=>!a.sovereign&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind)).map(a=>{const q=a.polygons.flat();return {...a,b:[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))]};});
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];if(a.overlord===b.entry||b.overlord===a.entry||a.overlord&&a.overlord===b.overlord)continue;
   if(a.b[0]>=b.b[2]||a.b[2]<=b.b[0]||a.b[1]>=b.b[3]||a.b[3]<=b.b[1])continue;
