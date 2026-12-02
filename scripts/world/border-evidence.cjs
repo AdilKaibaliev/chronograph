@@ -58,7 +58,7 @@ function compile(c,empires,legacy){
   let unified;
   if(early.some(a=>a.member)){
    const p=earlyShape('mongolRealm',y);if(p.length)unified=separate.filter(a=>!mongol.has(a.id)).concat({id:'mongolRealm',g:info(p),member:true});
-  }else if(all.filter(a=>a.mongolGroup).length===4){
+  }else if(all.some(a=>a.mongolUnion)){
    const p=all.find(a=>a.entry==='late-yuan')?.mongolUnion;if(p?.length)unified=separate.filter(a=>!a.member).concat({id:'worldMongolRealm',g:info(p),member:true});
   }
   put('unified',y,unified?frame(unified):d);

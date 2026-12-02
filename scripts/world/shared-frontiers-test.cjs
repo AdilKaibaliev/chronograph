@@ -103,7 +103,7 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  if(Object.hasOwn(successorControls,a.entry))continue; // Fully checked above and by soviet-successors-test.
  const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
  const federation=federationEntries.includes(a.entry)&&/-federation-\d+$/.test(a.id);
- const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/-china-\d+$/,'').replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
+ const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/-china-\d+$/,'').replace(/-mongol-\d+$/,(suffix)=>['late-yuan','late-ming'].includes(a.entry)?'':suffix).replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
  const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and

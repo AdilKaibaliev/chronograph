@@ -441,7 +441,7 @@ function renderWorldHistory(){
  // Scale and declutter those fresh labels on every render, including 1300+.
  else updateWorldMarkerScale();
  worldLegendPending=snapshot+'|'+worldState.region;refreshWorldLegend();
- if(year>=1300)$('mongolScope').hidden=worldHistory.mapAreasAt(year).filter(a=>a.mongolGroup).length!==4;
+ if(year>=1300)$('mongolScope').hidden=!worldHistory.mapAreasAt(year).some(a=>a.mongolUnion);
 }
 let worldLabelFrame=0;
 function scheduleWorldLabels(){if(!worldLabelFrame)worldLabelFrame=requestAnimationFrame(()=>{worldLabelFrame=0;updateWorldMarkerScale();});}

@@ -192,7 +192,7 @@ function renderWorldTerritories(){
   const clip=sn('clipPath',{id:'province-boundary-'+id,clipPathUnits:'userSpaceOnUse'});
   clip.append(sn('path',{d:worldPolygonPath(owner.polygons),'clip-rule':'nonzero'}));worldProvinceClips.append(clip);
  }
- const unified=areas.filter(a=>a.mongolGroup).length===4&&!(typeof showMongolUluses!=='undefined'&&showMongolUluses);
+ const unified=areas.some(a=>a.mongolUnion)&&!(typeof showMongolUluses!=='undefined'&&showMongolUluses);
  for(const a of areas){
   if(a.settlementMarkersOnly&&year<1919&&a.kind==='cultural')continue;
   const entry=worldHistory.entry(a.entry),selected=a.entry===worldState.area,grouped=unified&&a.mongolGroup;

@@ -22,7 +22,7 @@ const chinaSouth=[[97.4,28.5],[98.2,25],[100,22],[102,22.2],[104,22.7],[106.5,22
 const hainan=[[108.5,20.3],[111.2,20.3],[111.2,18],[108.5,18]];
 const aliases={'late-yuan':'yuan','late-chagatai':'chagatai','late-ilkhan':'ilkhanate','late-jochi':'goldenHorde'};
 const reviewed=new Set(['mongol','yuan','chagatai','goldenHorde','ilkhanate']);
-function geometry(id,y,raw){
+function baseGeometry(id,y,raw){
  id=aliases[id]||id;if(!reviewed.has(id))return null;
  // Later break-up/replacement frames must keep their own dated reconstructions.
  if(id==='yuan'&&y>=1368||id==='chagatai'&&y>=1347||id==='ilkhanate'&&y>=1335||id==='goldenHorde'&&y>=1360)return null;
@@ -35,4 +35,5 @@ function geometry(id,y,raw){
  }
  const pieces=raw.slice(1);return G.union([mongolia,hexi,northChina,...pieces,...(y>=1279?[chinaSouth,hainan]:[])]);
 }
+function geometry(id,y,raw){const shape=baseGeometry(id,y,raw);return shape?require('./mongol-review.cjs').geometry(aliases[id]||id,y,shape,raw):null;}
 module.exports={semirechyeEdge,geometry,reviewed,aliases,cuts:[1218,1227,1234,1242,1258,1279,1335,1347,1360,1368]};

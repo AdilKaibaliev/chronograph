@@ -123,7 +123,7 @@ for(let y=610;y<=2026;y++){
   modeYears++;const index=ev.timeline[mode].filter(f=>f[0]<=y).at(-1)[1],frame=ev.frames[index];withZones ||= !!frame.zones.length;
   let rows=independent;
   if(mode==='unified'&&y<1300&&rows.some(v=>mongol.has(v.id))){const id=l.frames.mongolRealm.filter(f=>f[0]<=y).at(-1)?.[1];if(id!==undefined&&l.shapes[id].length)rows=rows.filter(r=>!mongol.has(r.id)).concat({id:'mongolRealm',p:l.shapes[id],member:true});}
-  if(mode==='unified'&&y>=1300&&actual.filter(a=>a.mongolGroup).length===4){const part=actual.find(a=>a.entry==='late-yuan');if(part?.mongolUnion?.length)rows=rows.filter(r=>!r.member).concat({id:'worldMongolRealm',p:part.mongolUnion,member:true});}
+  if(mode==='unified'&&y>=1300&&actual.some(a=>a.mongolUnion)){const part=actual.find(a=>a.entry==='late-yuan');if(part?.mongolUnion?.length)rows=rows.filter(r=>!r.member).concat({id:'worldMongolRealm',p:part.mongolUnion,member:true});}
   const ids=new Set(rows.map(r=>r.id));for(const [a,b,k] of frame.zones){assert(ids.has(a)&&ids.has(b)&&ev.shapes[k]?.length);assert(frame.paint[a]!==undefined&&frame.paint[b]!==undefined);families.add([a,b].sort().join('/'));}
   const cur=rows.map(r=>({...r,g:geometry(r.p,frame.paint[r.id])})).sort((a,b)=>a.g.b[0]-b.g.b[0]);
   const sig=cur.map(r=>r.id+':'+r.g.key).join('|');if(signatures.has(sig))continue;signatures.add(sig);

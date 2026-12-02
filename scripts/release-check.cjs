@@ -15,6 +15,7 @@ const checks = [
   'scripts/world/soviet-review-test.cjs',
   'scripts/world/soviet-successors-test.cjs',
   'scripts/world/china-history-test.cjs',
+  'scripts/world/mongol-review-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',
