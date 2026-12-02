@@ -90,3 +90,7 @@
 .territory-key-swatch{display:inline-block;flex:0 0 27px;height:18px;margin-top:2px;border:1px solid #d0c09c;border-radius:2px;background:#a99d74}.territory-key-swatch.influence{border:2px dashed #d4b56e;background:#b6a77333}.territory-key-swatch.occupation{background:repeating-linear-gradient(135deg,#695557 0 3px,#c2aa9666 3px 7px)}.territory-key-swatch.settlement{background:repeating-linear-gradient(135deg,#a2b68b55 0 1px,#a2b68b11 1px 5px);border:1px dashed #a2b68b}.territory-key-swatch.overlap{background:radial-gradient(#745e30 1px,#e2d5ae 1px);background-size:4px 4px}
 
 .kyrgyz-border-comparison{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.kyrgyz-border-comparison button{padding:7px 5px;font-size:11px}.kyrgyz-border-comparison button[aria-pressed=true]{background:#62502e;border-color:#c9ab6d;color:#fff1d8}
+
+/* Keep the ulus switch above the measured layers menu and nature key. */
+#mapCard #mongolScope{bottom:var(--kyrgyz-scope-bottom,124px);max-width:min(340px,calc(100% - 28px))}
+#mapCard:has(#mongolScope:not([hidden])) .map-legend{max-height:max(40px,calc(100% - 300px));overflow:auto}
