@@ -103,7 +103,7 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  if(Object.hasOwn(successorControls,a.entry))continue; // Fully checked above and by soviet-successors-test.
  const kazakh=a.entry==='early-kazakh'&&a.id.startsWith('early-kazakh-review-');
  const federation=federationEntries.includes(a.entry)&&/-federation-\d+$/.test(a.id);
- const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
+ const originalId=(federation?a.id.replace(/-federation-\d+$/,''):a.id).replace(/-china-\d+$/,'').replace(/(?:-soviet-\d+)+$/,'').replace(/-kazakh-review-\d+$/,'');
  const old=kazakh?raw.areas.find(r=>r.entry===a.entry&&r.from<=a.from&&a.from<r.to):byId.get(originalId==='zirid-1048'?'zirid-1014':originalId.replace(/(-\d+)(?:-tianshan-\d+)+$/,'$1').split('-edge-')[0].split('-breton-')[0].replace(/(-\d+)(?:-russia-\d+)+$/,'$1'));assert(old,'Unrecorded historical frame '+a.id);
  assert(a.from>=old.from&&a.to<=old.to,'Split extends original dates '+a.id);
  // 1.33 changes only these dated outer outlines; settlement controls and
@@ -113,6 +113,17 @@ for(const a of c.areas.filter(a=>a.from<2011&&!a.frontierAdded&&a.entry!=='kazak
  const belizeName=a.entry==='1991-belize'&&a.from>=1961&&a.to<=1981;
  const reviewed=partitionYear||belizeName?['name','title','text']:a.entry==='zirid'?['color','text','points','polygons']:a.entry==='hammadid'||outerReviewed?['points','polygons']:[];
  const successorSources=[];
+ const chinaFrame=c.chinaFrontierReview.frames.find(f=>f.id===a.id);
+ if(chinaFrame){
+  assert(['1789-qing','1789-taiwan-qing','japan'].includes(a.entry));
+  assert.deepEqual([chinaFrame.entry,chinaFrame.from,chinaFrame.to],[a.entry,a.from,a.to]);
+  assert(a.from>=1723&&a.sources.includes('chinaTaiwanFrontier'));
+  const previous=c.cartography.shapes[chinaFrame.previousGeometry];assert(previous,'Missing pre-review geometry '+a.id);
+  const taiwanWindow=G.union([[[119.5,21.8],[122.2,21.8],[122.2,25.7],[119.5,25.7]]]);
+  const changed=clip.xor(G.multi(previous),G.multi(a.polygons));
+  assert(surface(clip.difference(changed,G.multi(taiwanWindow)))<1e-7,'China revision escaped Taiwan '+a.id);
+  reviewed.push('points','polygons','geometry','approx');successorSources.push('chinaTaiwanFrontier');
+ }
  if(a.sources.includes('successorVilnius1939')){
   assert.deepEqual([a.from,a.to],[1939,1940],'Vilnius revision escaped its dated frame');
   assert(['1918-lithuania','1789-belarus-russia','1939-poland-east','1939-ussr'].includes(a.entry));

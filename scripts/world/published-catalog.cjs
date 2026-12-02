@@ -44,6 +44,7 @@ function publishedShape(old){
 }
 for(const key of Object.keys(cart.areas))cart.areas[key]=publishedShape(cart.areas[key]);
 for(const frame of cart.mongol)frame.shape=publishedShape(frame.shape);
+for(const frame of c.chinaFrontierReview.frames)frame.previousGeometry=publishedShape(frame.previousGeometry);
 cart.shapes=shapes;
 c.cartography.outlinePolicy={version:1,frames:c.areas.map(a=>[a.id,a.entry,a.from,a.to,a.kind,c.cartography.areas[a.id]]),profiles:[...new Set(c.areas.map(a=>a.entry))].sort()};
 Object.assign(c.sources,require('./china-history.cjs').sources,require('./china-modern-events.cjs').sources);
