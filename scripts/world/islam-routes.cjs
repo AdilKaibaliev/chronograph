@@ -61,5 +61,5 @@ const corridors={
 };
 function route(stops){const out=[];stops.forEach((s,i)=>{if(i)out.push(...(corridors[stops[i-1]+'|'+s]||[]));out.push(places[s][0]);});return out;}
 const records=rows.map(([id,year,stops,source])=>({id,year,stops,source,points:route(stops)}));
-function apply(c){Object.assign(c.sources,sources);for(const r of records){const e=c.events.find(e=>e.id===r.id);if(!e)continue;Object.assign(e,{route:r.points,routeAccuracy:'reconstructed-corridor',routeNote:note,routeStops:r.stops.map(s=>places[s]),movementFrom:e.from,movementTo:e.to});e.sources=[...new Set([...e.sources,r.source])];}return c;}
+function apply(c){Object.assign(c.sources,sources);for(const r of records){const e=c.events.find(e=>e.id===r.id);if(!e)continue;Object.assign(e,{route:r.points,routeAccuracy:'reconstructed-corridor',routeNote:note,routeStops:r.stops.map(s=>places[s]),movementFrom:e.from,movementTo:e.to,...(r.id==='tabuk-expedition-630'?{hijriYear:9}:{})});e.sources=[...new Set([...e.sources,r.source])];}return c;}
 module.exports={records,places,sources,note,apply,route};

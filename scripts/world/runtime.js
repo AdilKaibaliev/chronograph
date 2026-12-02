@@ -181,8 +181,8 @@ function renderWorldControls(){
  renderWorldAreaControls();
 }
 function updateWorldCaption(){
- if(!$('panel-compare').hidden&&!document.body.classList.contains('future-mode')){const e=worldHistory.record(worldState.event),r=WORLD_HISTORY.regions.find(r=>r.id===worldState.region);$('mapAh').textContent=$('timelineAh').textContent+' · '+(e?(year===e.year?wl(e.title):wl(WORLD_HISTORY.mapComparisons?.[e.id]?.question||e.title)):r?wl(r.name):wt('title'));}
- else {const e=activeEvent(year);$('mapAh').textContent=translate(`${e.ah} · ${e.title}`,language);}
+ if(!$('panel-compare').hidden&&!document.body.classList.contains('future-mode')){const e=worldHistory.record(worldState.event),r=WORLD_HISTORY.regions.find(r=>r.id===worldState.region),ah=e&&year===e.year?(Number.isInteger(e.hijriYear)?e.hijriYear+' '+wl(['г. х.','AH','х. ж.']):worldEventDate(e)):translate(activeEvent(year).ah,language);$('timelineAh').textContent=ah;$('mapAh').textContent=ah+' · '+(e?(year===e.year?wl(e.title):wl(WORLD_HISTORY.mapComparisons?.[e.id]?.question||e.title)):r?wl(r.name):wt('title'));}
+ else {const e=activeEvent(year);$('mapAh').textContent=translate(`${e.ah} · ${e.title}`,language);if(!document.body.classList.contains('future-mode'))$('timelineAh').textContent=translate(e.ah,language);}
 }
 function appendWorldSources(parent,ids,base=false){
  const details=we('details','world-source');details.append(we('summary','',wt('sources')));

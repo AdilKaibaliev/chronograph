@@ -12,6 +12,14 @@ for(const r of R.records){
  for(let j=1;j<r.points.length;j++)for(let k=0;k<=8;k++){const p=r.points[j].map((v,i)=>r.points[j-1][i]+(v-r.points[j-1][i])*k/8);assert(G.covers(land,p),'Land route crosses sea: '+r.id+' '+p);samples++;}
 }
 assert.deepEqual(R.records.find(r=>r.id==='tabuk-expedition-630').stops,['medina','wadi','hijr','tabuk']);
+assert.equal(world.events.find(e=>e.id==='tabuk-expedition-630').hijriYear,9);
+// Selecting Tabuk must not retain the conquest of Mecca's 8 AH badge.
+const runtime=fs.readFileSync('scripts/world/runtime.js','utf8'),nodes={'panel-compare':{hidden:false},mapAh:{},timelineAh:{}};
+const caption={year:630,language:'ru',worldState:{event:'tabuk-expedition-630',region:'all'},worldHistory:{record:id=>world.events.find(e=>e.id===id)},WORLD_HISTORY:world,$:id=>nodes[id],document:{body:{classList:{contains:()=>false}}},activeEvent:()=>({ah:'8 г. х.',title:'Мекка'}),translate:s=>s,worldEventDate:e=>e.year+' CE',wt:()=>'',wl:r=>r[caption.language==='en'?1:caption.language==='ky'?2:0]};
+vm.createContext(caption);vm.runInContext(runtime.slice(runtime.indexOf('function updateWorldCaption(){'),runtime.indexOf('function appendWorldSources(')),caption);
+for(const [lang,want]of [['ru','9 г. х.'],['en','9 AH'],['ky','9 х. ж.']]){caption.language=lang;caption.updateWorldCaption();assert.equal(nodes.timelineAh.textContent,want);assert(nodes.mapAh.textContent.startsWith(want+' · '));}
+caption.worldState.event='atlas-630';caption.updateWorldCaption();assert.equal(nodes.timelineAh.textContent,'630 CE','Do not borrow another event’s Hijri date');
+caption.worldState.event='';caption.updateWorldCaption();assert.equal(nodes.timelineAh.textContent,'8 г. х.','Closing the event restores the underlying chronology');
 const functions=src.slice(src.indexOf('function campaignPath'),src.indexOf('function drawCampaign'));
 const routeFunction=src.slice(src.indexOf('function curvedPath'),src.indexOf('function getShiftText'));
 const context={project:p=>p,linePath:p=>p.map((v,i)=>(i?'L':'M')+v.join(' ')).join(' ')};vm.createContext(context);vm.runInContext(functions,context);
