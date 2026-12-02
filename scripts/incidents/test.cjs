@@ -25,7 +25,12 @@ const delivered=JSON.parse(html.match(/const INCIDENT_CATALOG=([\s\S]*?);\n/)[1]
 const integrated=require('./integrate.cjs'),world=JSON.parse(html.match(/const WORLD_HISTORY=([\s\S]*?);\n/)[1]),originalWorld=require('../world/published-catalog.cjs');
 assert.equal(world.range.max,2026);assert.equal(integrated.events.length,1203);
 for(const key of ['entries','areas','outlines','cartography'])assert.deepEqual(world[key],originalWorld[key],key+' preserved');
-for(const e of integrated.events){assert(world.events.some(w=>w.id===e.id));assert.equal(e.year,+e.date.slice(0,4));}
+// Five country-centroid records were individually reviewed by the China source
+// audit. The raw imported register remains checked above; every other published
+// incident must still exist, and the retired IDs must be absent.
+const retiredChina=['cline-71001211949','cline-71010011949','cline-71006181955','cline-71009081971','cline-71009101980'];
+assert.deepEqual(world.chinaReview.retiredCentroidEvents,retiredChina);
+for(const e of integrated.events){assert.equal(world.events.some(w=>w.id===e.id),!retiredChina.includes(e.id),e.id);assert.equal(e.year,+e.date.slice(0,4));}
 assert.equal(integrated.events.filter(e=>e.sourceRecord).length,1161);
 assert(integrated.events.filter(e=>e.sourceRecord).every(e=>e.referenceOnly&&!e.epicentre));
 assert(integrated.events.some(e=>e.year===2020&&e.epicentre&&e.place[0]==='Бишкек'));

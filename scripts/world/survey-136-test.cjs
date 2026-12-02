@@ -2,7 +2,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const G=require('./cartography-geometry.cjs'),{I}=require('./legacy-frontiers.cjs');
 const s=fs.readFileSync('index.html','utf8'),c=JSON.parse(s.match(/const WORLD_HISTORY=([^\n]+);/)[1]);
 const h=require('./core.js').createWorldHistory(c),at=(id,y)=>h.mapAreasAt(y).find(a=>a.entry===id);
-const pool=c.cartography.shapes,used=new Set([...Object.values(c.cartography.areas),...c.cartography.mongol.map(f=>f.shape)]);
+// The China review also retains the referenced pre-edit shapes so its bounded
+// Taiwan correction can be checked independently of the final polygons.
+const pool=c.cartography.shapes,used=new Set([...Object.values(c.cartography.areas),...c.cartography.mongol.map(f=>f.shape),...c.chinaFrontierReview.frames.map(f=>f.previousGeometry)]);
 assert(used.size===pool.length&&[...used].every(i=>Number.isInteger(i)&&i>=0&&i<pool.length));
 assert.equal(new Set(pool.map(p=>JSON.stringify(p))).size,pool.length);
 const covers=(id,y,p)=>G.covers(at(id,y)?.polygons||[],p),checks=[];
