@@ -103,7 +103,10 @@ function renderWorldSupplementFills(sn,areas){
  // Keep their interactive original outlines, but never repaint political cores.
  if(year<1300)for(const p of empireLayer.querySelectorAll('.empire-dependency,.mongol-dependencies')){
   const owner=p.dataset?.empire||(p.classList?.contains('mongol-dependencies')?'mongolRealm':null);if(!owner)continue;
-  if(!groups.has(owner))groups.set(owner,{owner,color:p.getAttribute('fill'),opacity:overlayOpacity,paths:[]});groups.get(owner).paths.push(p.getAttribute('d'));
+  // Allegiance must remain visually distinct from direct territorial control.
+  // The compositor replaces the original fill, so preserve its intended opacity.
+  const opacity=p.getAttribute('data-dependency-kind')==='allegiance'?Number(p.getAttribute('fill-opacity')):overlayOpacity;
+  if(!groups.has(owner))groups.set(owner,{owner,color:p.getAttribute('fill'),opacity,paths:[]});groups.get(owner).paths.push(p.getAttribute('d'));
  }
  if(year<1300)for(const p of empireLayer.querySelectorAll('.empire-path[data-empire-type=influence],.empire-path[data-empire-type=reference],.empire-path[data-empire-type=context]'))context.push(p.getAttribute('d'));
  const outside=sn('mask',{id:'worldDependencyOutside',maskUnits:'userSpaceOnUse',x:0,y:0,width:SVG_W,height:SVG_H,'mask-type':'luminance'});

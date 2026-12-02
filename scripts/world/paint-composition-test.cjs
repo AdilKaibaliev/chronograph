@@ -52,4 +52,20 @@ assert(css.includes('.world-territory.mongol-unified:not([data-world-area="late-
 x.year=1704;x.renderWorldTerritories();const deps=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true'),dzungar=deps.children.find(n=>n.getAttribute('data-fill-owner')==='1789-dzungar');assert(dzungar);assert.equal(+dzungar.getAttribute('opacity'),.675*.82);
 // Shared uncertainty symbols get one opacity regardless of intersecting bands.
 for(const y of [610,840,1200,1299,1704,1942]){x.year=y;x.renderWorldTerritories();const g=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-frontier-review')==='true');if(g){assert.equal(+g.getAttribute('opacity'),.7);assert(g.children.every(p=>p.getAttribute('fill-opacity')===null));}}
-const report={pass:true,regressionPoints:checks,datedContexts:years.size,checks:'independent SVG compositing, single owner shade, cultural/dependency conflicts, no grey underpaint, valid non-cyclic mask references, shared frontier opacity, outline-only nested selection'};fs.writeFileSync('verification-paint-composition.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+// Legacy Arabian allegiance enters through an existing outline, but the
+// compositor owns its fill. It must not promote that tint to a sovereign shade.
+for(const [owner,year]of [['earlyIslam',631],['rashidun',632]]){
+ x.year=year;
+ const dep=x.document.createElementNS('', 'path');
+ for(const [k,v]of Object.entries({class:'empire-dependency','data-empire':owner,'data-dependency-kind':'allegiance',fill:'#4d6d57','fill-opacity':.19,d:'M0 0L10 0L10 10Z'}))dep.setAttribute(k,v);
+ x.empireLayer.querySelectorAll=s=>s==='.empire-dependency,.mongol-dependencies'?[dep]:[];
+ x.renderWorldTerritories();
+ const layer=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true');
+ const tint=layer.children.find(n=>n.getAttribute('data-fill-owner')===owner);
+ assert.equal(+tint.getAttribute('opacity'),.19,owner+' allegiance must stay lighter than direct control');
+ // A unified realm retains the existing one-colour presentation.
+ dep.setAttribute('data-dependency-kind','');x.renderWorldTerritories();
+ const normal=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true').children.find(n=>n.getAttribute('data-fill-owner')===owner);
+ assert.equal(+normal.getAttribute('opacity'),x.overlayOpacity);
+}
+const report={pass:true,regressionPoints:checks,datedContexts:years.size,checks:'independent SVG compositing, single owner shade, cultural/dependency conflicts, no grey underpaint, valid non-cyclic mask references, shared frontier opacity, outline-only nested selection, Arabian allegiance opacity'};fs.writeFileSync('verification-paint-composition.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

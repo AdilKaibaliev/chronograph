@@ -27,6 +27,8 @@ const controls=[
 ];
 for(const[id,y,p,want]of controls)assert.equal(G.covers(shape(id,y),p),want,[id,y,p].join('/'));
 for(const[id,y,p]of [['earlyIslam',631,[44.21,15.35]],['rashidun',632,[46.47,24.88]]])assert(G.covers(legacy.shapes[legacy.frames[id+'Dependencies'].filter(f=>f[0]<=y).at(-1)[1]],p));
+for(const[id,y]of [['earlyIslam',631],['rashidun',632]])assert.equal(empires.find(e=>e.id===id).keyframes.filter(f=>f.year<=y).at(-1).dependencyKind,'allegiance');
+assert(src.includes("dep.setAttribute('data-dependency-kind',emp.dependencyKind)"),'Pass allegiance presentation to the SVG compositor');
 let edges=0;for(const [a,b,start,end]of [['abbasid','tahiridKhorasan',821,873],['samanid','tahiridKhorasan',821,873],['samanid','khorasanSuccessors',873,900]])for(let y=start;y<end;y++){assert(Math.abs(F.I(shape(a,y),shape(b,y)).reduce((s,r)=>s+G.signed(r),0))<.00001,a+'/'+b+'/'+y);edges++;}
 const added=require('./caliphate-additions.cjs');for(const e of added.events){const w=world.events.find(v=>v.id===e.id);assert(w&&w.sources.every(id=>world.sources[id]));assert(w.militarySymbol);}
 assert.deepEqual(world.events.find(e=>e.id==='islam-buwayb').dateAlternatives,[634,635]);

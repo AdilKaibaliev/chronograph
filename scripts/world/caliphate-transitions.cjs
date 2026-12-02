@@ -16,10 +16,10 @@ const khorasan=G.union([[[54.5,35.8],[56.5,33],[60,30.6],[62.5,30.8],[63.5,32],[
 function apply(es,{frame,at,by,cite,I,D,B}){
  const abb=by.get('abbasid'),original=structuredClone(abb.keyframes);
  const core=structuredClone(at('earlyIslam',630).polys);
- for(const y of [631,632]){const full=structuredClone(at('earlyIslam',y).polys);frame('earlyIslam',y,{polys:core,dependentPolys:D(full,core),territories:messages[6][0]});}
+ for(const y of [631,632]){const full=structuredClone(at('earlyIslam',y).polys);frame('earlyIslam',y,{polys:core,dependentPolys:D(full,core),dependencyKind:'allegiance',territories:messages[6][0]});}
  // Ridda is shown as an Arabian struggle, not uniform secure occupation.
  const arabia=structuredClone(at('rashidun',632).polys);
- frame('rashidun',632,{polys:core,dependentPolys:D(arabia,core),territories:messages[7][0]});
+ frame('rashidun',632,{polys:core,dependentPolys:D(arabia,core),dependencyKind:'allegiance',territories:messages[7][0]});
  // The review's 633 acquisitions already contain the full Arabian extent.
  for(const f of by.get('rashidun').keyframes)if(f.year>=633)f.dependentPolys=[];
  const e={id:'tahiridKhorasan',name:messages[0][0],short:messages[0][0],from:821,to:872,type:'empire',color:'#8e9777',label:[59.7,35.8],focus:[60,35.8,3.6],body:messages[1][0],territories:messages[2][0],source:sources.khorasanSuccession,sourceUrl:'https://www.iranicaonline.org/articles/taherid-dynasty/',keyframes:[{year:821,polys:khorasan,overlord:'abbasid'}]};

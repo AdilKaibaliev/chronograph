@@ -52,3 +52,5 @@ Al-Baladhuri dates al-Buwayb to 14 AH; the atlas preserves 634/635 alternatives.
 `scripts/world/caliphate-routes-test.cjs` checks the final compiled catalogue, all 15 itineraries, sampled land crossings, 28 settlement/date controls, Arabian dependency fills, 131 dated shared-edge checks, all added event sources and al-Buwayb's alternative dates. Final release and browser results are recorded with the release report, not inferred from source-only checks.
 
 An initial compiled-data check caught the Hijra itinerary being overwritten by an older migration patch. The verified route enrichment now runs after that patch. All dates, names and geographical precision remain inspectable in the event cards.
+
+The production visual review also caught the shared fill compositor replacing the lighter Arabian allegiance shade with the full sovereign opacity. The 631–632 frames now carry an explicit allegiance presentation flag through the SVG outline into that compositor. The opacity regression checks both years and verifies that the established unified-realm presentation remains unchanged.
