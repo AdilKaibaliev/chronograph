@@ -8,6 +8,7 @@ function run(c){
  const runtime=require('node:fs').readFileSync(require('node:path').join(__dirname,'runtime.js'),'utf8');
  const text=require('node:vm').runInNewContext(runtime.slice(runtime.indexOf('const worldText='),runtime.indexOf('const wl='))+'\nworldText');
  for(const e of c.events.filter(e=>e.from>=1300)){const key=e.kind==='culture'?'cultureEvents':e.kind;assert(text[key]?.length===3,'Untranslated event kind '+e.id+': '+e.kind);}
+ for(const e of c.events.filter(e=>e.id.startsWith('review148-')))for(let language=0;language<3;language++)assert(e.text[language]&&e.text[language]!==e.title[language],'Event card needs an explanatory account: '+e.id+' language '+language);
  function control(id,y,p,want=true){checks++;assert.equal(owns(id,y,p),want,id+' '+y+' '+p);}
  function separate(id,other,y,window){const a=at(id,y),b=at(other,y);if(!a||!b)return;const key=a.geometryId+'|'+b.geometryId;if(pairs.has(key))return;pairs.add(key);let intersection=clip.intersection(G.multi(a.polygons),G.multi(b.polygons));if(window&&intersection.length)intersection=clip.intersection(intersection,G.multi(window));const area=Math.abs(intersection.flat().reduce((s,r)=>s+G.signed(r),0));assert(area<1e-7,key+' overlap '+area);}
  const reviewed=require('./regional-review-148.cjs'),localWindow=G.merge([reviewed.caen,reviewed.rouen,reviewed.paris,reviewed.calaisTown]);
