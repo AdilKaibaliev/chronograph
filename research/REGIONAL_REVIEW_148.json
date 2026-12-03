@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-03",
+  "scope": "Local confirmed corrections, not completion of every global boundary",
+  "sources": [
+    {
+      "id": "review148Normandy",
+      "title": "The National Archives. Norman Rolls, C 64/8–17, 1417–1422. Léon Puiseux. Siège et prise de Caen par les Anglais en 1417, 1858: pièces justificatives. Relation de l’entrée de Charles VII à Rouen, 10 novembre 1449, Poitiers, médiathèque, ms. 267, f. 2v.",
+      "urls": [
+        "https://normanrolls.org/",
+        "https://history.blog.gov.uk/2018/03/24/henry-vs-norman-conquest-on-record-600-years-on/",
+        "https://www.mediterranee-antique.fr/Auteurs/Fichiers/PQRS/Puiseux/Caen/Siege_1417/Siege.htm",
+        "https://ccfr.bnf.fr/portailccfr/ark%3A/16871/004D30010730"
+      ]
+    },
+    {
+      "id": "review148Paris",
+      "title": "Journal d’un bourgeois de Paris, 1405–1449: année 1436. Bibliothèque nationale de France, notice FRBNF12085870. Ministère de la Culture, notice Joconde 000PE004243: reprise de Paris, 13 avril 1436.",
+      "urls": [
+        "https://catalogue.bnf.fr/ark%3A/12148/cb12085870p",
+        "https://pop.culture.gouv.fr/notice/joconde/000PE004243"
+      ]
+    },
+    {
+      "id": "review148Calais",
+      "title": "Archives municipales de Calais. Charte des privilèges, AA 1, et histoire de la reprise de 1558. The National Archives. French lands of the English kings: Calais, 1347–1558. DRAC Hauts-de-France. Calais, ville anglaise du XIVe au XVIe siècle.",
+      "urls": [
+        "https://archives.calais.fr/decouvrir/les-archives-du-moment/le-document-du-moment/une-charte-de-privileges-accordee-a-calais",
+        "https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/french-lands-english-kings/",
+        "https://www.culture.gouv.fr/mc/content/download/384538/pdf_file/41_SRA_Calais_version-en-ligne_def.pdf?inLanguage=fre-FR&version=2"
+      ]
+    },
+    {
+      "id": "review148Islands",
+      "title": "Jersey Heritage. Royal charter of Edward IV, 28 January 1469; French occupation, 1461–1468. Government of Jersey. Written evidence to the UK Parliament, TTC 44, October 2023. Guernsey Museums: Castle Cornet, French occupation, 1338–1345. States of Guernsey, Hansard, Liberation Day records, 1945.",
+      "urls": [
+        "https://www.jerseyheritage.org/research-and-collections/object-in-focus/royal-charters/",
+        "https://committees.parliament.uk/writtenevidence/125395/html/",
+        "https://www.museums.gov.gg/CastleCornet",
+        "https://www.visitguernsey.com/experiences/ww2-history/"
+      ]
+    },
+    {
+      "id": "review148Montevideo",
+      "title": "Carlos Frederico Lecor. Proclamação aos habitantes de Montevidéu, 20 January 1817, Biblioteca Brasiliana Guita e José Mindlin, bbm/8120. Lecor to Juan José Durán, Montevideo, 20 March 1824, bbm/8206. Intendencia de Montevideo. Montevideo 300 años, fascículo 3, 2025, pp. 47–49: constituent assembly records and Brazilian withdrawal, April 1829.",
+      "urls": [
+        "https://digital.bbm.usp.br/handle/bbm/8120",
+        "https://digital.bbm.usp.br/handle/bbm/8206",
+        "https://montevideo.gub.uy/sites/default/files/2025-02/300A-Fasciculo03.pdf"
+      ]
+    },
+    {
+      "id": "review148Checks",
+      "title": "British Library. Straits Settlements factory records, IOR/R/9: Malacca, 1795–1825. G. W. Eybers. Select constitutional documents illustrating South African history, 1795–1910. G. M. Theal. Compendium of South African History: Batavian administration, 1803–1806.",
+      "urls": [
+        "https://searcharchives.bl.uk/catalog/033-000225925",
+        "https://emandulo.apc.uct.ac.za/collection/FHYA%20Depot/Theal_Compendium_of_South_African_History.pdf"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "region": "France / England",
+      "places": [
+        "Caen 1417/1450",
+        "Rouen 1419/1449",
+        "Paris 1420/1436",
+        "Calais town 1347/1558"
+      ],
+      "precision": "Local approximate control envelopes; do not equate city capture with conquest of the entire province. Existing Gascony transitions retained."
+    },
+    {
+      "region": "Channel Islands",
+      "changes": [
+        "Separate Jersey and Guernsey from French mainland fills and United Kingdom territory",
+        "Guernsey island occupation 1338–1340; castle held to 1345 described separately",
+        "Jersey occupation 1461–1468",
+        "German occupation 1940–1945"
+      ],
+      "precision": "Natural Earth island components, no sea rectangle; modern dependencies are not UK provinces."
+    },
+    {
+      "region": "Montevideo / Banda Oriental",
+      "changes": [
+        "Restore southern land fill without back-projecting later northern boundary",
+        "Remove Argentine-bank spill",
+        "Portuguese city control 1817–1824",
+        "Brazilian garrison 1824–April 1829; independence agreement 1828 does not immediately evacuate garrison"
+      ]
+    }
+  ],
+  "verifiedUnchanged": [
+    "Cape: 1795, 1803, 1806",
+    "Malacca: 1511, 1641, 1795, 1818, 1824"
+  ],
+  "remaining": [
+    "Goa: review Portuguese conquests by Tiswadi/Bardez/Salcete and later acquisition dates; do not project modern Goa into 1510.",
+    "The wider Calais Pale and exact Hundred Years War countryside control require further georeferenced manuscript comparison."
+  ]
+}
