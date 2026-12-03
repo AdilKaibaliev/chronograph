@@ -31,7 +31,7 @@
     },
     {
       "id": "review148Islands",
-      "title": "Jersey Heritage. Royal charter of Edward IV, 28 January 1469; French occupation, 1461–1468. Government of Jersey. Written evidence to the UK Parliament, TTC 44, October 2023. Guernsey Museums: Castle Cornet, French occupation, 1338–1345. States of Guernsey, Hansard, Liberation Day records, 1945.",
+      "title": "Jersey Heritage. Royal charter of Edward IV, 28 January 1469; French occupation, 1461–1468. Government of Jersey. Written evidence to the UK Parliament, TTC 44, October 2023. Guernsey Museums: Castle Cornet, French occupation, 1338–1345. States of Guernsey, Hansard, Liberation Day records, 1945. Government of Jersey parliamentary evidence: Channel Islands remain linked to the English Crown in 1204.",
       "urls": [
         "https://www.jerseyheritage.org/research-and-collections/object-in-focus/royal-charters/",
         "https://committees.parliament.uk/writtenevidence/125395/html/",
@@ -74,7 +74,8 @@
         "Separate Jersey and Guernsey from French mainland fills and United Kingdom territory",
         "Guernsey island occupation 1338–1340; castle held to 1345 described separately",
         "Jersey occupation 1461–1468",
-        "German occupation 1940–1945"
+        "German occupation 1940–1945",
+        "Separate Crown dependency profiles from 1204; remove island components from the earlier French outline and preserve 1299/1300 continuity."
       ],
       "precision": "Natural Earth island components, no sea rectangle; modern dependencies are not UK provinces."
     },

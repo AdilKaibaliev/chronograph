@@ -39,9 +39,12 @@ function apply(c){
  }
  const islands=G.merge([jersey,guernsey]);
  const places=[{shape:caen,from:1417,to:1450},{shape:rouen,from:1419,to:1449},{shape:paris,from:1420,to:1436},{shape:calaisTown,from:1347,to:1558}];
+ // Keep the inherited coastline at 1300 while correcting prematurely
+ // transferred towns in later frames before their documented capture.
+ for(const x of places)x.before=I(x.shape,shapeAt('late-france',1300));
  const dates=places.flatMap(x=>[x.from,x.to]);
  for(const id of ['late-france','late-england'])reframe(id,1300,1601,dates,(p,y)=>{
-  let out=D(p,islands);for(const x of places){out=D(out,x.shape);const english=y>=x.from&&y<x.to;if(english===(id==='late-england'))out=G.merge([out,x.shape]);}return out;
+  let out=D(p,islands);for(const x of places){const local=y<x.from?x.before:x.shape;out=D(out,local);const english=y>=x.from&&y<x.to;if(english===(id==='late-england'))out=G.merge([out,local]);}return out;
  },['review148Normandy','review148Paris','review148Calais','review148Islands']);
  // Later metropolitan shapes also accidentally included Jersey. Do not
  // convert the Crown dependencies into either France or the United Kingdom.
@@ -56,11 +59,11 @@ function apply(c){
  const occupation=L('Военная оккупация острова. Местные учреждения продолжали действовать под контролем оккупационной администрации.','Military occupation of the island. Local institutions continued under the control of the occupying administration.','Аралдын аскердик оккупациясы. Жергиликтүү мекемелер оккупациялык бийликтин көзөмөлүндө ишин уланткан.');
  const jName=L('Джерси','Jersey','Жерси'),gName=L('Гернси','Guernsey','Гернси');
  add(ids[0],'eurasia',jName,[-2.12,49.21],jersey,[
-  {from:1300,to:1461,text:islandText},{from:1461,to:1468,title:L('Джерси · французская оккупация','Jersey · French occupation','Жерси · француз оккупациясы'),text:L('Французские силы удерживают Джерси в 1461–1468 годах. После осады Мон-Оргёй в 1468 году остров возвращается под власть английской Короны.','French forces held Jersey in 1461–1468. Following the siege of Mont Orgueil in 1468, the island returned to the English Crown.','Француз күчтөрү Жерсини 1461–1468-жылдары кармап турган. 1468-жылы Мон-Оргёй курчоосунан кийин арал англис Таажысынын бийлигине кайткан.'),controller:'late-france',occupied:true,color:'#777b89'},
+  {from:1204,to:1461,text:islandText},{from:1461,to:1468,title:L('Джерси · французская оккупация','Jersey · French occupation','Жерси · француз оккупациясы'),text:L('Французские силы удерживают Джерси в 1461–1468 годах. После осады Мон-Оргёй в 1468 году остров возвращается под власть английской Короны.','French forces held Jersey in 1461–1468. Following the siege of Mont Orgueil in 1468, the island returned to the English Crown.','Француз күчтөрү Жерсини 1461–1468-жылдары кармап турган. 1468-жылы Мон-Оргёй курчоосунан кийин арал англис Таажысынын бийлигине кайткан.'),controller:'late-france',occupied:true,color:'#777b89'},
   {from:1468,to:1940,text:islandText},{from:1940,to:1945,title:L('Джерси · германская оккупация','Jersey · German occupation','Жерси · герман оккупациясы'),text:occupation,occupied:true,color:'#817d78'},{from:1945,to:2027,text:islandText}
  ],['review148Islands']);
  add(ids[1],'eurasia',gName,[-2.57,49.45],guernsey,[
-  {from:1300,to:1338,text:islandText},{from:1338,to:1340,title:L('Гернси · французская оккупация','Guernsey · French occupation','Гернси · француз оккупациясы'),text:occupation,controller:'late-france',occupied:true,color:'#777b89'},
+  {from:1204,to:1338,text:islandText},{from:1338,to:1340,title:L('Гернси · французская оккупация','Guernsey · French occupation','Гернси · француз оккупациясы'),text:occupation,controller:'late-france',occupied:true,color:'#777b89'},
   {from:1340,to:1345,text:L('Английские силы возвращают остров в 1340 году; французский гарнизон удерживает замок Корнет до 1345 года.','English forces recovered the island in 1340; a French garrison held Castle Cornet until 1345.','Англис күчтөрү аралды 1340-жылы кайтарган; француз гарнизону Корнет сепилин 1345-жылга чейин кармаган.')},
   {from:1345,to:1940,text:islandText},{from:1940,to:1945,title:L('Гернси · германская оккупация','Guernsey · German occupation','Гернси · герман оккупациясы'),text:occupation,occupied:true,color:'#817d78'},{from:1945,to:2027,text:islandText}
  ],['review148Islands']);
@@ -87,4 +90,5 @@ function apply(c){
  c.regionalReview148={version:1,date:'2026-12-03',added:ids,records,sources:Object.keys(sources),verifiedUnchanged:['Cape: 1795, 1803, 1806','Malacca: 1511, 1641, 1795, 1818, 1824'],precision:'Local control reconstructions; no claim to surveyed medieval lines or complete siege perimeters'};
  return c;
 }
-module.exports={apply,ids,jersey,guernsey,caen,rouen,paris,calaisTown,montevideo};
+function legacy(id,y,p){return id==='franceMedieval'&&y>=1204?D(p,G.merge([jersey,guernsey])):p;}
+module.exports={apply,legacy,ids,jersey,guernsey,caen,rouen,paris,calaisTown,montevideo};

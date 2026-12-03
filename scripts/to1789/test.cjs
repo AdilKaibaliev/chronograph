@@ -24,7 +24,7 @@ for(let y=1601;y<=1789;y++){
   const phase=p=>reviewedDutch||reviewedZuhab?{...p,...Object.fromEntries(['from','to','period','title','text','sources'].map(k=>[k,oldPhase[k]]))}:p;
   return {...item,phase:phase(item.phase),entry:{...entry,phases:entry.phases.filter(p=>p.from<=y&&y<p.to).map(phase)}};
  });
- const laterAdditions=[...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids,'mongol-review-tibet',...delivered.russiaHistoryReview.added];
+ const laterAdditions=[...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids,...require('../world/goa-history-review.cjs').ids,'mongol-review-tibet',...delivered.russiaHistoryReview.added];
  assert.deepEqual(current(dh.at(y).filter(r=>!laterAdditions.includes(r.entry.id))),current(h.at(y)));
  assert.deepEqual(dh.areasAt(y).filter(a=>!laterAdditions.includes(a.entry)).map(a=>a.entry),h.areasAt(y).map(a=>a.entry),'Dated map selection '+y);
  for(const r of c.regions)assert(h.at(y,r.id).length,'Empty '+r.id+' in '+y);

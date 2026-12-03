@@ -19,6 +19,7 @@ const checks = [
   'scripts/world/regional-review-146-test.cjs',
   'scripts/world/russia-history-review-test.cjs',
   'scripts/world/regional-review-148-test.cjs',
+  'scripts/world/goa-history-review-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',

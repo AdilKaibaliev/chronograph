@@ -1,0 +1,160 @@
+{
+  "date": "2026-12-03",
+  "status": "integrated; final build verification pending",
+  "scope": "Portuguese Goa, island and mainland control 1510–1961, and transition to India",
+  "sources": {
+    "review149Goa": {
+      "title": "Census of India 1981. Town Survey Report: Mapusa, pp. 11–13. P. S. Pissurlencar. Portuguese-Mahratta Relations: Portuguese and Marathi archival documents, chapters I, IV–VI. Census of India 1961. Ponda: A Town in Goa, historical background.",
+      "urls": [
+        "https://censusindia.gov.in/nada/index.php/catalog/32583/download/35764/29222_1981_MAP.pdf",
+        "https://sahitya.marathi.gov.in/ebooks/Portuguese%20Mahratta%20Relations.pdf",
+        "https://censusindia.gov.in/nada/index.php/catalog/31390/download/34571/26642_1961_PON.pdf"
+      ]
+    },
+    "review149Maps": {
+      "title": "PNGRB. North Goa geographical area, June 2015; South Goa geographical area, November 2016. Census of India 2011, Administrative Atlas of Goa, map of administrative divisions in 1921.",
+      "urls": [
+        "https://pngrb.gov.in/pdf/cgd/bid6/North_Goa_Geooraphical%20Area.pdf",
+        "https://pngrb.gov.in/pdf/cgd/bid8/GA_South%20Goa_District.pdf",
+        "https://censusindia.gov.in/nada/index.php/catalog/22/download/20/AA_2011_Goa.pdf"
+      ]
+    },
+    "review149GoaModern": {
+      "title": "Census of India 2011. District Census Handbook: North Goa, Part A, pp. 8–9. India: acquisition of Goa, 19 December 1961; statehood, 30 May 1987.",
+      "urls": [
+        "https://censusindia.gov.in/nada/index.php/catalog/368/download/1120/DH_2011_3001_PART_A_DCHB_NORTH_GOA.pdf"
+      ]
+    },
+    "review149North": {
+      "title": "Mira Mascarenhas. The Church in Eighteenth Century Goa, in Essays in Goan History, p. 89, archival references 36–39. Junta da Real Fazenda do Estado da Índia, livro 85: correspondence of 1758–1759. P. S. Pissurlencar. Portuguese-Mahratta Relations, chapter V: treaties of 26 July 1759 and 24 December 1761; chapter VI: acquisitions of 1781–1788.",
+      "urls": [
+        "https://www.songs-from-goa.at/images/doks/mascarenhas_mira_the_church_in_18_century_goa.pdf",
+        "https://cham.fcsh.unl.pt/juntadafazenda/Files/livro_85.pdf",
+        "https://sahitya.marathi.gov.in/ebooks/Portuguese%20Mahratta%20Relations.pdf"
+      ]
+    }
+  },
+  "geography": {
+    "title": "PNGRB. North Goa geographical area, June 2015; South Goa geographical area, November 2016. Census of India 2011, Administrative Atlas of Goa, map of administrative divisions in 1921.",
+    "urls": [
+      "https://pngrb.gov.in/pdf/cgd/bid6/North_Goa_Geooraphical%20Area.pdf",
+      "https://pngrb.gov.in/pdf/cgd/bid8/GA_South%20Goa_District.pdf",
+      "https://censusindia.gov.in/nada/index.php/catalog/22/download/20/AA_2011_Goa.pdf"
+    ],
+    "method": "Geographic reference paths read from district maps and calibrated against their printed coordinate grids. Taluk geography is a regional proxy for historical districts; dates and effective control are sourced separately. Not a cadastral reconstruction.",
+    "smallCoastalSites": "Aguada, Reis Magos and Mormugao are smaller than the shared land-mask resolution. Their source-located local envelopes are retained, without creating mainland bridges."
+  },
+  "chronology": [
+    {
+      "from": 1510,
+      "to": 1520,
+      "title": "Goa Island"
+    },
+    {
+      "from": 1520,
+      "to": 1524,
+      "title": "Goa · Portuguese possessions"
+    },
+    {
+      "from": 1524,
+      "to": 1532,
+      "title": "Goa · island possessions"
+    },
+    {
+      "from": 1532,
+      "to": 1536,
+      "title": "Goa · Portuguese possessions"
+    },
+    {
+      "from": 1536,
+      "to": 1543,
+      "title": "Goa · island possessions"
+    },
+    {
+      "from": 1543,
+      "to": 1739,
+      "title": "Goa · Old Conquests"
+    },
+    {
+      "from": 1739,
+      "to": 1740,
+      "title": "Goa · Maratha wars"
+    },
+    {
+      "from": 1740,
+      "to": 1754,
+      "title": "Goa · Old Conquests"
+    },
+    {
+      "from": 1754,
+      "to": 1759,
+      "title": "Goa · Portuguese possessions"
+    },
+    {
+      "from": 1759,
+      "to": 1763,
+      "title": "Goa · Old Conquests"
+    },
+    {
+      "from": 1763,
+      "to": 1764,
+      "title": "Goa · Ponda"
+    },
+    {
+      "from": 1764,
+      "to": 1781,
+      "title": "Goa · southern New Conquests"
+    },
+    {
+      "from": 1781,
+      "to": 1788,
+      "title": "Goa · Bicholim and Sattari"
+    },
+    {
+      "from": 1788,
+      "to": 1961,
+      "title": "Goa · Portugal"
+    }
+  ],
+  "verification": {
+    "independentControls": [
+      "Old Goa",
+      "Panaji",
+      "Mapusa",
+      "Margao",
+      "Ponda",
+      "Canacona",
+      "Valpoi",
+      "Pernem"
+    ],
+    "outsideControls": [
+      "Karwar",
+      "Belgaum"
+    ],
+    "boundaryCases": [
+      1510,
+      1520,
+      1524,
+      1532,
+      1536,
+      1543,
+      1739,
+      1740,
+      1754,
+      1759,
+      1763,
+      1764,
+      1781,
+      1788,
+      1961
+    ]
+  },
+  "limitations": [
+    "Modern taluka reference lines approximate historical district geography. They are not claimed as surveyed sixteenth-century limits.",
+    "1520–1524 and 1532–1536 occupations are retained separately from the definitive 1543 acquisition.",
+    "North Goa taxation and fort command diverged in 1759–1761. The province-level display follows administration; precise retained garrison perimeters need finer mapping.",
+    "Southern acquisition dates differ between 1763 declarations and 1764 occupation/asylum accounts. The Ponda garrison is dated 1763; the southern districts are fully included from 1764.",
+    "Only part of Pernem was acquired in 1783. The full district is not painted Portuguese until 1788.",
+    "The year view represents the resulting control, so India is shown from 1961, with 19 December specified in the narrative."
+  ]
+}

@@ -14,7 +14,7 @@ assert.deepEqual(delivered.range,{...c.range,max:require('../incidents/integrate
 assert(html.includes('name="chronograph-version" content="1.41.0"'));
 for(const id of ['yearRange','worldYearInput'])assert(new RegExp('id="'+id+'"[^>]*max="'+require('../incidents/integrate.cjs').timelineMax+'"').test(html));
 for(let y=1849;y<=1914;y++){
- const additional=new Set(['review-san-juan','review-ussuri-joint','review-acre-valley','review-manua','review-papuan-territory','review-kaiser-wilhelmsland','1991-belize','1991-solomons','survey-northern-solomons','survey137-mosquitia','survey138-tarapaca','survey138-tacna-coast','1939-chaco',...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids]);
+ const additional=new Set(['review-san-juan','review-ussuri-joint','review-acre-valley','review-manua','review-papuan-territory','review-kaiser-wilhelmsland','1991-belize','1991-solomons','survey-northern-solomons','survey137-mosquitia','survey138-tarapaca','survey138-tacna-coast','1939-chaco',...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids,...require('../world/goa-history-review.cjs').ids]);
  const changedSamoanPhase=row=>['1914-american-samoa','1914-western-samoa'].includes(row.entry.id)&&y<row.entry.phases.find(p=>p.from>=1914)?.from;
  // Oregon's obsolete claims narrative is replaced by the independently
  // tested 1848/1853/1859 chronology; retain its identity in the map-ID check.

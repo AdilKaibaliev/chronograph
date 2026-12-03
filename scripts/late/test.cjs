@@ -31,7 +31,7 @@ const event=id=>{const e=catalog.events.find(e=>e.id===id);assert(e,'Missing mil
 const present=(id,y)=>{assert(active(id,y),id+' must be present in '+y);assert(territory(id,y),id+' needs a mapped area in '+y);};
 const absent=(id,y)=>{assert(!active(id,y),id+' persists in '+y);assert(!territory(id,y),id+' leaves a stale map area in '+y);};
 // These separately tested profiles were added after this period baseline.
-const reviewedAdditions=['review-brittany','survey139-western-hafsids','survey140-epirus','survey140-venetian-salonika',...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids,...delivered.mongolReview.added,'mongol-review-tibet',...delivered.russiaHistoryReview.added];
+const reviewedAdditions=['review-brittany','survey139-western-hafsids','survey140-epirus','survey140-venetian-salonika',...require('../world/survey-141.cjs').ids,...require('../world/regional-review-148.cjs').ids,...require('../world/goa-history-review.cjs').ids,...delivered.mongolReview.added,'mongol-review-tibet',...delivered.russiaHistoryReview.added];
 const ids=items=>items.filter(x=>!reviewedAdditions.includes(x.entry.id)).map(x=>x.entry.id).sort();
 // Reviewed acquisition dates split an existing record; the underlying
 // historical profile and its original interval must still be preserved.
