@@ -1,0 +1,34 @@
+{
+  "review": "Russian and Rus territorial chronology",
+  "date": "2026-12-03",
+  "addedProfiles": 16,
+  "outlineFrames": 97,
+  "sources": [
+    "russia147Vyazma",
+    "russia147Chronicle",
+    "russia147Ladoga",
+    "russia147Maps",
+    "russia147Vladimir",
+    "russia147Tver",
+    "russia147Pskov",
+    "russia147Smolensk",
+    "russia147Ryazan",
+    "russia147Neva",
+    "russia147Modern"
+  ],
+  "changes": [
+    "Early Ladoga and chronicle-dated Rus on the common timeline",
+    "Independent Vladimir-Suzdal, Tver, Ryazan, Smolensk, Pskov, Rostov, Yaroslavl and Nizhny Novgorod",
+    "Dated Moscow growth instead of one 1300–1453 extent",
+    "Smolensk: independent to 1404; Lithuania to 1514; Moscow/Russia to 1611; Commonwealth to 1654; Russia thereafter",
+    "Novgorod occupation 1611–1617; Neva control changes in 1611 and 1703",
+    "Replace stale 2008 text in the 2011–2026 Russian profile",
+    "Vyazma separately from Smolensk: Moscow in 1493, military occupation 1609–1612 and 1617, Russian control 1613–1616 and after 1618",
+    "Stolbovo border: remove Swedish/Russian overlap near Luga while preserving Swedish Yam and Neva"
+  ],
+  "limits": [
+    "Medieval geometry is a regional reconstruction from historical maps, not surveyed frontiers.",
+    "Northern tribute areas are distinct from directly governed political cores.",
+    "No daily front line for 2026 has been invented. Modern annexation claims do not substitute for effective control."
+  ]
+}

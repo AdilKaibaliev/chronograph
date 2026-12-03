@@ -17,6 +17,7 @@ const checks = [
   'scripts/world/china-history-test.cjs',
   'scripts/world/mongol-review-test.cjs',
   'scripts/world/regional-review-146-test.cjs',
+  'scripts/world/russia-history-review-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',
@@ -148,7 +149,7 @@ async function runChecks() {
     // serial tail. It shares the same two-worker limit as all other tests.
     // Check the published nineteenth-century narratives early: deliberate
     // chronology revisions must agree with their independent baseline tests.
-    const first = ['scripts/world/survey-141-test.cjs','scripts/world/shared-frontiers-test.cjs','scripts/to1848/test.cjs','scripts/to1914/test.cjs'];
+    const first = ['scripts/world/russia-history-review-test.cjs','scripts/world/survey-141-test.cjs','scripts/world/shared-frontiers-test.cjs','scripts/to1848/test.cjs','scripts/to1914/test.cjs'];
     for (const file of first.slice().reverse()) pending.unshift(...pending.splice(pending.indexOf(file), 1));
     let next = 0;
     async function worker() {
