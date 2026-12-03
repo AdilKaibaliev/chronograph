@@ -36,7 +36,7 @@ function run(c){
  for(const y of [1417,1419,1420,1436,1449,1450])control('late-england',y,[.68,47.39],false); // Tours
  for(const [y,english]of [[1450,true],[1451,false],[1452,true],[1453,false]])control('late-england',y,[-.58,44.84],english);
  for(const y of [1347,1417,1419,1436,1449,1461,1468,1558,1817,1824,1829,1940,1945])assert(h.changes().includes(y),'Missing transition '+y);
- for(const id of c.regionalReview148.added){const e=h.entry(id);assert(e&&e.phases.length);for(const p of e.phases){assert(p.from<p.to);assert.equal(p.title.length,3);assert.equal(p.text.length,3);assert(p.text.every(Boolean));for(const s of p.sources)assert(c.sources[s]);}}
+ for(const id of c.regionalReview148.added){const e=h.entry(id);assert(e&&e.phases.length);for(const p of e.phases){assert(p.from<p.to);assert.equal(p.name.length,3);assert.equal(p.title.length,3);assert.equal(p.text.length,3);assert(p.text.every(Boolean));for(const s of p.sources)assert(c.sources[s]);}}
  return {pass:true,placeChecks:checks,distinctNeighbourPairs:pairs.size,scope:'France/England dated local control; Jersey/Guernsey dependencies and occupations; Montevideo 1810–1829'};
 }
 if(require.main===module){const html=require('node:fs').readFileSync('index.html','utf8'),c=JSON.parse(html.match(/const WORLD_HISTORY=([^\n]+);/)[1]);console.log(JSON.stringify(run(c)));}

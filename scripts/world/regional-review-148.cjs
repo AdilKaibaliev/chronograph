@@ -50,7 +50,7 @@ function apply(c){
  reframe('1789-great-britain',1707,2027,[],p=>D(p,islands),['review148Islands']);
  const islandText=L('Остров связан с английской, затем британской Короной и сохраняет собственные учреждения. Современное коронное владение не входит в состав Соединённого Королевства.','The island is linked to the English and later British Crown and retains its own institutions. The modern Crown Dependency is not part of the United Kingdom.','Арал англис, кийин британ Таажысы менен байланышта болуп, өз мекемелерин сактаган. Азыркы Таажыга көз каранды аймак Бириккен Королдуктун курамына кирбейт.');
  function add(id,region,name,coord,shape,stages,refs){
-  H.entry(id,region,'state',coord,name,stages.map(s=>H.phase(s.from,s.to,s.title||name,s.text,refs,{approx:false})));
+  H.entry(id,region,'state',coord,name,stages.map(s=>H.phase(s.from,s.to,s.title||name,s.text,refs,{approx:false,name:s.title||name})));
   for(const s of stages){const a=H.area(id,s.from,s.to,shape,{name:s.title||name,color:s.color||'#b19b83'});Object.assign(a,{frontierAdded:true,label:coord,geometry:'sourced-regional-reconstruction',geographyPrecision:'regional',...(s.controller?{effectiveController:s.controller}:{}),...(s.occupied?{relationship:'occupation'}:{})});}
  }
  const occupation=L('Военная оккупация острова. Местные учреждения продолжали действовать под контролем оккупационной администрации.','Military occupation of the island. Local institutions continued under the control of the occupying administration.','Аралдын аскердик оккупациясы. Жергиликтүү мекемелер оккупациялык бийликтин көзөмөлүндө ишин уланткан.');
