@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const cache=require('./release-catalog-cache.cjs');
+const base=path.resolve(__dirname,'../.local-checks');fs.mkdirSync(base,{recursive:true});
+const root=fs.mkdtempSync(path.join(base,'catalog-cache-test-'));fs.mkdirSync(path.join(root,'scripts'));
+const source=path.join(root,'scripts/fixture.cjs');fs.writeFileSync(source,'module.exports=1;');
+const shared={year:1829},data={a:shared,b:shared,optional:undefined,dates:new Map([['withdrawal',1829]])};
+const fixture=Object.fromEntries(cache.names.map(n=>[n,data]));
+assert.equal(cache.read(root),null);
+cache.save(root,fixture);
+const one=cache.read(root),two=cache.read(root);
+for(const name of cache.names){assert.deepEqual(one[name],data);assert.equal(one[name].a,one[name].b);assert.notEqual(one[name],two[name]);}
+one[cache.names[0]].a.year=1;assert.equal(two[cache.names[0]].a.year,1829,'Snapshots must not share mutations');
+fs.writeFileSync(source,'module.exports=2;');assert.equal(cache.read(root),null,'Changed source must invalidate cache');
+cache.save(root,fixture);fs.appendFileSync(path.join(root,'.local-checks/release-catalog-cache/0.bin'),'corrupt');assert.equal(cache.read(root),null,'Corrupt payload must fall back to source');
+console.log('PASS: catalogue snapshots preserve values and aliases; isolated copies, source invalidation, missing and corrupt cache fallbacks.');

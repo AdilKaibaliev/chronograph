@@ -8,6 +8,7 @@ const checks = [
   'scripts/support/contact-test.cjs',
   'scripts/support/contact-ui-test.cjs',
   'scripts/i18n/build.cjs',
+  'scripts/release-catalog-cache-test.cjs',
   'scripts/world/primary-review-test.cjs',
   'scripts/world/kazakh-review-test.cjs',
   'scripts/world/caliphate-review-test.cjs',
@@ -129,8 +130,9 @@ async function runChecks() {
       // A bounded heap makes V8 collect temporary polygon graphs before the
       // operating system kills the process; buffers and the CLI need headroom.
       const args = file === 'scripts/i18n/build.cjs'
-        ? ['--max-old-space-size=4096', '--expose-gc', file] : [file];
-      const child = spawn(process.execPath, args, { cwd: projectRoot, stdio: 'inherit' });
+        ? ['--max-old-space-size=4096', '--expose-gc', file]
+        : ['--require', path.join(__dirname,'release-catalog-preload.cjs'), file];
+      const child = spawn(process.execPath, args, { cwd: projectRoot, stdio: 'inherit', env:{...process.env,CHRONOGRAPH_RELEASE_CACHE:'1'} });
       active.add(child);
       child.once('error', error => { failed = true; reject(new Error(`${file}: ${error.message}`)); });
       child.once('close', (code, signal) => {

@@ -28,13 +28,21 @@ for(const [from,to,id] of [[1468,1490,'late-bahmani'],[1490,1492,'early-bijapur'
 }
 for(let y=1518;y<1535;y++)exclusive(at('early-bijapur',y),at('early-golconda',y),'Bijapur/Golconda '+y);
 const ports=[
- ['late-portugal',1300,[-9.146812,38.724669]],['early-sweden',1454,[18.095389,59.352706]],['1815-banda-oriental',1828,[-56.172998,-34.856096]],['1914-new-zealand',1849,[174.783266,-41.299988]],['1991-fiji',1970,[178.441707,-18.133016]],['1991-gambia',1965,[-16.591702,13.453877]],['1960-guinea',1958,[-13.682181,9.533469]],['1848-liberia',1847,[-10.79966,6.314582]],['1991-sierra-leone',1961,[-13.236162,8.471957]],['iceland',1918,[-21.950015,64.150024]],['1939-lebanon',1943,[35.507762,33.873921]],['1789-oman',1650,[58.593312,23.613325]],['1991-eq-guinea',1968,[8.783278,3.750015]],['1991-djibouti',1977,[43.148002,11.595015]],['early-tripoli',1951,[13.180012,32.8925]],['1991-vanuatu',1980,[168.316641,-17.73335]]
+ ['late-portugal',1300,[-9.146812,38.724669]],['early-sweden',1454,[18.095389,59.352706]],['1815-banda-oriental',1829,[-56.172998,-34.856096]],['1914-new-zealand',1849,[174.783266,-41.299988]],['1991-fiji',1970,[178.441707,-18.133016]],['1991-gambia',1965,[-16.591702,13.453877]],['1960-guinea',1958,[-13.682181,9.533469]],['1848-liberia',1847,[-10.79966,6.314582]],['1991-sierra-leone',1961,[-13.236162,8.471957]],['iceland',1918,[-21.950015,64.150024]],['1939-lebanon',1943,[35.507762,33.873921]],['1789-oman',1650,[58.593312,23.613325]],['1991-eq-guinea',1968,[8.783278,3.750015]],['1991-djibouti',1977,[43.148002,11.595015]],['early-tripoli',1951,[13.180012,32.8925]],['1991-vanuatu',1980,[168.316641,-17.73335]]
 ];
 for(const [id,start,pt] of ports){
  check(c.displayCartography.land,pt,true,'physical port '+id);
  for(const y of [start,2010,2011,2026])check(at(id,y),pt,true,'political port '+id+' '+y);
  const owners=h.mapAreasAt(2026).filter(a=>!a.sovereign&&!a.overlord&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind)&&G.covers(a.polygons,pt)).map(a=>a.entry);
  assert.deepEqual(owners,[id],'Port assigned twice '+id);
+}
+// Montevideo 300 años, fasc. 3, pp. 47–49: the Brazilian garrison withdrew
+// in April 1829, after the 1828 independence agreement. Retain both sides of
+// this actual-control transition instead of assigning the port too early.
+for(const y of [1828,1829]){
+ const pt=[-56.172998,-34.856096];
+ check(at('1815-banda-oriental',y),pt,y===1829,'Montevideo Uruguayan control '+y);
+ check(at('review148-montevideo',y),pt,y===1828,'Montevideo Brazilian garrison '+y);
 }
 for(const y of [1507,1601,1649,1650,1710]){check(at('late-portugal',y),[58.593312,23.613325],y<1650,'Portugal at Muscat '+y);check(at('1789-oman',y),[58.593312,23.613325],y>=1650,'Oman at Muscat '+y);}
 for(const [y,pt,id] of [[1627,[-59.61,13.10],'late-england'],[1707,[-59.61,13.10],'1789-great-britain'],[1965,[-59.61,13.10],'1789-great-britain'],[1966,[-59.61,13.10],'survey140-barbados'],[2026,[-59.61,13.10],'survey140-barbados'],[1814,[-61.0,14.0],'1789-great-britain'],[1966,[-61.0,14.0],'1789-great-britain'],[1967,[-61.0,14.0],'survey140-saint-lucia'],[1979,[-61.0,14.0],'survey140-saint-lucia'],[2026,[-61.0,14.0],'survey140-saint-lucia']]){

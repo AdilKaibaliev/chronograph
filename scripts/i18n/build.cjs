@@ -108,6 +108,11 @@ const futureRuntime=fs.readFileSync(root+'/../future/runtime.js','utf8').replace
 console.time('Build: historical catalogue');
 const worldCatalog=require('../world/published-catalog.cjs');
 console.timeEnd('Build: historical catalogue');
+// Snapshot before delivery adds events or edits shared nested arrays.
+if(process.env.CHRONOGRAPH_RELEASE_CACHE==='1')require('../release-catalog-cache.cjs').save(require('node:path').resolve(root,'../..'),{
+ 'scripts/world/catalog.cjs':require('../world/catalog.cjs'),
+ 'scripts/world/published-catalog.cjs':worldCatalog
+});
 global.gc?.();
 const expansionCatalog=require('../expansion/catalog.cjs');
 const expansionPublic={...expansionCatalog,sources:Object.fromEntries(Object.entries(expansionCatalog.sources).map(([id,s])=>[id,{title:s.title}]))};
