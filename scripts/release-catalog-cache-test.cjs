@@ -8,6 +8,12 @@ const shared={year:1829},data={a:shared,b:shared,optional:undefined,dates:new Ma
 const fixture=Object.fromEntries(cache.names.map(n=>[n,data]));
 assert.equal(cache.read(root),null);
 cache.save(root,fixture);
+// A fresh build creates this derived file after taking the catalogue snapshot.
+// Creating or regenerating it must not invalidate unchanged catalogue inputs.
+fs.mkdirSync(path.join(root,'scripts/i18n'));
+const messages=path.join(root,'scripts/i18n/compiled-messages.json');
+fs.writeFileSync(messages,'[]');assert(cache.read(root),'Generated translation output invalidates source cache');
+fs.writeFileSync(messages,'[["new translation"]]');assert(cache.read(root),'Regenerated translation output invalidates source cache');
 const one=cache.read(root),two=cache.read(root);
 for(const name of cache.names){assert.deepEqual(one[name],data);assert.equal(one[name].a,one[name].b);assert.notEqual(one[name],two[name]);}
 one[cache.names[0]].a.year=1;assert.equal(two[cache.names[0]].a.year,1829,'Snapshots must not share mutations');
