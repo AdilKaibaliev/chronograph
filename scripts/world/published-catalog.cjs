@@ -30,6 +30,7 @@ c=require('./regional-review-146.cjs').apply(c);
 c=require('./russia-history-review.cjs').apply(c);
 c=require('./regional-review-148.cjs').apply(c);
 c=require('./goa-history-review.cjs').apply(c);
+c=require('./ottoman-history-review.cjs').apply(c);
 // Register political periods before compiling shared and coastal outlines.
 require('./kyrgyz-modern.cjs').applyPoliticalPeriods(c);
 require('./kyrgyz-border-treaties.cjs').applyGeometry(c);

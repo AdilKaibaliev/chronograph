@@ -21,6 +21,7 @@ const checks = [
   'scripts/world/russia-history-review-test.cjs',
   'scripts/world/regional-review-148-test.cjs',
   'scripts/world/goa-history-review-test.cjs',
+  'scripts/world/ottoman-history-review-test.cjs',
   'scripts/ancient/test.cjs',
   'scripts/ancient/boundary-test.cjs',
   'scripts/ancient/continuity-test.cjs',
