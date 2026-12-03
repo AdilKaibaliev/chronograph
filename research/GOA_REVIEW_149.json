@@ -156,5 +156,22 @@
     "Southern acquisition dates differ between 1763 declarations and 1764 occupation/asylum accounts. The Ponda garrison is dated 1763; the southern districts are fully included from 1764.",
     "Only part of Pernem was acquired in 1783. The full district is not painted Portuguese until 1788.",
     "The year view represents the resulting control, so India is shown from 1961, with 19 December specified in the narrative."
-  ]
+  ],
+  "physicalCoast": {
+    "source": "Natural Earth 1:10m Land",
+    "url": "https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/",
+    "data": "scripts/world/goa-coast-149.json",
+    "reason": "The previous 1:50m mask omitted Panaji and western Tiswadi. The same finer physical coastline now clips historic fills and draws the basemap; estuaries remain water.",
+    "controls": {
+      "land": [
+        "Panaji",
+        "Old Goa"
+      ],
+      "water": [
+        "Arabian Sea west of Goa",
+        "Mandovi mouth",
+        "Zuari mouth"
+      ]
+    }
+  }
 }

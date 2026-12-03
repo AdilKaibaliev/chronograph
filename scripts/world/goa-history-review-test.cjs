@@ -1,6 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict'),G=require('./cartography-geometry.cjs'),clip=require('../vendor/polygon-clipping.cjs');
 function run(c){
+ if(c.displayCartography){
+  const land=c.displayCartography.land;
+  assert(land&&G.covers(land,[73.8278,15.4989]),'Panaji must remain on the physical basemap');
+  for(const p of [[73.72,15.48],[73.802,15.49],[73.822,15.416]])assert(!G.covers(land,p),'Sea and estuaries must remain water '+p);
+ }
  const h=require('./core.js').createWorldHistory(c),a=(id,y)=>h.mapAreasAt(y).find(a=>a.entry===id),owns=(id,y,p)=>!!a(id,y)&&G.covers(a(id,y).polygons,p);
  let checks=0;const pairs=new Set,check=(id,y,p,want=true)=>{checks++;assert.equal(owns(id,y,p),want,id+' '+y+' '+p);};
  const goa='1960-goa',occ='review149-goa-occupation';
