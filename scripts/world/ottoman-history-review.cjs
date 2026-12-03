@@ -163,7 +163,10 @@ function apply(c){
    for(const r of active){q=D(q,r.shape);if(r.owner===id)q=G.merge([q,r.shape]);if(q!==p)refs.add(r.source);}
    // Keep an empty footprint out of the renderer; no target is entirely lost.
    if(!q.length)throw Error('Empty Ottoman review '+id+' '+y);
-   c.outlines.push({...a,...o,id:'ott150-'+id+'-'+y,from:y,to:cuts[i+1],polygons:q,points:q[0],sources:[...refs],approx:true});records.push([id,y,cuts[i+1]]);
+   // Geometry changes must preserve the effective category already assigned
+   // by earlier reviews (for example modern Transylvania is a cultural region).
+   const kind=o?.kind||c.cartography.kinds?.[a.id]||a.kind;
+   c.outlines.push({...a,...o,kind,id:'ott150-'+id+'-'+y,from:y,to:cuts[i+1],polygons:q,points:q[0],sources:[...refs],approx:true});records.push([id,y,cuts[i+1]]);
   }
  }
  const ev=[
@@ -179,7 +182,7 @@ function apply(c){
   ['salonika',1912,GR,[22.94,40.64],'Переход Салоник под греческий контроль|Thessaloniki passes to Greek control|Салоникинин грек көзөмөлүнө өтүшү','Гарнизон капитулирует 26 октября по юлианскому календарю, 8 ноября по григорианскому, в 1912 году.|The garrison surrenders on 26 October Julian, 8 November Gregorian, in 1912.|Гарнизон 1912-жылы юлиан календары боюнча 26-октябрда, григориан календары боюнча 8-ноябрда багынган.','ott150Salonika'],
   ['edirne',1913,O,[26.55,41.68],'Борьба за Эдирне|Struggle for Edirne|Эдирне үчүн күрөш','Болгарские войска занимают Эдирне в марте 1913 года; в июле османские войска возвращают город.|Bulgarian troops take Edirne in March 1913; Ottoman forces recover it in July.|Болгар аскерлери Эдирнени 1913-жылдын мартында алган; июлда Осмон аскерлери шаарды кайтарган.','ott150Thrace'],
   ['sultanate',1922,'1939-turkey',[32.85,39.93],'Упразднение султаната|Abolition of the sultanate|Султандыктын жоюлушу','1 ноября 1922 года Великое национальное собрание упраздняет султанат. Республика будет провозглашена в 1923 году.|The Grand National Assembly abolishes the sultanate on 1 November 1922. The republic will be proclaimed in 1923.|1922-жылдын 1-ноябрында Улуу улуттук жыйын султандыкты жойгон. Республика 1923-жылы жарыяланат.','ott150End']
- ];for(const x of ev)event(...x);
+ ];for(const x of ev)event(...x,...(['sultanate','belgrade-keys'].includes(x[0])?['politics']:[]));
  event('baghdad',1917,'ott150-baghdad',[44.36,33.31],'Вступление британско-индийских войск в Багдад|British-Indian forces enter Baghdad|Британ-индия аскерлеринин Багдадга кириши',c.entries.find(e=>e.id==='ott150-baghdad').phases[0].text.join('|'),'ott150Baghdad');
  event('smyrna',1919,GR,[27.14,38.42],'Греческая высадка в Смирне|Greek landing at Smyrna|Смирнага грек аскерлеринин түшүшү','15 мая 1919 года начинается греческая оккупация Смирны. Турецкие войска возвращают город 9 сентября 1922 года.|Greek occupation of Smyrna begins on 15 May 1919. Turkish forces recover the city on 9 September 1922.|Смирнанын грек оккупациясы 1919-жылдын 15-майында башталган. Түрк аскерлери шаарды 1922-жылдын 9-сентябрында кайтарган.','ott150Smyrna');
  c.ottomanReview150={version:1,date:'2026-12-03',added,events,frames:records,sources:Object.keys(sources),precision:'Island coastlines and regional reconstructions; annual control at year end. City windows do not define the full surrounding province.',remaining:['Detailed changing fronts in Anatolia, 1919–1921','Surveyed inland limits of the Temesvar eyalet','Small Venetian offshore forts on Crete below base-map resolution','Early fourteenth-century local control beyond the documented Bithynian towns']};

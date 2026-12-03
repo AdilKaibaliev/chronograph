@@ -46,6 +46,8 @@ function run(c){
  for(const id of c.ottomanReview150.added)for(const p of h.entry(id).phases){assert(p.from<p.to);assert.equal(p.text.length,3);assert(p.text.every(Boolean));for(const s of p.sources)assert(c.sources[s]);}
  for(const id of c.ottomanReview150.events){const e=h.record(id);assert(e&&e.coord.length===2);assert(e.title.every(Boolean)&&e.text.every(Boolean));}
  assert.equal(h.entry('ott150-tripoli').region,'africa');
+ for(let y=1919;y<=1945;y++)assert.equal(at('early-transylvania',y).kind,'cultural','Preserve the reviewed interwar regional category '+y);
+ for(const id of ['ott150-sultanate','ott150-belgrade-keys'])assert.equal(h.record(id).kind,'politics','Peaceful political transfer is not a battle');
  return {pass:true,placeChecks:checks,neighbourPairs:seen.size,events:c.ottomanReview150.events.length,scope:'Bithynia regression; Gallipoli, Belgrade, Temesvar, Rhodes, Cyprus, Crete, Edirne, Thessaloniki, Athens, Smyrna, Baghdad, Tripoli and the end of the sultanate'};
 }
 if(require.main===module){const html=require('node:fs').readFileSync('index.html','utf8');console.log(JSON.stringify(run(JSON.parse(html.match(/const WORLD_HISTORY=([^\n]+);/)[1]))));}
