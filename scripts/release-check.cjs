@@ -27,6 +27,8 @@ const checks = [
   'scripts/ancient/continuity-test.cjs',
   'scripts/world/test.cjs',
   'scripts/world/render-test.cjs',
+  'scripts/world/kyrgyz-theme-policy-test.cjs',
+  'scripts/world/kyrgyz-theme-entrypoints-test.cjs',
   'scripts/world/province-gaps-test.cjs',
   'scripts/world/paint-composition-test.cjs',
   'scripts/world/kyrgyz-frontiers-test.cjs',

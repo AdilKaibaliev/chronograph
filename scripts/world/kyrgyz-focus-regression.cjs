@@ -10,7 +10,7 @@ let onYear;
 const ctx={year:1733,renderedYear:1733,pendingFocus:null,state:{selected:'old',open:true},worldState:{},panel:node,window:{CHRONOGRAPH_LOADER:{pendingYear:null}},
  course:{record:id=>events[id],activeAt:(id,y)=>events[id]?.year===y},document:{body:node},$:()=>node,stopPlay(){},switchPanel(){},draw(){},queueLocationSave(){},matchMedia:()=>({matches:false}),focus:e=>focused.push(e.id),
  MutationObserver:class{constructor(cb){onYear=cb;}observe(){}},
- render(){ctx.renderedYear=ctx.year;},renderYear(y){ctx.window.CHRONOGRAPH_LOADER.pendingYear=y===ctx.year?null:y;},current(){return events[ctx.state.selected];}};
+ setTheme(active){ctx.state.open=active;},render(){ctx.renderedYear=ctx.year;},renderYear(y){ctx.window.CHRONOGRAPH_LOADER.pendingYear=y===ctx.year?null:y;},current(){return events[ctx.state.selected];}};
 vm.createContext(ctx);vm.runInContext(choose+'\n'+observer,ctx);
 ctx.choose('later',true);assert.deepEqual(focused,[],'Do not focus the old map before the selected year loads');
 ctx.year=1916;ctx.window.CHRONOGRAPH_LOADER.pendingYear=null;onYear();assert.deepEqual(focused,['later'],'Focus the selected episode after deferred year rendering');

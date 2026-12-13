@@ -40,13 +40,13 @@ const start=runtime.indexOf('function renderWorldMap(){');
 const end=runtime.indexOf('function updateWorldMarkerScale(){',start);
 assert(start>=0&&end>start,'Cannot locate the production map renderer');
 const context={
- ChronographMilitary,
+ ChronographMilitary,ChronographKyrgyzTheme:require('./kyrgyz-theme-policy.js'),
  WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),EMPIRES:JSON.parse(fs.readFileSync('index.html','utf8').match(/const EMPIRES=([^\n]+);/)[1]),translate:s=>s,language:'ru',
  year:1299,worldState:{region:'arctic',area:'',selected:'',event:'',controlView:'recognised'},
  layerState:{empires:true,places:true},overlayOpacity:.5,
  empireLayer:{querySelectorAll:s=>s.includes('[data-empire-type=empire]')?[{getAttribute:()=> 'M0 0L10 0L10 10Z'}]:[]},
  worldDefs:new SvgNode('defs'),worldTerritoryLayer:new SvgNode('g'),worldTerritoryLabels:new SvgNode('g'),worldLayer:new SvgNode('g'),
- document:{createElementNS:(_,name)=>new SvgNode(name)},svg:{namespaceURI:'http://www.w3.org/2000/svg'},
+ document:{body:{classList:{contains:()=>true}},createElementNS:(_,name)=>new SvgNode(name)},svg:{namespaceURI:'http://www.w3.org/2000/svg'},
  SVG_W:1440,SVG_H:720,TIMELINE_MAX:catalog.range?.max??1299,
  project:([x,y])=>[x,y],polygonPath:rings=>rings.map(ring=>'M'+ring.map(p=>p.join(' ')).join('L')+'Z').join(''),
  wl:row=>row[0],wt:key=>key,hideTooltip:()=>{},updateWorldMarkerScale:()=>{}

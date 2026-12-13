@@ -159,6 +159,7 @@
  function draw(){
   map.replaceChildren();
   territoryMap.replaceChildren();
+  const kyrgyzTheme=document.body.classList.contains('kyrgyz-study-mode'),mapRecords=(year<610?active(year):[]).filter(r=>ChronographKyrgyzTheme.ancientVisible(r,kyrgyzTheme));
   document.body.classList.toggle('continuity-map',year>=610&&visibleTerritories().length>0);
   for(const r of visibleTerritories()){
    const e=boundaryEntities.get(r.id),shape=document.createElementNS(svg.namespaceURI,'path');shape.setAttribute('d',pathFor(r.geometry));shape.setAttribute('fill-rule','evenodd');shape.setAttribute('vector-effect','non-scaling-stroke');shape.dataset.ancientTerritory=r.id;
@@ -178,7 +179,7 @@
    const base=document.createElementNS(ns,'path');base.setAttribute('d',pathFor(f.geometry));base.setAttribute('class','ancient-war-ground');base.setAttribute('fill-rule','evenodd');territoryMap.append(base);
    const p=document.createElementNS(ns,'path');p.setAttribute('d',pathFor(f.geometry));p.setAttribute('fill-rule','evenodd');p.setAttribute('class','ancient-war-front');p.setAttribute('role','button');p.setAttribute('tabindex','0');p.setAttribute('aria-label',loc(record.title));p.dataset.ancientFrontier=f.id;const title=document.createElementNS(ns,'title');title.textContent=loc(record.title);p.append(title);bindMapAction(p,()=>{selected=f.id;renderPanels();switchPanel('selection');});territoryMap.append(p);
   }
-  for(const r of (year<610?active(year):[]).filter(r=>r.coord)){
+  for(const r of mapRecords.filter(r=>r.coord)){
    const [x,y]=project(r.coord),g=document.createElementNS(svg.namespaceURI,'g');g.setAttribute('transform',`translate(${x},${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',loc(r.title));g.dataset.ancientMarker=r.id;g.dataset.ancientKind=r.kind;
    // Nested inverse scale keeps labels legible without growing over the atlas.
    const inner=document.createElementNS(svg.namespaceURI,'g');inner.classList.add('ancient-marker-content');inner.setAttribute('transform',`scale(${1/(mapState.scale*(svg.getScreenCTM()?.a||1))})`);
@@ -189,7 +190,7 @@
   }
   // Regional evidence uses hollow dashed symbols. It never acquires a state
   // fill, a capital symbol or a migration arrow through geographic inference.
-  for(const r of year<610?active(year):[])for(const ref of r.geographicReferences||[]){
+  for(const r of mapRecords)for(const ref of r.geographicReferences||[]){
    const ns=svg.namespaceURI,g=document.createElementNS(ns,'g');g.setAttribute('transform',`translate(${project(ref.coord)})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',loc(ref.label)+' · '+loc(ref.title));g.dataset.ancientGeography=ref.id;g.dataset.ancientMarker=r.id+':'+ref.id;
    const inner=document.createElementNS(ns,'g');inner.classList.add('ancient-marker-content');inner.setAttribute('transform',`scale(${1/(mapState.scale*(svg.getScreenCTM()?.a||1))})`);
    const ring=document.createElementNS(ns,'circle');ring.setAttribute('r','10');ring.setAttribute('class','ancient-regional-reference');
@@ -219,6 +220,7 @@
  const originalLayerState=applyLayerState;applyLayerState=function(){originalLayerState();syncAncientLayers();};
  function drawMovement(){
   movementMap.replaceChildren();const m=catalog.movements.find(m=>m.record===selected&&m.from<=year&&year<m.to);if(!m||environmentOnly)return;
+  if(!ChronographKyrgyzTheme.ancientVisible(catalog.records.find(r=>r.id===m.record),document.body.classList.contains('kyrgyz-study-mode')))return;
   const ns=svg.namespaceURI,[a,b]=m.endpoints.map(p=>project(p.coord)),defs=document.createElementNS(ns,'defs'),marker=document.createElementNS(ns,'marker');marker.id='ancientArrow';for(const [k,v]of Object.entries({viewBox:'0 0 10 10',refX:'9',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto'}))marker.setAttribute(k,v);const tip=document.createElementNS(ns,'path');tip.setAttribute('d','M0 0 L10 5 L0 10Z');tip.setAttribute('fill','#603c17');marker.append(tip);defs.append(marker);movementMap.append(defs);
   const p=document.createElementNS(ns,'path');p.dataset.ancientMovement=m.id;p.setAttribute('class','ancient-movement-line');p.setAttribute('d',`M${a} L${b}`);p.setAttribute('marker-end','url(#ancientArrow)');p.setAttribute('vector-effect','non-scaling-stroke');movementMap.append(p);
   for(let i=0;i<2;i++){const g=document.createElementNS(ns,'g');g.setAttribute('transform',`translate(${i?b:a})`);const inner=document.createElementNS(ns,'g');inner.classList.add('ancient-movement-label');const dot=document.createElementNS(ns,'circle');dot.setAttribute('r','4');const label=document.createElementNS(ns,'text');label.setAttribute('x','8');label.setAttribute('y',i?'18':'-8');label.textContent=loc(m.endpoints[i].title);inner.append(dot,label);g.append(inner);movementMap.append(g);}resizeMovements();

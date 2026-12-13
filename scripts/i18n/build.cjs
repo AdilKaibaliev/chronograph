@@ -62,6 +62,10 @@ for(const e of empires){const old=originalEmpires.find(o=>o.id===e.id);if(!old){
 rows.push(['Антарктида','Antarctica','Антарктида'],['Географический ориентир.','Geographic reference.','Географиялык багыт белгиси.']);
 const islamRouteData=require('../world/islam-routes.cjs');
 let html=require('../late/prepare.cjs')(source).replaceAll('CHRONOGRAPH 1.0 RC3.8','CHRONOGRAPH 1.41.0');
+// Keep legacy regional controls synchronized with the optional history topic.
+const kyrgyzPanelPattern=/function renderKyrgyzHistory\(y\)\{[\s\S]*?\n\}/;
+assert(kyrgyzPanelPattern.test(html),'Missing Kyrgyz regional panel');
+html=html.replace(kyrgyzPanelPattern,()=>fs.readFileSync(root+'/../world/kyrgyz-panel.js','utf8').replaceAll('\r\n','\n').trimEnd());
 html=html.replace('function renderRoute(e){','const ISLAM_ROUTE_PATHS='+JSON.stringify(Object.fromEntries(islamRouteData.records.filter(r=>r.id==="atlas-"+r.year).map(r=>[r.year,r.points])))+';\nconst ISLAM_CAMPAIGN_ROUTES='+JSON.stringify(islamRouteData.records)+';\nfunction renderRoute(e){');
 // Replace the archived inter-event narration in every view that uses activeEvent.
 const activeStart=html.indexOf('function activeEvent(y){');
@@ -202,7 +206,7 @@ require('../world/migration-review.cjs').world(worldData);
 islamRouteData.apply(worldData);
 worldData.sources=Object.fromEntries(Object.entries(worldData.sources).map(([id,s])=>[id,{title:s.title}]));
 html=html.replace('TIMELINE_MAX=2010;','TIMELINE_MAX=2026;').replaceAll('max="2010"','max="2026"').replace('1789,2010];','1789,2026];');
-const worldRuntime=fs.readFileSync(root+'/../world/military-core.js','utf8').replace("if(typeof module!=='undefined')module.exports=ChronographMilitary;",'')+'\n'+fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');
+const worldRuntime=fs.readFileSync(root+'/../world/kyrgyz-theme-policy.js','utf8')+'\n'+fs.readFileSync(root+'/../world/military-core.js','utf8').replace("if(typeof module!=='undefined')module.exports=ChronographMilitary;",'')+'\n'+fs.readFileSync(root+'/../world/core.js','utf8').replace("if(typeof module!=='undefined')module.exports={createWorldHistory};",'')+'\nconst WORLD_HISTORY='+JSON.stringify(worldData).replaceAll('<','\\u003c')+';\n'+fs.readFileSync(root+'/../world/border-evidence.js','utf8')+'\n'+fs.readFileSync(root+'/../world/runtime.js','utf8').replace('// TERRITORIES_RUNTIME',fs.readFileSync(root+'/../world/territory-runtime.js','utf8'))+'\n'+fs.readFileSync(root+'/../late/runtime.js','utf8')+'\n'+fs.readFileSync(root+'/../world/map-transition.js','utf8');
 const incidentCatalog=require('../incidents/catalog.cjs');
 const incidentRegistry=require('../incidents/registry.json');
 const incidentPublic={...incidentCatalog,sources:Object.fromEntries(Object.entries(incidentCatalog.sources).map(([id,s])=>[id,{title:s.title}]))};

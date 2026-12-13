@@ -296,7 +296,8 @@ function worldBasePolities(){const african=new Set(['aksum','fatimid','ayyubid',
 const militaryYears=ChronographMilitary.index(WORLD_HISTORY.events);
 function renderMilitaryMarkers(metrics){
  for(const n of worldLayer.querySelectorAll('.world-military-marker'))n.remove();
- const selected=worldHistory.record(worldState.event),records=[...(militaryYears.get(year)||[])];
+ const kyrgyzTheme=document.body.classList.contains('kyrgyz-study-mode'),visible=e=>ChronographKyrgyzTheme.eventVisible(e,kyrgyzTheme);
+ const selectedRecord=worldHistory.record(worldState.event),selected=visible(selectedRecord)?selectedRecord:null,records=(militaryYears.get(year)||[]).filter(visible);
  const selectedInYear=selected&&(selected.dateAlternatives?selected.dateAlternatives.includes(year):selected.from<=year&&year<=selected.to),comparisonYear=selected&&WORLD_HISTORY.mapComparisons?.[selected.id]?.frames.some(f=>f[0]===year);
  if(selected&&ChronographMilitary.style(selected)&&(selectedInYear||comparisonYear)&&!records.some(e=>e.id===selected.id))records.push(selected);
  const sn=(name,attrs={})=>{const n=document.createElementNS(svg.namespaceURI,name);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
@@ -313,12 +314,14 @@ function renderMilitaryMarkers(metrics){
 }
 function renderWorldMap(){
  worldLayer.replaceChildren();worldLayer.classList.toggle('hidden-layer',!layerState.places);
+ const kyrgyzTheme=document.body.classList.contains('kyrgyz-study-mode');
  const sn=(name,attrs)=>{const n=document.createElementNS(svg.namespaceURI,name);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,v);return n;};
  const defs=sn('defs'),pattern=sn('pattern',{id:'worldCoreHatch',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(30)'});pattern.append(sn('path',{d:'M0 0V6',stroke:'#765629','stroke-width':1,'stroke-opacity':.38}));defs.append(pattern);
  const arrow=sn('marker',{id:'worldRouteArrow',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:'#9a351e'}));defs.append(arrow);worldLayer.append(defs);
  renderWorldTerritories();
  // The region selector scopes the reading panel, never the world's geography.
  for(const {entry,phase,coord} of worldHistory.at(year)){
+  if(!ChronographKyrgyzTheme.markerVisible(entry,kyrgyzTheme))continue;
   const g=document.createElementNS(svg.namespaceURI,'g'),[x,y]=project(coord),inner=document.createElementNS(svg.namespaceURI,'g');
   g.setAttribute('class','world-marker'+(worldState.selected===entry.id?' selected':''));g.dataset.worldPlace=entry.id;g.dataset.px=x;g.dataset.py=y;
   g.setAttribute('transform',`translate(${x} ${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',wl(entry.name)+' · '+wl(phase.period));
@@ -333,7 +336,7 @@ function renderWorldMap(){
   g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();worldChoosePlace(entry.id,true);}};
   worldLayer.append(g);
  }
- const event=worldHistory.record(worldState.event);
+ const selectedEvent=worldHistory.record(worldState.event),event=ChronographKyrgyzTheme.eventVisible(selectedEvent,kyrgyzTheme)?selectedEvent:null;
  const lesson=event&&WORLD_HISTORY.mapComparisons?.[event.id];
  for(const [coord,name] of lesson?.places||event?.routeStops||event?.mapPlaces||[]){
   const [x,y]=project(coord),group=sn('g',{class:'world-marker world-comparison-place',transform:'translate('+x+' '+y+')','data-px':x,'data-py':y}),inner=sn('g',{class:'world-marker-inner'}),label=sn('text'),title=sn('title');
@@ -425,7 +428,7 @@ function renderWorldHistory(){
  if(selected&&(year<selected.from||year>selected.to)&&!lesson?.frames.some(([y])=>y===year))worldState.event='';
  const areas=worldHistory.mapAreasAt(year),items=worldHistory.at(year);
  const snapshot=language+'|'+areas.map(a=>a.id).join(',')+'|'+items.map(i=>i.entry.id+':'+i.phase.from).join(',');
- const mapKey=[snapshot,year<1300||lesson?year:'',worldState.area,worldState.selected,worldState.event,layerState.empires,layerState.places,overlayOpacity,showMongolUluses].join('|');
+ const mapKey=[snapshot,year<1300||lesson?year:'',worldState.area,worldState.selected,worldState.event,layerState.empires,layerState.places,overlayOpacity,showMongolUluses,document.body.classList.contains('kyrgyz-study-mode')].join('|');
  const cardKey=[snapshot,worldState.region,worldState.mode,worldState.studySearch,worldState.selected,worldState.area,worldBasePolities().map(p=>p.id+':'+p.name).join(',')].join('|');
  const chronologyKey=[language,worldState.region,worldState.mode,worldState.type,worldState.century,worldState.search,worldState.event].join('|');
  renderWorldControls();

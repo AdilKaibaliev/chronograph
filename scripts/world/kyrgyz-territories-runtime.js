@@ -40,7 +40,7 @@
    if(linked.current.length||linked.previous||linked.next){explore.append(el('h4','',t('explore')));for(const [label,items]of [['now',linked.current],['earlier',linked.previous?[linked.previous]:[]],['later',linked.next?[linked.next]:[]]]){if(!items.length)continue;const group=el('div','kyrgyz-territory-episodes');group.append(el('small','',t(label)));for(const e of items){const date=e.periodLabel?wl(e.periodLabel):ancientCalendar.format(e.year,language),b=button(date+' · '+wl(e.title),()=>{panel.open=false;document.dispatchEvent(new CustomEvent('kyrgyz-open-episode',{detail:{id:e.id,navigate:label!=='now'}}));});b.dataset.territoryEpisode=e.id;b.dataset.episodeRelation=label;group.append(b);}explore.append(group);}card.append(explore);}
    panel.insertBefore(card,list);}
  }
- function render(){scheduled=false;const f=model.at(year),visible=layerState.empires!==false&&!document.body.classList.contains('future-mode'),key=f.from+'|'+f.to+'|'+visible;
+ function render(){scheduled=false;const f=model.at(year),visible=document.body.classList.contains('kyrgyz-study-mode')&&layerState.empires!==false&&!document.body.classList.contains('future-mode'),key=f.from+'|'+f.to+'|'+visible;
   if(tipContext!==year+'|'+language){tipContext=year+'|'+language;hideTooltip();}
   if(key!==signature){signature=key;hideTooltip();painted.replaceChildren();references.replaceChildren();hits.replaceChildren();layer.classList.toggle('hidden-layer',!visible);
    if(visible){for(const l of f.layers){const g=sn('g',{'data-kyrgyz-territory-kind':l.kind,class:'kyrgyz-territory '+l.kind}),d=worldPolygonPath(l.polygons);g.append(sn('path',{d,class:'kyrgyz-territory-fill','fill-rule':'nonzero'}),sn('path',{d,class:'kyrgyz-territory-edge'}));painted.append(g);}

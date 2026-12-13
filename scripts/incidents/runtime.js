@@ -14,10 +14,12 @@ function sizeEventAccents(){
 }
 function showYearEventAccents(y){
  clearEventAccent();
- const seen=new Set();
+ const seen=new Set(),kyrgyzTheme=document.body.classList.contains('kyrgyz-study-mode');
  for(const e of eventAccentRecords.get(y)||[]){
+  if(!ChronographKyrgyzTheme.eventVisible(e,kyrgyzTheme))continue;
   const key=e.coord.join(',');if(seen.has(key))continue;seen.add(key);
   const g=document.createElementNS(svg.namespaceURI,'g');g.setAttribute('class','year-event-accent');g.setAttribute('transform','translate('+project(e.coord).join(' ')+')');g.setAttribute('aria-hidden','true');
+  if(ChronographKyrgyzTheme.detailEvent(e))g.dataset.kyrgyzDetail='true';
   const inner=document.createElementNS(svg.namespaceURI,'g');inner.setAttribute('class','year-event-accent-inner');
   for(const [r,cls] of [[13,'year-event-ring'],[4,'year-event-dot']]){const circle=document.createElementNS(svg.namespaceURI,'circle');circle.setAttribute('r',r);circle.setAttribute('class',cls);inner.append(circle);}
   const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=wl(e.title);g.append(title,inner);pulseLayer.append(g);
@@ -29,7 +31,10 @@ function showYearEventAccents(y){
 new MutationObserver(sizeEventAccents).observe(viewport,{attributes:true,attributeFilter:['transform']});
 new ResizeObserver(sizeEventAccents).observe(svg);
 eventMotion.addEventListener('change',clearEventAccent);
-new MutationObserver(()=>{if(document.body.classList.contains('future-mode'))clearEventAccent();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{
+ if(document.body.classList.contains('future-mode'))clearEventAccent();
+ else if(!document.body.classList.contains('kyrgyz-study-mode'))for(const node of pulseLayer.querySelectorAll('[data-kyrgyz-detail]'))node.remove();
+}).observe(document.body,{attributes:true,attributeFilter:['class']});
 const eventPreviousHistoryHook=worldHistoryHook;
 const eventMapSliceNote=document.querySelector('.map-slice-note');
 eventMapSliceNote.dataset.localeOwned='true';

@@ -13,7 +13,7 @@
  const button=(text,fn)=>{const b=node('button','',text);b.type='button';b.onclick=fn;return b;};
  function date(e){return createKyrgyzStudy.eventDate(e,language)||(e.approx?wl(['Около ','Around ','Болжол менен ']):'')+(e.from===e.to?ancientCalendar.format(e.year,language):ancientCalendar.format(e.from,language)+' — '+ancientCalendar.format(e.to,language));}
  function groups(){if(lastYear!==year){lastYear=year;lastGroups=history.placesAt(year);}return lastGroups;}
- function visibleGroups(){const m=worldLabelMetrics();if(layerState.places===false||mapState.scale<3||document.body.classList.contains('future-mode'))return [];
+ function visibleGroups(){const m=worldLabelMetrics();if(!document.body.classList.contains('kyrgyz-study-mode')||layerState.places===false||mapState.scale<3||document.body.classList.contains('future-mode'))return [];
   const selected=new Set($('panel-compare').hidden?[]:[...$('kyrgyzStudyMap').querySelectorAll('[data-study-pin]')].map(p=>p.dataset.px+','+p.dataset.py));
   return groups().filter(g=>{const point=project(g.coord);if(selected.has(point.join(',')))return false;const [x,y]=m.point(...point);return x>12&&y>12&&x<m.width-12&&y<m.height-12;});
  }

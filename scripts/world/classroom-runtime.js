@@ -81,7 +81,12 @@
   const status=make('p','classroom-status');status.id='classroomVisibleCount';status.setAttribute('role','status');content.append(status);const list=make('div','classroom-events');list.id='classroomVisibleList';content.append(list);const detail=make('section','classroom-event-detail');detail.id='classroomEventDetail';detail.hidden=true;content.append(detail);renderVisibleList();
  }
  function renderVisibleList(){
-  if(!state.open||state.tab!=='events'||!$('classroomVisibleList'))return;const key=year+'|'+state.span;if(key!==cacheKey){cacheKey=key;candidates=C.candidates(WORLD_HISTORY,ANCIENT_PREVIEW,KYRGYZ_STUDY,year,state.span);}
+  if(!state.open||state.tab!=='events'||!$('classroomVisibleList'))return;const themed=document.body.classList.contains('kyrgyz-study-mode'),key=year+'|'+state.span+'|'+themed;
+  if(key!==cacheKey){cacheKey=key;
+   // Omit optional lessons before deduplication, so a shared world event is
+   // still available in the general atlas under its ordinary world record.
+   candidates=C.candidates(WORLD_HISTORY,ANCIENT_PREVIEW,themed?KYRGYZ_STUDY:{lessons:[]},year,state.span).filter(e=>themed||(e.source!=='kyrgyz'&&ChronographKyrgyzTheme.eventVisible(e,false)&&ChronographKyrgyzTheme.ancientVisible(e,false)));
+  }
   const rows=candidates.filter(e=>C.inView(e,bounds(),project)),list=$('classroomVisibleList');list.replaceChildren();$('classroomVisibleCount').textContent=t('found')+rows.length+' · '+date(year);
   if(!rows.length)list.append(make('p','classroom-empty',t('noEvents')));
   for(const e of rows.slice(0,state.limit)){const b=button(wl(e.title),()=>showDetail(e));b.dataset.visibleEvent=e.sourceKey;b.append(make('small','',eventDate(e)));list.append(b);}
@@ -130,6 +135,7 @@
  const oldLocation=worldLocationHook;worldLocationHook=url=>{oldLocation?.(url);for(const key of ['learn','lesson','step','before'])url.searchParams.delete(key);if(state.open){url.searchParams.set('learn',state.tab);if(state.tab==='lesson'){const c=lesson();url.searchParams.set('lesson',c.id);url.searchParams.set('step',progress(c).step);}}if(state.comparing)url.searchParams.set('before',state.before);};
  function onView(){clearTimeout(eventsTimer);eventsTimer=setTimeout(renderVisibleList,140);if(state.comparing){clearTimeout(viewTimer);viewTimer=setTimeout(()=>{const key=viewKey(view());if(key!==lastView){lastView=key;syncFrame();}},35);}}
  new MutationObserver(onView).observe(viewport,{attributes:true,attributeFilter:['transform']});new ResizeObserver(onView).observe(svg);
+ document.addEventListener('kyrgyz-context-change',renderVisibleList);
  new MutationObserver(()=>{clearTimeout(yearTimer);yearTimer=setTimeout(()=>{state.detail=null;state.limit=16;if(state.comparing&&year<=state.before){if(year===-350000)stopComparison();else{state.before=C.previousYear(year);frameYear=null;}}if(state.open&&document.activeElement?.tagName!=='TEXTAREA')render();if(state.comparing){lastSnapshotYear=year;syncFrame();updateComparison();}},90);}).observe($('timelineYear'),{childList:true,subtree:true,characterData:true});
  new MutationObserver(()=>{if(document.body.classList.contains('future-mode')){stopComparison();panel.hidden=true;}else panel.hidden=!state.open;}).observe(document.body,{attributes:true,attributeFilter:['class']});
  localeSelect.addEventListener('change',()=>{render();syncFrame(true);if(frame)frame.title=t('before');updateComparison();});

@@ -1,4 +1,7 @@
 .kyrgyz-study[hidden],#kyrgyzStudyKey[hidden]{display:none!important}
+/* Detailed history is an explicit topic on the common world map. */
+body:not(.kyrgyz-study-mode) :is(#kyrgyzParallel,#kyrgyzScope,#kyrgyzRouteLayer,#kyrgyzMovements,#kyrgyzMovementKey,#kyrgyzLocalMap,#kyrgyzLocalHistory,#kyrgyzResidenceMap,#kyrgyzResidence,#kyrgyzTerritoriesMap,#kyrgyzTerritories,#kyrgyzStudyMap,#kyrgyzStudyKey,#kyrgyzConcurrentMap){display:none!important}
+#kyrgyzHistoryBtn[aria-pressed=true]{background:#51452e;border-color:#d4b46f;color:#fff0cc}
 .kyrgyz-study-mode #panel-compare>:not(#kyrgyzStudy){display:none!important}
 .kyrgyz-study-mode #panel-compare>#kyrgyzStudy:not([hidden]){display:block!important}
 .kyrgyz-study-mode #starsCard{max-height:96px}

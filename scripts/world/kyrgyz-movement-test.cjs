@@ -15,10 +15,13 @@ const context={year:1916,language:'ru',KYRGYZ_STUDY:catalog,createKyrgyzStudy,$:
 vm.runInNewContext(fs.readFileSync('scripts/world/kyrgyz-movement-runtime.js','utf8'),context);
 const flush=()=>{while(frames.length)frames.shift()();},change=target=>{observers.filter(o=>o.target===target).forEach(o=>o.fn());flush();};flush();
 const layer=context.viewport.children.find(n=>n.id==='kyrgyzMovements'),key=get('mapCard').children.find(n=>n.id==='kyrgyzMovementKey');
+assert.equal(layer.children.length,0,'General atlas shows optional Kyrgyz routes');assert(key.hidden,'General atlas shows the Kyrgyz movement legend');
+const theme=on=>{context.document.body.classList.toggle('kyrgyz-study-mode',on);change(context.document.body);};theme(true);assert.equal(context.year,1916,'Theme activation changes the common year');assert(layer.children.length,'Enabled theme does not show dated routes');
 assert.equal(key.style.top,'84px');get('toolbar').rect.bottom=188;change(get('toolbar'));assert.equal(key.style.top,'124px','Legend must follow a wrapped toolbar');
 const course=createKyrgyzStudy(catalog),years=[...new Set(catalog.lessons.filter(e=>e.route||e.routes).flatMap(e=>[e.from,e.to,e.to+1]))];
 for(const y of years){context.year=y;change(get('timelineYear'));const expected=course.at(y).filter(e=>y>=(e.movementFrom??e.from)&&y<=(e.movementTo??e.to)).flatMap(e=>(e.routes||[e.route]).filter(r=>r?.length>1));assert.equal(layer.children.length,expected.length,'Route dates '+y);assert.equal(key.hidden,!expected.length,'Legend dates '+y);}
 context.year=1916;change(get('timelineYear'));assert(layer.children.length);
+const enabledCount=layer.children.length;theme(false);assert.equal(context.year,1916);assert.equal(layer.children.length,0,'Closing theme leaves movement routes');assert(key.hidden,'Closing theme leaves the movement legend');theme(true);assert.equal(context.year,1916);assert.equal(layer.children.length,enabledCount,'Reopening theme loses the current routes');assert(!key.hidden);
 context.layerState.routes=false;change(context.routeLayer);assert.equal(layer.children.length,0);assert(key.hidden,'Hidden routes retain their legend');context.layerState.routes=true;change(context.routeLayer);assert(layer.children.length,'Routes do not immediately return');
 const hit=layer.querySelectorAll('.kyrgyz-movement-hit')[0],event=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
 hit.onpointerdown(event(100,100));hit.onpointerup(event(100,100));hit.onclick({detail:1});assert.equal(opened.length,1,'Tap opens exactly once');
@@ -35,6 +38,7 @@ Node.prototype.addEventListener=function(){};
 const selectedMap=new Node('g'),selectedKey=new Node('div');let selected;
 const selectedContext={course,year:1982,current:()=>selected,createKyrgyzStudy,date:e=>createKyrgyzStudy.eventDate(e,'ru'),$:()=>({hidden:false}),document:{body:new Node('body'),createElementNS:(_,tag)=>new Node(tag)},svg:{namespaceURI:'svg'},map:selectedMap,key:selectedKey,
  make:(tag,cls,text)=>{const n=new Node(tag);n.textContent=text;return n;},t:k=>k,wl:r=>r[0],project:p=>p,layoutLabels(){},focusPlace(){}};
+selectedContext.document.body.classList.add('kyrgyz-study-mode');
 vm.runInNewContext(selectedSource.slice(selectedSource.indexOf(' function draw(){'),selectedSource.indexOf(' function choose(')),selectedContext);
 for(const [id,count]of [['witness-1517',2],['ky-school-kokand-naryn',2],['ky-study-pamir-naryn-2017',2],['witness-1982',1],['ky-study-iznik-tradition-1331',0]]){
  selected=course.record(id);selectedContext.year=selected.from;selectedContext.draw();
@@ -75,4 +79,4 @@ for(const y of [1982,1983,1986,1987]){context.year=y;change(get('timelineYear'))
 
 selected=course.record("ky-study-turkey-temporary-1982");selectedContext.year=1987;selectedContext.draw();assert.equal(selectedMap.querySelectorAll(".kyrgyz-study-route").length,0,"Selected residence must not replay 1982 arrows in 1987");
 
-console.log(JSON.stringify({pass:true,routeBoundaryYears:years.length,checks:'dated routes, layer toggle, tap once, drag, cancel, keyboard, pause, future mode'}));
+console.log(JSON.stringify({pass:true,routeBoundaryYears:years.length,checks:'opt-in theme, default-hidden routes and legend, same-year off/on restoration, dated routes, layer toggle, tap once, drag, cancel, keyboard, pause, future mode'}));
