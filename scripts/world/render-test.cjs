@@ -166,7 +166,7 @@ context.worldState.event='';context.renderWorldMap();
 assert(!context.worldLayer.children.some(n=>n.classList.contains('world-comparison-place')||n.classList.contains('world-event-route')),'Old geography leaked into another selection');
 for(const year of [1982,1987]){context.year=year;context.worldState.event='ky-study-turkey-temporary-1982';context.renderWorldMap();assert.equal(context.worldLayer.children.filter(n=>n.classList.contains('world-event-route')).length,year===1982?2:0,'Residence interval replayed the arrival movement');}
 context.worldState.event='';
-const cameraContext={WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),worldState:{region:'all'},year:1758,
+const cameraContext={ChronographKyrgyzTheme:context.ChronographKyrgyzTheme,document:{body:{classList:{contains:()=>true}}},WORLD_HISTORY:catalog,worldHistory:createWorldHistory(catalog),worldState:{region:'all'},year:1758,
  stopPlay(){},worldShowLocations(){},switchPanel(){},renderYear(y){cameraContext.year=y;},queueLocationSave(){},
  $:()=>({scrollTop:0,focus(){}}),project:([lon,lat])=>[(lon+180)*4,(90-lat)*4],SVG_W:1440,SVG_H:720,
  animateCamera:t=>{cameraContext.camera=t;},focusLonLat:()=>{throw Error('Named geography lost its camera bounds');}};
