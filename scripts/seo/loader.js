@@ -1,7 +1,7 @@
 // Date-aware geometry loading. Metadata stays available to searches and lessons.
 (function startAtlas(manifest,runtimes){
  const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
- function hydrate(v){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k]);return v;}
+ function hydrate(v,strings){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasString)){const s=strings?.[v.$atlasString];if(typeof s!=='string')throw Error('Invalid atlas text');return s;}if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k],strings);return v;}
  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;
  const labels=lang==='ru'?['Загрузка карты…','Не удалось загрузить карту. Повторить']:lang==='ky'?['Карта жүктөлүүдө…','Карта жүктөлгөн жок. Кайра аракет кылуу']:['Loading the map…','Unable to load the map. Retry'];
  const status=document.createElement('button');status.id='atlasLoadStatus';status.type='button';status.setAttribute('role','status');status.style.cssText='position:fixed;z-index:10000;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100vw - 40px);padding:14px 22px;border:1px solid #c5a76c;border-radius:8px;background:#25221b;color:#f2dfaf;font:16px system-ui';status.hidden=true;document.body.append(status);
@@ -41,15 +41,26 @@
   try{return compressed?await new Response(new Blob(values).stream().pipeThrough(new DecompressionStream('gzip'))).json():values.flat();}
   finally{for(const url of parts)received.delete(url);}
  }
+ function regionalReady(){
+  const valid=l=>['ru','en','ky'].includes(l);let saved=null;try{saved=localStorage.getItem('chronograph.language');}catch{}
+  const node=document.getElementById('atlasLocale');
+  if(valid(new URLSearchParams(location.search).get('lang'))||valid(saved)||valid(window.chronographRegionalLanguage)||!node)return Promise.resolve();
+  return new Promise(resolve=>{const finish=()=>{clearTimeout(timer);node.removeEventListener('load',finish);node.removeEventListener('error',finish);resolve();};const timer=setTimeout(finish,2000);node.addEventListener('load',finish,{once:true});node.addEventListener('error',finish,{once:true});});
+ }
  async function boot(){busy();try{
-  if(!dataReady){
-   if(typeof DecompressionStream==='function')window.CHRONOGRAPH_DATA=await readBundle(manifest.startup,[]);
-   else for(const src of manifest.fallback)await script(src);
-   hydrate(window.CHRONOGRAPH_DATA);dataReady=true;
-  }
+  const regional=regionalReady();
   const parsed=Number(new URLSearchParams(location.search).get('year')),year=Number.isInteger(parsed)&&parsed!==0&&parsed>=-350000&&parsed<=2026?parsed:-350000;
+  // Geometry can download while metadata is decoded. Handle rejection at once
+  // so a metadata failure never leaves an unhandled parallel request.
+  const geometry=Promise.all([ensure(610),ensure(year)]).then(()=>null,error=>error);
+  if(!dataReady){
+   if(typeof DecompressionStream==='function'){const bundle=await readBundle(manifest.startup,[]);window.CHRONOGRAPH_DATA=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings):hydrate(bundle);}
+   else for(const src of manifest.fallback)await script(src);
+   if(typeof DecompressionStream!=='function')hydrate(window.CHRONOGRAPH_DATA);dataReady=true;
+  }
   // The base atlas initializes 610 before installing the shared ancient timeline.
-  await Promise.all([ensure(610),ensure(year)]);
+  const geometryError=await geometry;if(geometryError)throw geometryError;
+  await regional;
   for(const src of runtimes)await script(src);done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
  }catch(error){console.error('Atlas initialization',error);fail(boot);}}
  api.ready=boot();

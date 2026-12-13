@@ -3,9 +3,22 @@
 const assert=require('node:assert/strict');
 function ranges(list){const out=[];for(const r of list.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])){const last=out.at(-1);if(last&&r[0]<=last[1])last[1]=Math.max(last[1],r[1]);else out.push(r.slice());}return out;}
 module.exports=function geometryPack(asset){
- const geometries=[],ids=new Map(),landscapes=new Map();
+ const geometries=[],ids=new Map(),landscapes=new Map();let empires=[];
  function register(object,key,dates){const value=object[key];if(!Array.isArray(value)||!value.length)return;const json=JSON.stringify(value);let id=ids.get(json);if(id===undefined){id=geometries.length;ids.set(json,id);geometries.push({value,dates:[]});}geometries[id].dates.push(...dates);object[key]={$atlasGeometry:id};}
  function prepare(key,value){
+  if(key==='EMPIRES')empires=value;
+  if(key==='LEGACY_CARTOGRAPHY'){
+   const uses=new Map();
+   for(const [id,frames]of Object.entries(value.frames)){
+    // Auxiliary dependency/influence shapes have their own runtime visibility;
+    // retain their final frame through the legacy era rather than guessing dates.
+    const empire=empires.find(e=>e.id===id);
+    frames.forEach(([from,index],i)=>{const dates=[Math.max(610,from,empire?.from??610),Math.min(1300,frames[i+1]?.[0]??(empire?empire.to+1:1300))];if(dates[0]<dates[1]){if(!uses.has(index))uses.set(index,[]);uses.get(index).push(dates);}});
+   }
+   for(let i=0;i<value.shapes.length;i++)register(value.shapes,i,uses.get(i)||[]);
+  }
+  if(key==='ANCIENT_BOUNDARIES')for(const r of [...value.records,...value.cartographicSeams])register(r,'geometry',[[r.from,r.to+1]]);
+  if(key==='ANCIENT_CONTINUITY')for(const r of [...value.bridges,...value.supplement.records,...value.frontiers])register(r,'geometry',[[r.from,r.to+1]]);
   if(key==='WORLD_HISTORY'){
    const records=[...value.areas,...value.outlines],byId=new Map(records.map(a=>[a.id,a]));
    // Rendering always uses the coast-clipped display shapes. Preserve research
@@ -27,7 +40,7 @@ module.exports=function geometryPack(asset){
   return value;
  }
  function finish(){
-  const chunks=[],bands=[610,1300,1454,1601,1700,1800,1850,1880,1900,1919,1939,1946,1961,1992,2011,2027],zlib=require('node:zlib');
+  const chunks=[],bands=[-350000,-7000,-3400,-2000,-1000,-500,-1,1,200,400,610,1300,1454,1601,1700,1800,1850,1880,1900,1919,1939,1946,1961,1992,2011,2027],zlib=require('node:zlib');
   for(let i=0;i<bands.length-1;i++){
    const from=bands[i],to=bands[i+1],rows=geometries.flatMap((g,id)=>g.dates.some(r=>r[0]<to&&r[1]>from)?[[id,g.value]]:[]),json=JSON.stringify(rows),compressed=zlib.gzipSync(json,{level:9}),urls=[],fallback=[];
    assert.equal(zlib.gunzipSync(compressed).toString(),json);

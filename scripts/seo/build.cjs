@@ -35,15 +35,17 @@ html=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/g,(_,script)=>{
 if(assignments.length)parts.push(assignments.join('\n'));
 const dataAssets=parts.map((s,i)=>asset('atlas-data-'+String(i).padStart(3,'0'),s));
 const geometryManifest=pack.finish();
-// Start the small regional lookup alongside the data downloads. Deferred
-// scripts execute in document order, so the first atlas render has its language.
-html=html.replace('</head>','<script defer src="/api/atlas-locale"></script></head>');
+// Regional lookup must not block the loader behind a slow serverless request.
+// The loader waits briefly for it only when no explicit language was chosen.
+html=html.replace('</head>','<script async id="atlasLocale" src="/api/atlas-locale"></script></head>');
 // Fetch the two runtime scripts while metadata and the first dated map load.
 // Execution still waits for hydration and preserves the original script order.
 html=html.replace('</head>',runtimeAssets.map(src=>'<link rel="preload" as="script" href="'+src+'">').join('')+'</head>');
 // Prove that chunking did not discard or change even one historical coordinate.
 const context={window:{}};vm.createContext(context);for(const s of parts)vm.runInContext(s,context);for(const [key,json]of Object.entries(originals))assert.equal(JSON.stringify(pack.restore(context.window.CHRONOGRAPH_DATA[key])),JSON.stringify(JSON.parse(json)),key+' round trip');
-const startupJson=JSON.stringify(context.window.CHRONOGRAPH_DATA),compressed=require('node:zlib').gzipSync(startupJson,{level:9}),startup=[];
+const codec=require('./data-codec.cjs'),encoded=codec.encode(context.window.CHRONOGRAPH_DATA);
+assert.equal(JSON.stringify(codec.decode(JSON.parse(JSON.stringify(encoded)))),JSON.stringify(context.window.CHRONOGRAPH_DATA),'Complete multilingual metadata round trip');
+const startupJson=JSON.stringify(encoded),compressed=require('node:zlib').gzipSync(startupJson,{level:9}),startup=[];
 assert.equal(require('node:zlib').gunzipSync(compressed).toString(),startupJson);
 for(let offset=0;offset<compressed.length;offset+=850000)startup.push(asset('atlas-startup-'+startup.length,compressed.subarray(offset,offset+850000),'bin'));
 geometryManifest.startup=startup;geometryManifest.fallback=dataAssets;
