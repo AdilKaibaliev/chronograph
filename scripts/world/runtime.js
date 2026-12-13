@@ -125,6 +125,7 @@ function worldRecords(){const q=worldState.search.trim().toLocaleLowerCase();ret
 function worldChooseEvent(id){
  const e=worldHistory.record(id);if(!e)return;
  if(e.record==='territory'){stopPlay();renderYear(e.year);worldChooseTerritory(e.entry);return;}
+ if(ChronographKyrgyzTheme.detailEvent(e)&&!document.body.classList.contains('kyrgyz-study-mode'))document.dispatchEvent(new Event('kyrgyz-open-theme'));
  stopPlay();worldShowLocations();worldState.area='';worldState.event=id;worldState.selected=e.entry||'';worldState.mode='timeline';worldState.filters=false;
  if(worldState.region!=='all'&&worldState.region!==e.region&&!WORLD_HISTORY.eventRegions?.[id]?.includes(worldState.region))worldState.region=e.region;
  switchPanel('compare');renderYear(e.periodLabel&&year>=e.from&&year<=e.to?year:e.year);

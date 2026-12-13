@@ -97,3 +97,8 @@ body:not(.kyrgyz-study-mode) :is(#kyrgyzParallel,#kyrgyzScope,#kyrgyzRouteLayer,
 /* Keep the ulus switch above the measured layers menu and nature key. */
 #mapCard #mongolScope{bottom:var(--kyrgyz-scope-bottom,124px);max-width:min(340px,calc(100% - 28px))}
 #mapCard:has(#mongolScope:not([hidden])) .map-legend{max-height:max(40px,calc(100% - 300px));overflow:auto}
+
+/* Explicitly selected world cards remain readable inside the optional topic. */
+.kyrgyz-study-mode #panel-compare:has(#worldEventDetail:not([hidden]))>#bottomGrid{display:block!important}
+.kyrgyz-study-mode #panel-compare:has(#worldEventDetail:not([hidden]))>#kyrgyzStudy:not([hidden]){display:none!important}
+.kyrgyz-study-mode #panel-compare:has(#worldEventDetail:not([hidden])) #bottomGrid>:not(#worldExplorer),.kyrgyz-study-mode #panel-compare:has(#worldEventDetail:not([hidden])) #worldExplorer>:not(#worldEventDetail){display:none!important}

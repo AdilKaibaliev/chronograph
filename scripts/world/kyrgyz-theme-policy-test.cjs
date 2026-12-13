@@ -86,3 +86,19 @@ console.log('Kyrgyz theme policy and production map visibility: passed');
 
 // Same-year theme changes must invalidate the world marker cache.
 {const runtime=require('node:fs').readFileSync(require('node:path').join(__dirname,'runtime.js'),'utf8');const expression=runtime.match(/const mapKey=(.+);/)[1];let enabled=false;const context={snapshot:1916,year:1916,lesson:null,worldState:{area:'',selected:'',event:''},layerState:{empires:true,places:true},overlayOpacity:.5,showMongolUluses:false,document:{body:{classList:{contains:()=>enabled}}}};const key=()=>require('node:vm').runInNewContext(expression,context);const plain=key();enabled=true;assert.notEqual(key(),plain,'Topic toggle reuses stale world markers');enabled=false;assert.equal(key(),plain);}
+
+// Explicitly choosing a dedicated reading event activates its map annotations.
+// Activation can clear an old selection, so it must precede assigning the event.
+{
+ let openings=0;const rendered=[];
+ Object.assign(context,{Event,SVG_W:1440,SVG_H:720,stopPlay:()=>{},worldShowLocations:()=>{},switchPanel:()=>{},animateCamera:()=>{},focusLonLat:()=>{},queueLocationSave:()=>{},$:()=>({scrollTop:0,focus:()=>{}}),renderYear:()=>rendered.push({enabled,event:context.worldState.event})});
+ context.document.dispatchEvent=event=>{assert.equal(event.type,'kyrgyz-open-theme');openings++;enabled=true;context.worldState.event='';};
+ vm.runInContext(runtime.slice(runtime.indexOf('function worldChooseEvent(id){'),runtime.indexOf("let worldControlsKey=''")),context);
+ enabled=false;context.worldState.event='';context.worldChooseEvent(detailed.id);
+ assert.equal(openings,1);assert.equal(context.worldState.event,detailed.id);assert.deepEqual(rendered.at(-1),{enabled:true,event:detailed.id});
+ context.worldChooseEvent(battle.id);assert.equal(openings,1,'Choosing another detail in an open topic must not reopen/reset it');
+ enabled=false;context.worldState.event='';context.worldChooseEvent(shared.id);
+ assert.equal(openings,1,'Shared world event must not activate the optional topic');assert.equal(enabled,false);assert.equal(context.worldState.event,shared.id);
+ context.worldChooseEvent('missing-event');assert.equal(openings,1,'Invalid event cannot activate a topic');
+}
+console.log('Explicit event selection: topic activation and shared events passed');

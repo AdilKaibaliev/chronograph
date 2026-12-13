@@ -130,7 +130,7 @@
   if(!e){const concurrent=make('section','kyrgyz-concurrent');concurrent.id='kyrgyzConcurrent';article.append(concurrent);}document.dispatchEvent(new Event('kyrgyz-context-change'));
   if(chapter.question){const question=make('section','kyrgyz-study-question');question.append(make('h4','',t('question')),make('p','',wl(chapter.question)));const answer=make('details','');answer.append(make('summary','',t('answer')),make('p','',wl(chapter.answer)));question.append(answer);panel.append(question);}
  }
- function open(){stopPlay();setTheme(true);state.query='';state.selected='';panel.hidden=false;switchPanel('compare');renderYear(year);render();draw();focusLonLat(75.2,41.65,24);queueLocationSave();}
+ function open(){stopPlay();setTheme(true);state.query='';state.selected='';worldState.event='';panel.hidden=false;switchPanel('compare');renderYear(year);render();draw();focusLonLat(75.2,41.65,24);queueLocationSave();}
  document.addEventListener('kyrgyz-open-episode',ev=>{const e=course.record(ev.detail?.id);if(e&&(ev.detail?.navigate===true||course.activeAt(e.id,year))){if(!course.list(state.chapter).some(item=>item.id===e.id))state.chapter='all';state.query='';choose(e.id,ev.detail?.focus===true,ev.detail?.navigate!==true);}});
  document.addEventListener('kyrgyz-return-to-episode',()=>{const e=current();if(e){focus(e);queueLocationSave();}});
  $('kyrgyzParallel').onclick=open;
@@ -145,7 +145,10 @@
  localeSelect.addEventListener('change',()=>{if(state.open){render();draw();}});
  const baseLocation=worldLocationHook;worldLocationHook=url=>{baseLocation?.(url);for(const [k,v]of [['kstudy',state.open?state.chapter:''],['kepisode',state.open?state.selected:'']]){if(v)url.searchParams.set(k,v);else url.searchParams.delete(k);}};
  const requested=stateParams.get('kstudy'),episode=stateParams.get('kepisode');
+ const directWorldEvent=worldHistory.record(stateParams.get('wevent'));
+ const restoreWorldEvent=ChronographKyrgyzTheme.detailEvent(directWorldEvent)&&year>=directWorldEvent.from&&year<=directWorldEvent.to;
  const baseTopicRoute=renderRoute;renderRoute=function(e){if(!document.body.classList.contains('kyrgyz-study-mode')&&ChronographKyrgyzTheme.detailEvent('atlas-'+year)){routeLayer.replaceChildren();return;}baseTopicRoute(e);};
  setTheme(false);
+ if(!requested&&restoreWorldEvent&&stateParams.get('mode')!=='future')requestAnimationFrame(()=>{setTheme(true);panel.hidden=false;switchPanel('compare');renderYear(year);render();draw();});
  if(requested&&stateParams.get('mode')!=='future'){state.chapter=course.chapter(requested).id;const chosen=course.list(state.chapter).find(e=>e.id===episode);requestAnimationFrame(()=>{if(chosen&&course.activeAt(chosen.id,year))choose(chosen.id,!stateParams.has('view'),true);else{setTheme(true);panel.hidden=false;switchPanel('compare');renderYear(year);render();draw();}});}
 })();
