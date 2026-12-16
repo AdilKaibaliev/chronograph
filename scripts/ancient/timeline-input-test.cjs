@@ -38,4 +38,30 @@ assert.equal(renders.length,beforeSlowDrag,'Even a slow touch drag must not rebu
 assert.equal(range.dataset.year,'2000');windowListeners.get('pointerup')();assert.equal(renders.at(-1),2000,'Release outside the track commits the last preview');
 assert.equal(renders.length,beforeSlowDrag+1);
 assert(previews.length>1300&&stopped>1300,'Input promptly supersedes pending loads and pauses playback');
-console.log(JSON.stringify({pass:true,dragInputs:1306,dragRenders:1,keyboardCoalescing:true,noYearZero:true,endpoints:true,touchCancel:true}));
+// Run both real locale listeners and the unified renderer. The legacy renderer
+// writes a raw year, which the shared nonlinear control must always replace.
+const localeListeners=[],localeFrames=new Map(),localeRenders=[],localeNodes=new Map();let localeId=0;
+const localeNode=id=>{if(!localeNodes.has(id))localeNodes.set(id,{...element(),classList:{contains(){return false;},toggle(){}},removeAttribute(k){delete this[k];}});return localeNodes.get(id);};
+const localeRange=localeNode('yearRange');localeRange.dataset.timelineScale='unified';localeRange.min='0';localeRange.max='10000000';
+const lc={cal,scale,range:localeRange,catalog:{range:{min:-350000}},TIMELINE_MAX:2026,year:2026,language:'ru',labels:{era:[['до н. э.','н. э.'],['BCE','CE'],['б. з. ч.','б. з.']]},li:()=>({ru:0,en:1,ky:2})[lc.language],t:()=>'',
+ $:localeNode,window:{CHRONOGRAPH_LOADER:{pendingYear:null,show(){return true;}}},document:{body:{classList:{toggle(){}}},querySelector(){return null;}},localeSelect:{addEventListener(name,fn){assert.equal(name,'change');localeListeners.push(fn);}},
+ requestAnimationFrame(fn){const id=++localeId;localeFrames.set(id,fn);return id;},cancelAnimationFrame:id=>localeFrames.delete(id),
+ cancelTimelineSchedule(){},clearTextPlace(){},clearContinuitySelection(){},renderControls(){},renderPanels(){},draw(){},ticks(){},
+ baseRender(y){lc.year=y;localeRange.value=String(y);localeRenders.push({year:y,language:lc.language});}
+};
+vm.createContext(lc);
+vm.runInContext(source.match(/ function syncRange\(\)\{[^\n]+/)[0],lc);
+vm.runInContext(source.slice(source.indexOf(' renderYear=function(value){'),source.indexOf(' const continuityYears=')),lc);
+const late=fs.readFileSync(require.resolve('../late/runtime.js'),'utf8');
+vm.runInContext(late.split('\n').find(line=>line.startsWith("localeSelect.addEventListener('change',()=>{if(year>=1300")),lc);
+vm.runInContext(source.split('// UNIFIED_TIMELINE_LOCALE_START')[1].split('// UNIFIED_TIMELINE_LOCALE_END')[0],lc);
+const changeLocale=lang=>{lc.language=lang;for(const listener of localeListeners)listener();};
+for(const y of [-350000,-7000,-1,1,609,610,1300,2026])for(const lang of ['ru','ky','en']){
+ lc.year=y;lc.syncRange();const before=localeRenders.length;
+ changeLocale(lang);assert.equal(localeRenders.length,before,'Language selection must not synchronously rebuild the atlas');assert.equal(localeFrames.size,1);
+ flush(localeFrames);assert.equal(lc.year,y);assert.equal(localeRange.value,String(scale.toPosition(y)));assert.equal(localeRange.dataset.year,String(y));assert.equal(localeRange['aria-valuetext'],cal.format(y,lang));
+ assert.equal(localeRenders.length-before,y>=610?1:0,'Exactly one modern renderer per language change');
+}
+changeLocale('ru');changeLocale('ky');changeLocale('en');const beforeLocaleBurst=localeRenders.length;assert.equal(localeFrames.size,1);flush(localeFrames);assert.equal(localeRenders.length,beforeLocaleBurst+1);assert.equal(localeRenders.at(-1).language,'en');
+lc.window.CHRONOGRAPH_LOADER.pendingYear=1916;changeLocale('ky');flush(localeFrames);assert.equal(lc.year,1916,'Locale change preserves the requested year while geometry loads');assert.equal(localeRange.value,String(scale.toPosition(1916)));
+console.log(JSON.stringify({pass:true,dragInputs:1306,dragRenders:1,keyboardCoalescing:true,noYearZero:true,endpoints:true,touchCancel:true,localeYears:8,localeLanguages:3,coalescedLocale:true}));
