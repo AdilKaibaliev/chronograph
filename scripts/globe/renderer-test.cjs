@@ -237,30 +237,44 @@ const core = require('../world/core.js').createWorldHistory(world);
 // Real coastal annuli can invert when their two near-coincident rings are
 // simplified independently. Exercise the same rounded SVG used by the page,
 // at the failing frame and glacial/early extremes. The optional full coast
-// audit checks every PaleoMIST frame and four earlier reconstructions.
+// audit checks every PaleoMIST frame and every earlier reconstruction.
 const zlib = require('node:zlib');
+const paleoRuntime = fs.readFileSync(path.join(root,'scripts/ancient/paleogeography/runtime.js'),'utf8');
+const coastalPath = vm.runInNewContext(paleoRuntime.match(/const pathFor=g=>\{[^\n]+/)[0]+'\npathFor',{paths:new WeakMap(),project:builtMap.project});
+const coastalCameras = [[40,30],[-12.94,42.4],[100,-30],[-80,20],[180,0],[0,80],[0,-80]].map(camera=>context.d3.geoPath(context.d3.geoOrthographic().translate([0,0]).scale(400).rotate(camera.map(n=>-n)).precision(.4)));
+assert(coastalCameras[0].projection().clipAngle()>90,'Retain the library horizon epsilon for exact-horizon polar vertices');
+const paleoNode=vm.runInNewContext(paleoRuntime.match(/const S=\(tag[^\n]+/)[0]+'\nS',{ns:'http://www.w3.org/2000/svg',document:{createElementNS(){return {setAttribute(){}};}}});
+const shelfNode={classList:{contains:className=>className==='paleo-shelf'}};
+const coastalTolerances=[...new Set([200,440,800,2000,4000].map(radius=>context.ChronographGlobe._geometry.geometryTolerance(radius,shelfNode)))];
+assert.deepEqual(coastalTolerances,[0],'Narrow scientific shelf strips must keep their source geometry at every globe zoom');
+assert.equal(context.ChronographGlobe._geometry.geometryTolerance(200,null),.12,'Other geographic layers retain zoom simplification');
 const fullCoasts = process.env.CHRONOGRAPH_FULL_COAST_TEST === '1';
 const coastFrames = fs.readdirSync(path.join(root, 'research/paleogeography')).filter(name => /^\d+\.json\.gz$/.test(name) && (fullCoasts || ['0.json.gz','2500.json.gz','20000.json.gz','80000.json.gz'].includes(name))).map(name => ['paleogeography', name]);
 const earlierFrames = fs.readdirSync(path.join(root, 'research/paleogeography-older')).filter(name => /^\d+\.json\.gz$/.test(name)).sort((a,b) => parseInt(a)-parseInt(b));
-for (const i of fullCoasts ? [0, Math.floor(earlierFrames.length/3), Math.floor(earlierFrames.length*2/3), earlierFrames.length-1] : [0, earlierFrames.length-1]) coastFrames.push(['paleogeography-older', earlierFrames[i]]);
-let coastChecks=0, coastFallbacks=0;
+for (const i of fullCoasts ? earlierFrames.map((_,i)=>i) : [0, earlierFrames.length-1]) coastFrames.push(['paleogeography-older', earlierFrames[i]]);
+let coastChecks=0;
 for (const [directory, name] of coastFrames) {
   const data=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'research', directory, name))));
-  const sourcePath=data.shelf.map(p=>p.map(r=>r.map((v,i)=>(i?'L':'M')+builtMap.project(v).map(n=>n.toFixed(2)).join(',')).join('')+'Z').join('')).join('');
-  const shape=geometry(readPath(sourcePath,builtCoordinates.inverse),true,true);
-  for (const tolerance of [.12,.04,.015,.004]) {
+  const before=JSON.stringify(data.shelf),sourcePath=coastalPath(data.shelf),node=paleoNode('path',{d:sourcePath},data.shelf);
+  assert.equal(node.chronographPolygons,data.shelf,'The production path factory must retain exact geographic topology');
+  const shape=context.ChronographGlobe._geometry.geographicShape(node.chronographPolygons);
+  assert(shape.coordinates.length<=data.shelf.length,'Do not merge or invent coastal polygons');
+  assert.equal(JSON.stringify(data.shelf),before,'Geographic projection must not mutate the scientific catalogue');
+  for (const tolerance of coastalTolerances) {
     const candidate=simplifyShape(shape,tolerance);
     for (let i=0;i<shape.coordinates.length;i++) {
-      const sourceArea=context.d3.geoArea({type:'Polygon',coordinates:shape.coordinates[i]});
       const area=context.d3.geoArea({type:'Polygon',coordinates:candidate.coordinates[i]});
-      if(sourceArea<=2*Math.PI)assert(area<=2*Math.PI, `Coast ${name}/${i} paints the spherical complement at ${tolerance}`);
-      if(candidate.coordinates[i]===shape.coordinates[i])coastFallbacks++;
+      assert(area<=2*Math.PI, `Coast ${name}/${i} paints the spherical complement at ${tolerance}`);
+      for(let camera=0;camera<coastalCameras.length;camera++) {
+        const projectedArea=coastalCameras[camera].area({type:'Polygon',coordinates:candidate.coordinates[i]});
+        assert(projectedArea<=area*400*400*1.15+50, `Coast ${name}/${i} expands from ${area} sr to ${projectedArea} px at camera ${camera}, tolerance ${tolerance}`);
+      }
       coastChecks++;
     }
     if(name==='2500.json.gz')assert.equal(context.d3.geoContains(candidate,[-30,35]),false,'The Atlantic must remain ocean in the frame shown at482CE');
   }
 }
-assert(coastFallbacks>=3,'The real2500BP thin coast regression must exercise exact-outline fallback');
+assert(coastChecks>0,'Real dated coastal polygons must be checked from their production SVG paths');
 const G = require('../world/cartography-geometry.cjs');
 let checked = 0;
 const performanceShapes = [];

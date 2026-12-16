@@ -124,6 +124,35 @@
     }
     return { type: 'MultiPolygon', coordinates: polygons };
   }
+  function geographicShape(polygons, filled = true) {
+    // Scientific geometry already has explicit polygon/hole membership.
+    // Preserve that structure and its coordinates instead of reconstructing
+    // topology from a rounded flat SVG, especially near the poles.
+    const coordinates = [];
+    for (const polygon of polygons) {
+      const rings = []; let valid = true;
+      for (let index = 0; index < polygon.length; index++) {
+        const points = polygon[index], ring = [];
+        // These world-clipped model outlines contain long parallels and
+        // pole/seam edges. Preserve their lon/lat path instead of replacing
+        // a 360-degree edge with a zero-length great-circle segment.
+        for (let i = 0; i < points.length; i++) {
+          const a = points[i], b = points[(i + 1) % points.length];
+          const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))));
+          for (let step = 0; step < steps; step++) ring.push([a[0] + (b[0] - a[0]) * step / steps, a[1] + (b[1] - a[1]) * step / steps]);
+        }
+        if (ring.length && (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1])) ring.push(ring[0]);
+        if (filled) {
+          const area = global.d3.geoArea({ type: 'Polygon', coordinates: [ring] });
+          if (Math.min(area, 4 * Math.PI - area) < 1e-14) { if (!index) { valid = false; break; } continue; }
+          if (index ? area < 2 * Math.PI : area > 2 * Math.PI) ring.reverse();
+        }
+        rings.push(ring);
+      }
+      if (valid && rings.length) coordinates.push(rings);
+    }
+    return filled ? { type: 'MultiPolygon', coordinates } : { type: 'MultiLineString', coordinates: coordinates.flat() };
+  }
   // Only the rendered outline is simplified, below approximately one pixel at
   // its current zoom. The source geometry and all date/ownership data stay
   // untouched. Detailed coordinates return as the reader zooms in.
@@ -160,6 +189,13 @@
     if (shape.type === 'MultiLineString') return { type: shape.type, coordinates: shape.coordinates.map(r => simplifyLine(r, tolerance, false)) };
     if (shape.type === 'LineString') return { type: shape.type, coordinates: simplifyLine(shape.coordinates, tolerance, false) };
     return shape;
+  }
+  function geometryTolerance(radius, original) {
+    // Shelf strips are already reduced by the scientific dataset. A further
+    // independent ring simplification can join their opposite shores, even
+    // when signed area still looks valid. Retain them at every globe zoom.
+    if (original?.classList?.contains('paleo-shelf')) return 0;
+    return radius < 450 ? .12 : radius < 1000 ? .04 : radius < 2200 ? .015 : .004;
   }
   function readTransform(list) {
     if (!list?.numberOfItems) return null;
@@ -307,10 +343,12 @@
     const switcher = document.createElement('button'); switcher.id = 'atlasProjectionToggle'; switcher.className = 'btn globe-projection-toggle'; switcher.type = 'button'; switcher.dataset.localeOwned = 'true';
     Object.assign(switcher.style, { position: 'absolute', right: '14px', bottom: '14px', zIndex: '14' }); host.append(switcher);
     const state = { lon: 40, lat: 30, zoom: 1.45, mode: 'globe', ready: false };
-    const projection = d3.geoOrthographic().clipAngle(90).precision(.45), path = d3.geoPath(projection);
+    // Keep D3's epsilon beyond 90 degrees: exact-horizon vertices otherwise
+    // produce a spurious complete circle for some polar coastal polygons.
+    const projection = d3.geoOrthographic().precision(.45), path = d3.geoPath(projection);
     const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * coordinates.height * 360 / (coordinates.latSpan * coordinates.width)]).scale(coordinates.longitudeRadius).translate([coordinates.width / 2, coordinates.latMax * coordinates.height / coordinates.latSpan]).precision(.12);
     const texturePath = d3.geoPath(textureProjection);
-    const parsed = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' };
+    const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' };
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
     let gl, program, texture, geographicTexture, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 };
@@ -436,8 +474,16 @@
       if (!local && !anchored && tag === 'path') {
         const clipping = !!original.closest('clipPath'), rule = clipping ? cs.clipRule || original.getAttribute('clip-rule') || cs.fillRule : cs.fillRule;
         const d = original.getAttribute('d') || '', filled = (clipping || cs.fill !== 'none') && (/[zZ]/.test(d));
+        const geographic = original.chronographPolygons;
         let entry = parsed.get(original);
-        if (!entry || entry.d !== d || entry.filled !== filled || entry.rule !== rule) {
+        if (geographic) {
+          let shapes = geographicShapes.get(geographic);
+          if (!shapes) { shapes = new Map(); geographicShapes.set(geographic, shapes); }
+          let shape = shapes.get(filled);
+          if (!shape) { shape = geographicShape(geographic, filled); shapes.set(filled, shape); buildMetrics.parsed++; }
+          else buildMetrics.cacheHits++;
+          entry = { d, filled, rule, shape, geographic }; parsed.set(original, entry);
+        } else if (!entry || entry.geographic || entry.d !== d || entry.filled !== filled || entry.rule !== rule) {
           const key = d + '|' + filled + '|' + rule;
           let shape = canonicalShapes.get(key);
           if (!shape) {
@@ -620,7 +666,7 @@
         const n = record.node;
         if (setMotionVisibility(record, motionTexture)) continue;
         if (record.kind === 'path') {
-          const tolerance = radius < 450 ? .12 : radius < 1000 ? .04 : radius < 2200 ? .015 : .004;
+          const tolerance = geometryTolerance(radius, record.original);
           let levels = simplified.get(record.shape); if (!levels) { levels = new Map(); simplified.set(record.shape, levels); }
           if (!levels.has(tolerance)) levels.set(tolerance, simplifyShape(record.shape, tolerance));
           const shape = levels.get(tolerance);
@@ -754,5 +800,5 @@
       destroy() { destroyed = true; observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility } };
 })(globalThis);

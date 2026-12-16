@@ -5,7 +5,7 @@
  const tr=a=>a[({ru:0,en:1,ky:2})[language]??1],el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';if(text!==undefined)e.textContent=text;return e;};
  const title=()=>tr(['Природная карта','Changing landscapes','Табигый карта']);
  const btn=(text,fn)=>{const b=el('button','btn',text);b.type='button';b.onclick=fn;return b;};
- const S=(tag,attrs={})=>{const e=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,String(v));return e;};
+ const S=(tag,attrs={},polygons)=>{const e=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,String(v));if(polygons)e.chronographPolygons=polygons;return e;};
  const shapes=S('g',{id:'paleoGeography','aria-hidden':'true'}),iceOverlay=S('g',{id:'paleoIceOverlay','aria-hidden':'true'}),marks=S('g',{id:'paleoMarkers'});
  shapes.dataset.localeOwned=iceOverlay.dataset.localeOwned=marks.dataset.localeOwned='true';viewport.insertBefore(shapes,countryLayer);viewport.insertBefore(iceOverlay,$('empireLabelLayer'));viewport.append(marks);
  const defs=S('defs'),clip=S('clipPath',{id:'paleoLandClip',clipPathUnits:'userSpaceOnUse'}),clipShape=S('path',{'clip-rule':'evenodd'});clip.append(clipShape);defs.append(clip);viewport.prepend(defs);
@@ -19,7 +19,10 @@
    failures.delete(f.asset);loading.delete(f.asset);if(frame()===f){render();const i=data.frames.indexOf(f);for(const next of [data.frames[i-1],data.frames[i+1]])if(next?.asset)store.request(next).catch(()=>{});}
   }).catch(()=>{loading.delete(f.asset);failures.add(f.asset);if(frame()===f)render();});
  }
- const pathFor=g=>{if(paths.has(g))return paths.get(g);const d=g.map(poly=>poly.map(ring=>ring.map((p,i)=>(i?'L':'M')+project(p).map(n=>n.toFixed(2)).join(',')).join('')+'Z').join('')).join('');paths.set(g,d);return d;};
+ // Preserve narrow coastal strips through the flat-SVG/globe round trip.
+ // Two-decimal rounding can merge opposite banks into a self-touching ring,
+ // which the spherical horizon clip then interprets as a whole hemisphere.
+ const pathFor=g=>{if(paths.has(g))return paths.get(g);const d=g.map(poly=>poly.map(ring=>ring.map((p,i)=>(i?'L':'M')+project(p).map(n=>+n.toFixed(6)).join(',')).join('')+'Z').join('')).join('');paths.set(g,d);return d;};
  const polarFor=g=>{if(polarPaths.has(g))return polarPaths.get(g);const d=g.filter(poly=>poly[0].some(p=>p[1]<-60)).map(poly=>poly.map(ring=>ring.map(([lon,lat],i)=>{const r=(90+lat)*3,a=lon*Math.PI/180;return(i?'L':'M')+(120+r*Math.sin(a)).toFixed(2)+','+(120-r*Math.cos(a)).toFixed(2);}).join('')+'Z').join('')).join('');polarPaths.set(g,d);return d;};
  const frame=()=>data.frames[paleoTimeline.frameIndex(year,data.frames)]||null;
  const ageText=bp=>bp===0?tr(['1950 год','1950 CE','1950-жыл']):new Intl.NumberFormat(language==='ky'?'ru':language).format(bp)+' '+tr(['лет до 1950 г.','years before 1950','жыл 1950-жылга чейин']);
@@ -94,7 +97,7 @@
   const f=frame(),visible=!!f&&state.enabled&&!document.body.classList.contains('future-mode')&&!document.body.classList.contains('textual-place-mode');if(visible)requestFrame(f);
   const ready=f&&store.get(f),shown=ready||lastGeometry,active=visible&&!!shown;document.body.classList.toggle('paleo-active',active);shapes.style.display=active?'':'none';marks.style.display=visible?'':'none';
   const territories=$('ancientTerritories');if(active){countryLayer.setAttribute('clip-path','url(#paleoLandClip)');territories?.setAttribute('clip-path','url(#paleoLandClip)');}else{countryLayer.setAttribute('clip-path','url(#worldLandClip)');territories?.removeAttribute('clip-path');}
-  if(active&&lastGeometry!==shown){shapes.replaceChildren();const d=pathFor(shown.land);clipShape.setAttribute('d',d);shapes.append(S('path',{d,class:'paleo-land','fill-rule':'evenodd'}),S('path',{d:pathFor(shown.shelf),class:'paleo-shelf','fill-rule':'evenodd'}),S('path',{d:pathFor(data.modern),class:'paleo-reference','fill-rule':'evenodd'}));iceOverlay.replaceChildren(S('path',{d:pathFor(shown.ice),class:'paleo-ice','fill-rule':'evenodd'}));lastGeometry=shown;}
+  if(active&&lastGeometry!==shown){shapes.replaceChildren();const d=pathFor(shown.land);clipShape.chronographPolygons=shown.land;clipShape.setAttribute('d',d);shapes.append(S('path',{d,class:'paleo-land','fill-rule':'evenodd'},shown.land),S('path',{d:pathFor(shown.shelf),class:'paleo-shelf','fill-rule':'evenodd'},shown.shelf),S('path',{d:pathFor(data.modern),class:'paleo-reference','fill-rule':'evenodd'},data.modern));iceOverlay.replaceChildren(S('path',{d:pathFor(shown.ice),class:'paleo-ice','fill-rule':'evenodd'},shown.ice));lastGeometry=shown;}
   iceOverlay.style.display=active&&state.ice?'':'none';
   shapes.classList.toggle('hide-ice',!state.ice);shapes.classList.toggle('hide-reference',!state.reference);
   badge.hidden=false;badge.textContent=title()+' · '+(!f?tr(['нет среза этой эпохи','no frame for this period','бул доордун кесими жок']):!state.enabled?tr(['выключена','off','өчүрүлгөн']):!ready?loadText(f)+(shown?' · '+ageText(shown.bp):''):year>1950?tr(['опорный срез 1950 года','1950 reference frame','1950-жылдагы таяныч кесим']):ageText(f.bp));badge.setAttribute('aria-label',badge.textContent);badge.dataset.frameBP=f?String(f.bp):'';badge.dataset.displayedBP=active?String(shown.bp):'';badge.dataset.source=active?shown.source:'';badge.title=f?frameText(f)+' · '+coverageText():noFrame();
