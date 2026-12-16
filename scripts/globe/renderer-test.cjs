@@ -5,6 +5,13 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
+const atlas = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+// Exercise the final built project(), not the older src template: the i18n
+// builder expands LAT_MIN to include Antarctica before the globe is mounted.
+const projectionConstants = atlas.match(/const SVG_W\s*=\s*[^;\n]+;/)?.[0];
+const builtProjectCode = atlas.match(/function project\(coord\)\{[\s\S]*?\n\}/)?.[0];
+assert(projectionConstants && builtProjectCode, 'Final production projection must be available');
+const builtMap = vm.runInNewContext(projectionConstants + '\nfunction clamp(v,a,b){return Math.max(a,Math.min(b,v));}\n' + builtProjectCode + '\n({project,spec:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN}})');
 const context = { URL };
 vm.createContext(context);
 const vendor = fs.readFileSync(path.join(root, 'assets/globe/d3-geo-3.1.1-array-3.2.4.min.js'));
@@ -15,7 +22,23 @@ assert(vendor.length < 60000, 'Only the required geography modules belong in sta
 vm.runInContext(vendor.toString(), context);
 for (const method of ['geoOrthographic', 'geoProjection', 'geoPath', 'geoDistance', 'geoArea']) assert.equal(typeof context.d3[method], 'function', method);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'renderer.js'), 'utf8'), context);
-const { readPath, geometry, simplifyShape, inverse, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } = context.ChronographGlobe._geometry;
+const { readPath, geometry, simplifyShape, inverse, createMapCoordinates, orientLocalSphericalRing, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } = context.ChronographGlobe._geometry;
+const builtCoordinates = createMapCoordinates(builtMap.spec);
+assert.equal(builtCoordinates.latSpan, 175, 'Production includes the full southern latitude range');
+assert(fs.readFileSync(path.join(__dirname, 'integrate.cjs'), 'utf8').includes('sourceProjection:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN}'), 'Integration must pass final runtime projection constants');
+const geographicTexture = context.d3.geoProjection((lambda, phi) => [lambda, phi * builtCoordinates.height * 360 / (builtCoordinates.latSpan * builtCoordinates.width)]).scale(builtCoordinates.longitudeRadius).translate([builtCoordinates.width / 2, builtCoordinates.latMax * builtCoordinates.height / builtCoordinates.latSpan]);
+const globeProjection = context.d3.geoOrthographic().translate([500, 500]).scale(400).rotate([0, 0]);
+for (const [name, coordinate] of [['Karakol', [78.39, 42.49]], ['Mecca', [39.8262, 21.4225]], ['Antarctica', [0, -80]]]) {
+  const pixel = builtMap.project(coordinate), restored = builtCoordinates.inverse(pixel), texturePixel = geographicTexture(coordinate), globePixel = globeProjection(restored);
+  assert(Math.abs(restored[0] - coordinate[0]) < 1e-10 && Math.abs(restored[1] - coordinate[1]) < 1e-10, `${name} must round-trip through the actual production project()`);
+  assert(Math.abs(texturePixel[0] - pixel[0]) < 1e-8 && Math.abs(texturePixel[1] - pixel[1]) < 1e-8, `${name} raster and vector projections must agree`);
+  // Invert the same unit-sphere coordinates used by the Earth fragment shader.
+  const nx = (globePixel[0] - 500) / 400, ny = (500 - globePixel[1]) / 400, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+  assert(Math.abs(Math.atan2(nx, nz) * 180 / Math.PI - coordinate[0]) < 1e-8 && Math.abs(Math.asin(ny) * 180 / Math.PI - coordinate[1]) < 1e-8, `${name} overlay must align with the Earth texture geography`);
+}
+assert(Math.abs(builtMap.project([78.39, 42.49])[1] - 174.8982857142857) < 1e-10, 'Actual Karakol source marker position');
+assert.equal(builtCoordinates.inverse([0, builtCoordinates.sphere.y])[1], 90);
+assert(Math.abs(builtCoordinates.inverse([0, builtCoordinates.sphere.y + builtCoordinates.sphere.height])[1] + 90) < 1e-10, 'Raster coverage reaches the south pole');
 const definition = (attributes = {}, styles = {}) => ({ hasAttribute: name => Object.hasOwn(attributes, name), getAttribute: name => attributes[name] ?? null, style: { getPropertyValue: name => styles[name] || '' } });
 const templatePaint = { fill: 'rgb(0, 0, 0)', stroke: 'none', 'fill-opacity': '1', opacity: '1' };
 preserveDefinitionPaint(definition({ id: 'dependent-fill-1789-russian-empire' }), { style: { removeProperty: name => { delete templatePaint[name]; } } });
@@ -85,8 +108,8 @@ const list = Object.freeze({ numberOfItems: 2, getItem: i => ({ matrix: transfor
 const matrix = readTransform(list);
 assert.equal(matrix.e, 920); assert.equal(matrix.f, 230); assert.equal(matrix.a, .4);
 assert.equal(readTransform(list).e, matrix.e, 'Repeated reads remain non-mutating');
-assert.equal(inverse([720, 720 * 85 / 145])[0], 0);
-assert(Math.abs(inverse([720, 720 * 85 / 145])[1]) < 1e-9);
+assert.equal(inverse(builtMap.project([0, 0]))[0], 0);
+assert(Math.abs(inverse(builtMap.project([0, 0]))[1]) < 1e-9);
 const sample = 'M720 422 L760 422 L760 372 L720 372 Z';
 const shape = geometry(readPath(sample), true, false);
 assert.equal(shape.coordinates.length, 1);
@@ -113,15 +136,44 @@ for (const type of ['LineString', 'MultiLineString']) {
 const simplified = simplifyShape(shape, .12);
 assert.equal(simplified.coordinates.length, shape.coordinates.length);
 assert.equal(simplified.coordinates[0].length, shape.coordinates[0].length);
-const atlas = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const world = JSON.parse(atlas.match(/const WORLD_HISTORY=([^\n]+);/)[1]);
+const boliviaSourcePath = 'M484.319 429.467 L484.530 429.594 L484.904 429.820 L485.277 430.045 L485.301 430.059 Z M486.666 430.883 L486.769 430.945 L486.799 430.964 L487.400 431.095 L486.799 430.964 Z';
+const bolivia = geometry(readPath(boliviaSourcePath, builtCoordinates.inverse), true, false);
+const kyrgyzCamera = context.d3.geoPath(context.d3.geoOrthographic().rotate([-75.2, -41.65]).scale(2500));
+assert(context.d3.geoArea(bolivia) < 1e-7, 'Rounded Bolivia–Chaco frontier slivers must not turn into an inverse globe polygon');
+for (const tolerance of [0, .12, .04, .015, .004]) assert.equal(kyrgyzCamera(simplifyShape(bolivia, tolerance)), null, 'Bolivian frontier zones are behind the Kyrgyzstan camera');
+for (const ring of [[[-180, -80], [0, -80], [180, -80], [-180, -80]], [[-540, 230], [540, 230], [540, -265], [-540, 230]]]) assert.equal(orientLocalSphericalRing(ring, false), ring, 'Global/polar masks must not be reinterpreted as local fringes');
+let frontierChecks = 0;
+const frontierIds = new Set(world.boundaryEvidence.frames.flatMap(frame => frame.zones.map(zone => zone[2])));
+for (const id of frontierIds) {
+  // Match production svgPathFromRing(), including its three-decimal rounding.
+  const d = world.boundaryEvidence.shapes[id].map(ring => ring.map((p, i) => (i ? 'L' : 'M') + builtMap.project(p).map(v => v.toFixed(3)).join(' ')).join(' ') + ' Z').join(' ');
+  const original = geometry(readPath(d, builtCoordinates.inverse), true, false);
+  for (const tolerance of [0, .12, .04, .015, .004]) {
+    const candidate = simplifyShape(original, tolerance);
+    for (const polygon of candidate.coordinates) {
+      const ring = polygon[0], lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+      const spanLon = Math.max(...lons) - Math.min(...lons), spanLat = Math.max(...lats) - Math.min(...lats);
+      if (spanLon >= 180 || spanLat >= 180) continue;
+      const area = context.d3.geoArea({ type: 'Polygon', coordinates: [ring] });
+      assert(area <= 2 * Math.PI, `Frontier ${id} outer ring inverted after simplification ${tolerance}`);
+      const center = [(Math.max(...lons) + Math.min(...lons)) / 2, (Math.max(...lats) + Math.min(...lats)) / 2];
+      if (ring.every(p => context.d3.geoDistance(p, center) < Math.PI / 2 - .01)) {
+        const opposite = [center[0] + 180, -center[1]];
+        const path = context.d3.geoPath(context.d3.geoOrthographic().rotate([-opposite[0], -opposite[1]]));
+        assert.equal(path({ type: 'Polygon', coordinates: polygon }), null, `Frontier ${id} paints the opposite hemisphere at tolerance ${tolerance}`);
+      }
+    }
+  }
+  frontierChecks++;
+}
 const core = require('../world/core.js').createWorldHistory(world);
 const G = require('../world/cartography-geometry.cjs');
 let checked = 0;
 for (const year of [610, 750, 1200, 1500, 1916, 1945, 1991, 2026]) {
   for (const area of core.mapAreasAt(year)) {
-    const d = area.polygons.map(r => r.map(([lon, lat], i) => (i ? 'L' : 'M') + ((lon + 180) * 4) + ',' + ((85 - lat) * 720 / 145)).join('') + 'Z').join('');
-    const actual = geometry(readPath(d), true, false);
+    const d = area.polygons.map(r => r.map(point => builtMap.project(point)).map((pixel, i) => (i ? 'L' : 'M') + pixel.join(',')).join('') + 'Z').join('');
+    const actual = geometry(readPath(d, builtCoordinates.inverse), true, false);
     const expected = { type: 'MultiPolygon', coordinates: G.multi(area.polygons).map(p => p.map(r => {
       const ring = r.slice().reverse();
       if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) ring.push(ring[0]);
@@ -131,4 +183,4 @@ for (const year of [610, 750, 1200, 1500, 1916, 1945, 1991, 2026]) {
     checked++;
   }
 }
-console.log(`Globe adapter PASS: ${checked} dated territories; curved routes, inverse projection, spherical winding and holes.`);
+console.log(`Globe adapter PASS: ${checked} dated territories; ${frontierChecks} frontier zones at five tolerances; curved routes, inverse projection, spherical winding and holes.`);

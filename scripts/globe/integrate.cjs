@@ -13,7 +13,7 @@ module.exports=function integrateGlobe(html){
  const end=html.lastIndexOf('})();');assert(end>0,'Atlas runtime hook missing');
  const mount=`
 const atlasDesign=window.ChronographDesign.mount();
-const globeAdapter=window.ChronographGlobe.mount({source:svg,viewport,textureUrl:'assets/globe/earth.jpg',getCamera:()=>({...mapState}),setCamera:next=>{mapState={...next};setViewport();},onInteraction:()=>stopPlay(),onSave:()=>queueLocationSave(),language:()=>language});
+const globeAdapter=window.ChronographGlobe.mount({source:svg,viewport,sourceProjection:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN},textureUrl:'assets/globe/earth.jpg',getCamera:()=>({...mapState}),setCamera:next=>{mapState={...next};setViewport();},onInteraction:()=>stopPlay(),onSave:()=>queueLocationSave(),language:()=>language});
 document.body.dataset.atlasDesign='earth-close-up';
 `;
  html=html.slice(0,end)+'\n'+runtime+'\n'+mount+html.slice(end);

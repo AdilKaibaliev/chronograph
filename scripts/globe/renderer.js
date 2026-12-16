@@ -15,7 +15,17 @@
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
     return node;
   };
-  const inverse = p => [p[0] / 4 - 180, 85 - p[1] * 145 / 720];
+  function createMapCoordinates(spec = {}) {
+    const { width = 1440, height = 720, latMax = 85, latMin = -90 } = spec;
+    if (![width, height, latMax, latMin].every(Number.isFinite) || width <= 0 || height <= 0 || latMax <= latMin) throw Error('Invalid source map projection');
+    const latSpan = latMax - latMin, longitudeRadius = width / (2 * Math.PI);
+    return { width, height, latMax, latMin, latSpan, longitudeRadius,
+      inverse: p => [p[0] / width * 360 - 180, latMax - p[1] * latSpan / height],
+      project: p => [(p[0] + 180) / 360 * width, (latMax - p[1]) * height / latSpan],
+      sphere: { x: 0, y: (latMax - 90) * height / latSpan, width, height: 180 * height / latSpan }
+    };
+  }
+  const inverse = createMapCoordinates().inverse;
   const signed = ring => ring.reduce((sum, p, i) => {
     const q = ring[(i + 1) % ring.length];
     return sum + p[0] * q[1] - q[0] * p[1];
@@ -39,7 +49,7 @@
   }
   // Geographic paths produced by the atlas use M/L/Z. Curved routes are
   // sampled in their original map coordinates so their bends are retained.
-  function readPath(d) {
+  function readPath(d, unproject = inverse) {
     const tokens = (d || '').match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:e[-+]?\d+)?/gi) || [];
     const parts = []; let i = 0, command = '', point = [0, 0], start = [0, 0], part, control;
     const number = () => Number(tokens[i++]);
@@ -73,7 +83,21 @@
         i += 5; point = pair(relative); add(point); control = null;
       }
     }
-    return parts.map(p => ({ points: dedupe(p.points.map(inverse)), closed: p.closed })).filter(p => p.points.length > 1);
+    return parts.map(p => ({ points: dedupe(p.points.map(unproject)), closed: p.closed })).filter(p => p.points.length > 1);
+  }
+  function orientLocalSphericalRing(ring, hole) {
+    if (!global.d3?.geoArea || !ring.length) return ring;
+    let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+    for (const [lon, lat] of ring) {
+      if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) return ring;
+      west = Math.min(west, lon); east = Math.max(east, lon); south = Math.min(south, lat); north = Math.max(north, lat);
+    }
+    // Leave global masks, polar caps and antimeridian-spanning outlines alone.
+    // Almost-collinear local fringes may reverse orientation on the sphere
+    // even when their signed planar area looks correct after SVG rounding.
+    if (east - west >= 180 || north - south >= 180) return ring;
+    const area = global.d3.geoArea({ type: 'Polygon', coordinates: [ring] });
+    return (hole ? area < 2 * Math.PI : area > 2 * Math.PI) ? ring.slice().reverse() : ring;
   }
   function geometry(parts, filled, evenOdd) {
     if (!filled || !parts.every(p => p.closed)) return { type: 'MultiLineString', coordinates: parts.map(p => p.closed ? [...p.points, p.points[0]] : p.points) };
@@ -94,6 +118,7 @@
       let ring = item.ring.slice();
       if (hole ? signed(ring) < 0 : signed(ring) > 0) ring.reverse();
       ring.push(ring[0]);
+      ring = orientLocalSphericalRing(ring, hole);
       if (hole) item.parent.polygon.push(ring);
       else { item.polygon = [ring]; polygons.push(item.polygon); }
     }
@@ -121,7 +146,7 @@
     return result.length >= (ring ? 4 : 2) ? result : line;
   }
   function simplifyShape(shape, tolerance) {
-    if (shape.type === 'MultiPolygon') return { type: shape.type, coordinates: shape.coordinates.map(p => p.map(r => simplifyLine(r, tolerance, true))) };
+    if (shape.type === 'MultiPolygon') return { type: shape.type, coordinates: shape.coordinates.map(p => p.map((r, i) => { const simplified = simplifyLine(r, tolerance, true); return simplified === r ? r : orientLocalSphericalRing(simplified, i > 0); })) };
     if (shape.type === 'MultiLineString') return { type: shape.type, coordinates: shape.coordinates.map(r => simplifyLine(r, tolerance, false)) };
     if (shape.type === 'LineString') return { type: shape.type, coordinates: simplifyLine(shape.coordinates, tolerance, false) };
     return shape;
@@ -200,6 +225,9 @@
     const source = options.source || document.getElementById('worldMap'), viewport = options.viewport || document.getElementById('viewport');
     if (!source || !viewport || !global.d3?.geoOrthographic) return null;
     const host = source.parentElement, d3 = global.d3;
+    // The production builder extends the source latitude range for Antarctica.
+    // Always consume the final runtime constants passed by the integration.
+    const coordinates = createMapCoordinates(options.sourceProjection), inverse = coordinates.inverse;
     const stage = document.createElement('div'); stage.id = 'atlasGlobeStage'; stage.className = 'globe-surface'; stage.dataset.localeOwned = 'true';
     Object.assign(stage.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '1', background: '#051019', touchAction: 'none' });
     const canvas = document.createElement('canvas'); canvas.id = 'atlasGlobeCanvas'; canvas.setAttribute('aria-hidden', 'true');
@@ -211,7 +239,7 @@
     Object.assign(switcher.style, { position: 'absolute', right: '14px', bottom: '14px', zIndex: '14' }); host.append(switcher);
     const state = { lon: 40, lat: 30, zoom: 1.45, mode: 'globe', ready: false };
     const projection = d3.geoOrthographic().clipAngle(90).precision(.45), path = d3.geoPath(projection);
-    const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * 180 / 145]).scale(720 / Math.PI).translate([720, 85 * 720 / 145]).precision(.12);
+    const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * coordinates.height * 360 / (coordinates.latSpan * coordinates.width)]).scale(coordinates.longitudeRadius).translate([coordinates.width / 2, coordinates.latMax * coordinates.height / coordinates.latSpan]).precision(.12);
     const texturePath = d3.geoPath(textureProjection);
     const parsed = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = new Map();
     let records = [], frame = 0, rebuilding = true, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
@@ -227,14 +255,14 @@
       if (ownCamera) return;
       const c = getCamera(), key = cameraKey(c); if (!force && key === lastCamera) return;
       lastCamera = key;
-      const center = inverse([(720 - c.tx) / c.scale, (360 - c.ty) / c.scale]);
+      const center = inverse([(coordinates.width / 2 - c.tx) / c.scale, (coordinates.height / 2 - c.ty) / c.scale]);
       state.lon = norm(center[0]); state.lat = clamp(center[1], -88, 88);
-      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * (720 / Math.PI) / baseRadius(), .7, 18);
+      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * coordinates.longitudeRadius / baseRadius(), .7, 18);
     }
     function writeCamera() {
       if (!options.setCamera || !width) return;
-      const scale = radius / ((720 / Math.PI) * screenScale), x = (state.lon + 180) * 4, y = (85 - state.lat) * 720 / 145;
-      const c = { scale, tx: 720 - x * scale, ty: 360 - y * scale };
+      const scale = radius / (coordinates.longitudeRadius * screenScale), [x, y] = coordinates.project([state.lon, state.lat]);
+      const c = { scale, tx: coordinates.width / 2 - x * scale, ty: coordinates.height / 2 - y * scale };
       lastCamera = cameraKey(c); ownCamera = true;
       try { options.setCamera(c); } finally { ownCamera = false; }
     }
@@ -332,7 +360,7 @@
         if (!entry || entry.key !== key) {
           let shape = canonicalShapes.get(key);
           if (!shape) {
-            shape = geometry(readPath(d), filled, rule === 'evenodd');
+            shape = geometry(readPath(d, inverse), filled, rule === 'evenodd');
             if (canonicalShapes.size >= 384) canonicalShapes.delete(canonicalShapes.keys().next().value);
             canonicalShapes.set(key, shape);
           }
@@ -387,13 +415,13 @@
       };
       tagSnapshot(overlay, snapshot);
       snapshot.setAttribute('xmlns', NS); snapshot.setAttribute('width', '2048'); snapshot.setAttribute('height', '1024');
-      // Original projection is 1440 units wide and 720 units over 145 degrees.
-      // Include the complete polar latitudes in the texture, not the flat crop.
-      snapshot.setAttribute('viewBox', `0 ${-5 * 720 / 145} 1440 ${180 * 720 / 145}`);
+      // Include both poles using the final source projection, not its crop.
+      const sphere = coordinates.sphere;
+      snapshot.setAttribute('viewBox', `${sphere.x} ${sphere.y} ${sphere.width} ${sphere.height}`);
       snapshot.removeAttribute('class'); snapshot.removeAttribute('style');
       snapshot.querySelector('#atlasGlobeHorizon')?.remove();
       snapshot.querySelector('[clip-path="url(#atlasGlobeHorizon)"]')?.removeAttribute('clip-path');
-      for (const mask of snapshot.querySelectorAll('mask[maskUnits="userSpaceOnUse"]')) { mask.setAttribute('x', '0'); mask.setAttribute('y', -5 * 720 / 145); mask.setAttribute('width', '1440'); mask.setAttribute('height', 180 * 720 / 145); }
+      for (const mask of snapshot.querySelectorAll('mask[maskUnits="userSpaceOnUse"]')) { for (const key of ['x', 'y', 'width', 'height']) mask.setAttribute(key, sphere[key]); }
       for (const node of snapshot.querySelectorAll('[data-globe-raster-record]')) {
         const record = records[+node.getAttribute('data-globe-raster-record')]; node.removeAttribute('data-globe-raster-record');
         if (!record || record.kind === 'anchor' || record.kind === 'point') { node.remove(); continue; }
@@ -464,7 +492,7 @@
       }
       width = rect.width; height = rect.height;
       if (!width || !height) return;
-      screenScale = Math.max(.01, Math.min(width / 1440, height / 720));
+      screenScale = Math.max(.01, Math.min(width / coordinates.width, height / coordinates.height));
       if (resizeCameraPending && !pointer && !wheeling) { readCamera(true); resizeCameraPending = false; }
       radius = baseRadius() * state.zoom;
       overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -597,7 +625,7 @@
     });
     presentationObserver.observe(host, { attributes: true, attributeFilter: ['data-future-view'] });
     const resizeObserver = new ResizeObserver(() => { rebuilding = true; requestDraw(); }); resizeObserver.observe(host); resizeObserver.observe(source);
-    const firstSize = source.getBoundingClientRect(); width = firstSize.width; height = firstSize.height; screenScale = Math.max(.01, Math.min(width / 1440, height / 720));
+    const firstSize = source.getBoundingClientRect(); width = firstSize.width; height = firstSize.height; screenScale = Math.max(.01, Math.min(width / coordinates.width, height / coordinates.height));
     const query = new URLSearchParams(global.location.search);
     lastCamera = cameraKey(getCamera()); if (query.has('view') || query.has('fview') || query.get('mode') === 'future') readCamera(true);
     if (initEarth()) { setMode('globe'); radius = baseRadius() * state.zoom; writeCamera(); } else setMode('flat');
@@ -609,5 +637,5 @@
       destroy() { destroyed = true; observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rasterTimer); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } };
 })(globalThis);
