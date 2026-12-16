@@ -33,6 +33,33 @@ assert(globeLabelPriority(priorityNode('polity'), false, false) > globeLabelPrio
 assert(globeLabelPriority(priorityNode('cultural', true), false, false) > globeLabelPriority(priorityNode('polity'), false, false), 'The selected territory remains prominent');
 assert(globeLabelPriority(priorityNode('settlement'), true, true) > globeLabelPriority(priorityNode('polity'), false, false), 'Interactive event labels keep their priority');
 const rendererSource = fs.readFileSync(path.join(__dirname, 'renderer.js'), 'utf8');
+// Run the real placement routine with the modern map's dense place markers.
+// Ordinary dots previously reserved hundreds of boxes before country labels,
+// including each country's own anchor, leaving the globe without any names.
+const placementCode = rendererSource.slice(rendererSource.indexOf('function arrangeLabels()'), rendererSource.indexOf('function draw()'));
+const labelNode = (text, kind = 'polity', parent = null) => {
+  const attrs = {}, values = { fontSize: '11px', textAnchor: 'middle' };
+  return { localName: 'text', textContent: text, dataset: { kind }, style: { ...values, setProperty(key, value) { this[key] = value; } }, getAttribute: key => attrs[key] ?? null, setAttribute(key, value) { attrs[key] = value; }, closest: selector => selector === '[data-world-place]' ? parent : null, getComputedTextLength: () => 50, __globeBaseOpacity: '1' };
+};
+const ordinaryMarker = (x, y, id) => ({ kind: 'anchor', coord: [x, y], node: { dataset: { worldPlace: id }, classList: { contains: () => false }, getAttribute: key => key === 'role' ? 'button' : null, querySelectorAll: () => [] } });
+const placementRecords = [];
+for (let x = 250; x <= 650; x += 20) for (let y = 160; y <= 400; y += 20) placementRecords.push(ordinaryMarker(x, y, 'place-' + x + '-' + y));
+const countryLabels = [[460, 360, 'Ethiopia'], [380, 240, 'Egypt'], [580, 280, 'Iran']].map(([x, y, name]) => {
+  const node = labelNode(name); placementRecords.push({ kind: 'point', coord: [x, y], node }); return node;
+});
+const eventNode = { dataset: {}, classList: { contains: () => false }, getAttribute: key => key === 'role' ? 'button' : null, querySelectorAll: () => [eventLabel] };
+const eventLabel = labelNode('Battle', 'event'), coveredLabel = labelNode('Covered'), edgeLabel = labelNode('Clipped');
+placementRecords.push({ kind: 'anchor', coord: [480, 180], node: eventNode }, { kind: 'point', coord: [480, 180], node: coveredLabel }, { kind: 'point', coord: [5, 200], node: edgeLabel });
+const placementContext = { records: placementRecords, front: () => true, visible: () => true, projection: p => p, width: 929, height: 524, radius: 330.513, labelWidth, labelFitsGlobe, globeLabelPriority };
+vm.runInNewContext(placementCode + '\narrangeLabels();', placementContext);
+for (const node of countryLabels) assert.equal(node.style.opacity, '1', 'Dense ordinary place dots must not suppress ' + node.textContent);
+assert.equal(eventLabel.style.opacity, '1', 'An event label must not collide with its own badge');
+assert.equal(coveredLabel.style.opacity, '0', 'A different country label must still avoid the event badge');
+assert.equal(edgeLabel.style.opacity, '0', 'Restored country names must still stay inside the visible globe');
+const ordinaryLabel = labelNode('Place', 'settlement', {});
+assert(globeLabelPriority(ordinaryLabel, true, true) < globeLabelPriority(countryLabels[0], false, false), 'Country names precede ordinary place details');
+vm.runInNewContext(placementCode + '\narrangeLabels();', placementContext);
+for (const node of countryLabels) assert.equal(node.style.opacity, '1', 'A second draw must preserve visible country labels');
 const sourceStyleCode = rendererSource.slice(rendererSource.indexOf('function sourceStyle('), rendererSource.indexOf('function cloneTree('));
 for (const [territory, groupHidden, expectedDisplay] of [[true, undefined, 'inline'], [true, 'true', 'none'], [false, undefined, 'none']]) {
   const original = { localName: 'text', dataset: { groupHidden }, style: {}, classList: { contains: name => name === 'world-territory-label' && territory }, matches: () => false, closest: () => null };

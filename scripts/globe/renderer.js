@@ -242,7 +242,7 @@
   }
   function globeLabelPriority(node, anchored, interactive) {
     if (node.closest('.selected')) return 5;
-    if (interactive) return 4;
+    if (interactive && !node.closest('[data-world-place]')) return 4;
     if (node.dataset.kind === 'polity' || node.closest('#globe-empireLabelLayer')) return 3;
     if (node.dataset.kind === 'influence' || anchored) return 2;
     return 1;
@@ -612,8 +612,11 @@
         const xy = projection(record.coord);
         const isAnchor = record.kind === 'anchor', texts = isAnchor ? record.node.querySelectorAll('text') : record.node.localName === 'text' ? [record.node] : [];
         const interactive = isAnchor && record.node.getAttribute('role') === 'button';
-        if (interactive) occupied.push([xy[0] - 10, xy[1] - 10, xy[0] + 10, xy[1] + 10]);
-        for (const textNode of texts) labels.push({ node: textNode, xy, anchored: isAnchor, priority: globeLabelPriority(textNode, isAnchor, interactive) });
+        // Ordinary place dots must not reserve the entire map before country
+        // names are placed. Dense modern maps otherwise hide every name.
+        // Selected places and event badges retain a protected hit area.
+        if (interactive && (!record.node.dataset.worldPlace || record.node.classList.contains('selected'))) occupied.push({ box: [xy[0] - 10, xy[1] - 10, xy[0] + 10, xy[1] + 10], owner: record.node });
+        for (const textNode of texts) labels.push({ node: textNode, owner: record.node, xy, anchored: isAnchor, priority: globeLabelPriority(textNode, isAnchor, interactive) });
       }
       labels.sort((a, b) => b.priority - a.priority);
       // Measure connected clones once, in one read phase. Rotating the globe
@@ -631,12 +634,12 @@
         const anchor = node.style.textAnchor || node.getAttribute('text-anchor'), offset = anchor === 'middle' ? textWidth / 2 : anchor === 'end' ? textWidth : 0;
         const box = [x - offset - 3, y - font - 3, x - offset + textWidth + 3, y + 3];
         const outside = !labelFitsGlobe(box, width, height, radius);
-        const overlaps = !outside && occupied.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1] && !(label.anchored && Math.abs((b[0] + b[2]) / 2 - label.xy[0]) < 1 && Math.abs((b[1] + b[3]) / 2 - label.xy[1]) < 1));
+        const overlaps = !outside && occupied.some(({ box: b, owner }) => owner !== label.owner && box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
         const hidden = outside || overlaps;
         node.setAttribute('data-globe-label-hidden', String(hidden));
         node.style.setProperty('opacity', hidden ? '0' : node.__globeBaseOpacity || '1', 'important');
         node.style.setProperty('pointer-events', hidden ? 'none' : node.__globeBasePointerEvents || 'auto', 'important');
-        if (!hidden) occupied.push(box);
+        if (!hidden) occupied.push({ box, owner: node });
       }
     }
     function draw() {
