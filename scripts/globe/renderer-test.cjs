@@ -22,7 +22,73 @@ assert(vendor.length < 60000, 'Only the required geography modules belong in sta
 vm.runInContext(vendor.toString(), context);
 for (const method of ['geoOrthographic', 'geoProjection', 'geoPath', 'geoDistance', 'geoArea']) assert.equal(typeof context.d3[method], 'function', method);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'renderer.js'), 'utf8'), context);
-const { readPath, geometry, simplifyShape, inverse, createMapCoordinates, orientLocalSphericalRing, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } = context.ChronographGlobe._geometry;
+const { readPath, geometry, simplifyShape, inverse, createMapCoordinates, orientLocalSphericalRing, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility } = context.ChronographGlobe._geometry;
+assert.equal(labelFitsGlobe([-14, 117, 141, 137], 390, 340, 210), false, 'The entire Guatemala label must fit the viewport, not merely its middle anchor');
+assert.equal(labelFitsGlobe([210, 71, 385, 91], 390, 340, 190), false, 'A long China label crossing the curved horizon must be hidden even when its anchor is visible');
+assert.equal(labelFitsGlobe([125, 160, 265, 180], 390, 340, 190), true, 'Fully visible centered names must remain readable');
+assert.equal(labelFitsGlobe([4, 5, 80, 23], 390, 340, 900), true, 'Regional zoom must use the actual enlarged globe radius');
+assert.equal(labelFitsGlobe([100, 100, NaN, 120], 390, 340, 190), false);
+const priorityNode = (kind, selected = false) => ({ dataset: { kind }, closest: selector => selector === '.selected' && selected });
+assert(globeLabelPriority(priorityNode('polity'), false, false) > globeLabelPriority(priorityNode('cultural'), false, false), 'State names take priority over cultural contexts');
+assert(globeLabelPriority(priorityNode('cultural', true), false, false) > globeLabelPriority(priorityNode('polity'), false, false), 'The selected territory remains prominent');
+assert(globeLabelPriority(priorityNode('settlement'), true, true) > globeLabelPriority(priorityNode('polity'), false, false), 'Interactive event labels keep their priority');
+const rendererSource = fs.readFileSync(path.join(__dirname, 'renderer.js'), 'utf8');
+const sourceStyleCode = rendererSource.slice(rendererSource.indexOf('function sourceStyle('), rendererSource.indexOf('function cloneTree('));
+for (const [territory, groupHidden, expectedDisplay] of [[true, undefined, 'inline'], [true, 'true', 'none'], [false, undefined, 'none']]) {
+  const original = { localName: 'text', dataset: { groupHidden }, style: {}, classList: { contains: name => name === 'world-territory-label' && territory }, matches: () => false, closest: () => null };
+  const values = {}, priorities = {}, clone = { localName: 'text', style: { setProperty(name, value, priority = '') { values[name] = value; priorities[name] = priority; } } };
+  const cs = { display: 'none', fontSize: '12px', opacity: '1', pointerEvents: 'none', getPropertyValue(name) { return name === 'display' ? 'none' : ''; } };
+  vm.runInNewContext(sourceStyleCode + '\nsourceStyle(original,clone,false,false)', { original, clone, getComputedStyle: () => ({ ...cs, fontSize: '18px' }), usesGlobeLabelLayout, STYLE_PROPERTIES: ['display'], copyCustomProperties() {}, rewrite: v => v, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), width: 390, screenScale: 1, getCamera: () => ({ scale: 1 }) });
+  assert.equal(values.display, expectedDisplay, 'Country labels suppressed only by the flat camera must be restored for globe layout, while grouped or unrelated hidden elements stay hidden');
+  if (expectedDisplay === 'inline') assert.equal(priorities.display, 'important');
+  if (territory) assert.equal(values['font-size'], '12px', 'Mobile country names are capped at 12px');
+}
+for (const kind of ['path', 'line', 'use']) {
+  const style = { visibility: 'visible', display: 'inline', priority: '', getPropertyPriority() { return this.priority; }, setProperty(name, value, priority) { this[name] = value; this.priority = priority; } };
+  const record = { kind, node: { style }, definition: false };
+  assert.equal(setMotionVisibility(record, true), true);
+  if (kind === 'use') assert.equal(style.display, 'none', 'Use instances must be removed from painting: a referenced path can override inherited visibility:hidden');
+  else assert.equal(style.visibility, 'hidden', 'Every direct geographic drawing must leave the old camera when raster motion starts');
+  assert.equal(style.priority, 'important');
+  setMotionVisibility(record, true); setMotionVisibility(record, false); assert.equal(style.visibility, 'visible'); assert.equal(style.display, 'inline'); assert.equal(style.priority, '', 'Resting vector rendering must restore the original presentation priority');
+  record.definition = true; setMotionVisibility(record, true); assert.equal(style.visibility, 'visible', 'Mask and clipping definitions must remain usable during motion');
+}
+const cache = createBoundedCache(2, 10), firstShape = { id: 'first' }, secondShape = { id: 'second' };
+cache.set('a', firstShape, 4); cache.set('b', secondShape, 4); assert.equal(cache.get('a'), firstShape);
+cache.set('c', { id: 'third' }, 4); assert.equal(cache.get('b'), undefined, 'Least recently used geometry must be released'); assert.equal(cache.size, 2); assert.equal(cache.weight, 8);
+cache.set('huge', { id: 'too-large' }, 11); assert.equal(cache.get('huge'), undefined); assert(cache.weight <= 10, 'Geometry reuse must retain a bounded memory budget');
+const unchanged = { type: 'attributes', oldValue: 'same', attributeName: 'd', target: { getAttribute: () => 'same' } }, changed = { ...unchanged, oldValue: 'older' }, childrenChanged = { type: 'childList' };
+assert.equal(changedMutations([unchanged]).length, 0, 'Repeated identical source attributes must not rebuild the globe');
+assert.equal(changedMutations([unchanged, changed, childrenChanged]).length, 2, 'Real geometry and child changes must still rebuild');
+// Exercise the actual source-label layout, including the flat-map fallback.
+const territoryRuntime = fs.readFileSync(path.join(root, 'scripts/world/territory-runtime.js'), 'utf8');
+const referenceStart = territoryRuntime.indexOf('function worldReferenceOccupied('), referenceEnd = territoryRuntime.indexOf('function updateWorldTerritoryLabels(', referenceStart);
+assert(referenceStart >= 0 && referenceEnd > referenceStart);
+for (const globeActive of [false, true]) {
+  const calls = [], labels = [
+    { id: 'collision', box: [12, 22, 22, 32], obscured: true },
+    { id: 'clear', box: [70, 80, 90, 95], obscured: true },
+    { id: 'hidden', box: [30, 40, 50, 60], display: 'none' },
+    { id: 'empty', box: [10, 20, 10, 20] }
+  ].map(item => {
+    const classes = new Set(item.obscured ? ['world-landmark-obscured'] : []);
+    return { ...item, classList: { contains: value => classes.has(value), remove(value) { calls.push('reset:' + item.id); classes.delete(value); }, add(value) { calls.push('hide:' + item.id); classes.add(value); } }, getBoundingClientRect() { calls.push('read:' + item.id); const [left, top, right, bottom] = item.box; return { left, top, right, bottom }; } };
+  });
+  const occupied = vm.runInNewContext(territoryRuntime.slice(referenceStart, referenceEnd) + '\nworldReferenceOccupied(labels,[[0,0,15,15]])', {
+    labels, svg: { parentElement: { classList: { contains: value => value === 'globe-active' && globeActive } }, getBoundingClientRect() { calls.push('read:map'); return { left: 10, top: 20 }; } },
+    getComputedStyle(label) { calls.push('read:style:' + label.id); return { display: label.display || 'block' }; }
+  });
+  if (globeActive) {
+    assert.deepEqual(calls, ['reset:collision', 'reset:clear'], 'Globe label layout must perform zero hidden-SVG style or geometry reads');
+    assert.equal(occupied.length, 1); assert(labels.every(label => !label.classList.contains('world-landmark-obscured')), 'Original labels must remain available to globe collision handling');
+  } else {
+    assert.deepEqual(JSON.parse(JSON.stringify(occupied)), [[0, 0, 15, 15], [60, 60, 80, 75]], 'Flat-map reserved collisions and visible label rectangles must remain unchanged');
+    const firstRead = calls.findIndex(call => call.startsWith('read:')), lastRead = calls.findLastIndex(call => call.startsWith('read:'));
+    assert(calls.slice(0, firstRead).every(call => call.startsWith('reset:')));
+    assert(calls.slice(firstRead, lastRead + 1).every(call => call.startsWith('read:')), 'Flat label measurement must not interleave writes and forced layout reads');
+    assert.deepEqual(calls.slice(lastRead + 1), ['hide:collision']);
+  }
+}
 const builtCoordinates = createMapCoordinates(builtMap.spec);
 assert.equal(builtCoordinates.latSpan, 175, 'Production includes the full southern latitude range');
 assert(fs.readFileSync(path.join(__dirname, 'integrate.cjs'), 'utf8').includes('sourceProjection:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN}'), 'Integration must pass final runtime projection constants');
@@ -168,12 +234,41 @@ for (const id of frontierIds) {
   frontierChecks++;
 }
 const core = require('../world/core.js').createWorldHistory(world);
+// Real coastal annuli can invert when their two near-coincident rings are
+// simplified independently. Exercise the same rounded SVG used by the page,
+// at the failing frame and glacial/early extremes. The optional full coast
+// audit checks every PaleoMIST frame and four earlier reconstructions.
+const zlib = require('node:zlib');
+const fullCoasts = process.env.CHRONOGRAPH_FULL_COAST_TEST === '1';
+const coastFrames = fs.readdirSync(path.join(root, 'research/paleogeography')).filter(name => /^\d+\.json\.gz$/.test(name) && (fullCoasts || ['0.json.gz','2500.json.gz','20000.json.gz','80000.json.gz'].includes(name))).map(name => ['paleogeography', name]);
+const earlierFrames = fs.readdirSync(path.join(root, 'research/paleogeography-older')).filter(name => /^\d+\.json\.gz$/.test(name)).sort((a,b) => parseInt(a)-parseInt(b));
+for (const i of fullCoasts ? [0, Math.floor(earlierFrames.length/3), Math.floor(earlierFrames.length*2/3), earlierFrames.length-1] : [0, earlierFrames.length-1]) coastFrames.push(['paleogeography-older', earlierFrames[i]]);
+let coastChecks=0, coastFallbacks=0;
+for (const [directory, name] of coastFrames) {
+  const data=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'research', directory, name))));
+  const sourcePath=data.shelf.map(p=>p.map(r=>r.map((v,i)=>(i?'L':'M')+builtMap.project(v).map(n=>n.toFixed(2)).join(',')).join('')+'Z').join('')).join('');
+  const shape=geometry(readPath(sourcePath,builtCoordinates.inverse),true,true);
+  for (const tolerance of [.12,.04,.015,.004]) {
+    const candidate=simplifyShape(shape,tolerance);
+    for (let i=0;i<shape.coordinates.length;i++) {
+      const sourceArea=context.d3.geoArea({type:'Polygon',coordinates:shape.coordinates[i]});
+      const area=context.d3.geoArea({type:'Polygon',coordinates:candidate.coordinates[i]});
+      if(sourceArea<=2*Math.PI)assert(area<=2*Math.PI, `Coast ${name}/${i} paints the spherical complement at ${tolerance}`);
+      if(candidate.coordinates[i]===shape.coordinates[i])coastFallbacks++;
+      coastChecks++;
+    }
+    if(name==='2500.json.gz')assert.equal(context.d3.geoContains(candidate,[-30,35]),false,'The Atlantic must remain ocean in the frame shown at482CE');
+  }
+}
+assert(coastFallbacks>=3,'The real2500BP thin coast regression must exercise exact-outline fallback');
 const G = require('../world/cartography-geometry.cjs');
 let checked = 0;
+const performanceShapes = [];
 for (const year of [610, 750, 1200, 1500, 1916, 1945, 1991, 2026]) {
   for (const area of core.mapAreasAt(year)) {
     const d = area.polygons.map(r => r.map(point => builtMap.project(point)).map((pixel, i) => (i ? 'L' : 'M') + pixel.join(',')).join('') + 'Z').join('');
     const actual = geometry(readPath(d, builtCoordinates.inverse), true, false);
+    if (year === 2026) performanceShapes.push(simplifyShape(actual, .04));
     const expected = { type: 'MultiPolygon', coordinates: G.multi(area.polygons).map(p => p.map(r => {
       const ring = r.slice().reverse();
       if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) ring.push(ring[0]);
@@ -183,4 +278,14 @@ for (const year of [610, 750, 1200, 1500, 1916, 1945, 1991, 2026]) {
     checked++;
   }
 }
-console.log(`Globe adapter PASS: ${checked} dated territories; ${frontierChecks} frontier zones at five tolerances; curved routes, inverse projection, spherical winding and holes.`);
+const projectionCache = createProjectionCache(), cachedCamera = context.d3.geoOrthographic().rotate([-40, -30]).scale(800), cachedPath = context.d3.geoPath(cachedCamera);
+let projectionCalls = 0;
+const projectCounted = shape => { projectionCalls++; return cachedPath(shape); };
+projectionCache.use('same-camera');
+const coldStart = performance.now(), coldPaths = performanceShapes.map(shape => projectionCache.get(shape, projectCounted)), coldMs = performance.now() - coldStart;
+const firstCalls = projectionCalls, warmStart = performance.now(), warmPaths = performanceShapes.map(shape => projectionCache.get(shape, projectCounted)), warmMs = performance.now() - warmStart;
+assert.deepEqual(warmPaths, coldPaths, 'Cached projection output must remain exactly unchanged');
+assert.equal(projectionCalls, firstCalls, 'Stable camera/year redraw must not repeat spherical projection work');
+projectionCache.use('changed-camera'); cachedCamera.rotate([-41, -30]); performanceShapes.forEach(shape => projectionCache.get(shape, projectCounted));
+assert.equal(projectionCalls, firstCalls * 2, 'A changed camera must invalidate all projected paths');
+console.log(`Globe adapter PASS: ${checked} dated territories; ${frontierChecks} frontier zones at five tolerances; ${coastChecks} coastal polygons across ${coastFrames.length} frames; curved routes, inverse projection, spherical winding and holes. Projection reuse: ${performanceShapes.length} actual 2026 shapes, cold ${coldMs.toFixed(1)} ms, warm ${warmMs.toFixed(1)} ms, zero repeated projections.`);

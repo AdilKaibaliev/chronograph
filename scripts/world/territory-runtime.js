@@ -292,20 +292,31 @@ function updateAtlasPlaceLabels(metrics,occupied){
   label.setAttribute('x',8/scale);label.setAttribute('y',3/scale);label.style.setProperty('display','block','important');occupied.push(rect);
  }
 }
+function worldReferenceOccupied(referenceLabels,reserved){
+ // Reset old collisions together before any geometry read. The globe performs
+ // its own projected-label layout; measuring the hidden flat SVG is redundant.
+ for(const label of referenceLabels)if(label.classList.contains('world-landmark-obscured'))label.classList.remove('world-landmark-obscured');
+ const occupied=[...reserved];
+ if(svg.parentElement?.classList.contains('globe-active')||!referenceLabels.length)return occupied;
+ const mapRect=svg.getBoundingClientRect(),measured=[];
+ for(const label of referenceLabels){
+  if(getComputedStyle(label).display==='none')continue;
+  const r=label.getBoundingClientRect(),rect=[r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];
+  if(rect[2]>rect[0]&&rect[3]>rect[1])measured.push({label,rect});
+ }
+ // All layout reads are complete before collision classes are written again.
+ for(const {label,rect} of measured){
+  if(reserved.some(p=>rect[0]<p[2]+4&&rect[2]>p[0]-4&&rect[1]<p[3]+3&&rect[3]>p[1]-3))label.classList.add('world-landmark-obscured');
+  else occupied.push(rect);
+ }
+ return occupied;
+}
 function updateWorldTerritoryLabels(metrics=worldLabelMetrics(),reserved=[]){
  const {ratio,scale,detail,width:mapWidth,height:mapHeight}=metrics;
  updateAtlasReferenceLabels(metrics);
  // Selected geography takes priority over political and trade-route context.
- const mapRect=svg.getBoundingClientRect(),occupied=[...reserved];
  const referenceLabels=[...empireLabelLayer.querySelectorAll('text'),...(typeof tradeLayer!=='undefined'?tradeLayer.querySelectorAll('text'):[])];
- for(const label of referenceLabels){
-  label.classList.remove('world-landmark-obscured');
-  if(getComputedStyle(label).display==='none')continue;
-  const r=label.getBoundingClientRect(),rect=[r.left-mapRect.left,r.top-mapRect.top,r.right-mapRect.left,r.bottom-mapRect.top];
-  if(rect[2]<=rect[0]||rect[3]<=rect[1])continue;
-  if(reserved.some(p=>rect[0]<p[2]+4&&rect[2]>p[0]-4&&rect[1]<p[3]+3&&rect[3]>p[1]-3))label.classList.add('world-landmark-obscured');
-  else occupied.push(rect);
- }
+ const occupied=worldReferenceOccupied(referenceLabels,reserved);
  const hatchStep=7/scale;worldPattern.setAttribute('width',hatchStep);worldPattern.setAttribute('height',hatchStep);worldHatchLine.setAttribute('d','M0 0V'+hatchStep);worldHatchLine.setAttribute('stroke-width',1/scale);
  if(typeof frontierReviewPattern!=='undefined'&&frontierReviewPattern)frontierReviewPattern.setAttribute('patternTransform','scale('+(1/scale)+')');
  if(typeof worldOccupationPattern!=='undefined'){worldOccupationPattern.setAttribute('width',9/scale);worldOccupationPattern.setAttribute('height',9/scale);worldOccupationLine.setAttribute('d','M0 0V'+9/scale);worldOccupationLine.setAttribute('stroke-width',1/scale);}

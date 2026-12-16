@@ -26,8 +26,49 @@
  const jump=make('div','timeline-jump');jump.id='timelineJump';jump.dataset.localeOwned='true';$('eraStrip').before(jump);
  const range=$('yearRange');range.min='0';range.max='10000000';range.step='1';
  function syncRange(){range.value=String(scale.toPosition(year));range.dataset.year=String(year);range.setAttribute('aria-valuetext',cal.format(year,language));}
- range.addEventListener('input',e=>{e.stopImmediatePropagation();stopPlay();renderYear(scale.toYear(Number(range.value)));queueLocationSave();},true);
- range.addEventListener('keydown',e=>{let next;if(['ArrowLeft','ArrowDown'].includes(e.key))next=cal.add(year,-1);else if(['ArrowRight','ArrowUp'].includes(e.key))next=cal.add(year,1);else if(e.key==='Home')next=catalog.range.min;else if(e.key==='End')next=TIMELINE_MAX;else return;e.preventDefault();e.stopImmediatePropagation();stopPlay();renderYear(next);queueLocationSave();},true);
+ // Preview the native control immediately; redraw the atlas only when the
+ // visitor pauses or releases it. A single drag can cross thousands of years.
+ // UNIFIED_TIMELINE_INPUT_START
+ let timelinePending=null,timelineTimer=0,timelineFrame=0,timelineDragging=false;
+ function cancelTimelineSchedule(){clearTimeout(timelineTimer);cancelAnimationFrame(timelineFrame);timelineTimer=timelineFrame=0;}
+ function previewTimeline(target){
+  target=Math.max(catalog.range.min,Math.min(TIMELINE_MAX,target));
+  if(!cal.valid(target))return;
+  timelinePending=target;stopPlay();
+  window.CHRONOGRAPH_LOADER?.preview?.(target);
+  range.value=String(scale.toPosition(target));range.dataset.year=String(target);
+  range.setAttribute('aria-valuetext',cal.format(target,language));
+  $('timelineYear').textContent=String(Math.abs(target));
+  $('timelineYear').setAttribute('aria-label',cal.format(target,language));
+  $('timelineAh').textContent=labels.era[li()][target<0?0:1];
+ }
+ function commitTimeline(){
+  cancelTimelineSchedule();if(timelinePending===null)return;
+  const target=timelinePending;timelinePending=null;
+  renderYear(target);queueLocationSave();
+ }
+ range.addEventListener('input',e=>{
+  e.stopImmediatePropagation();cancelTimelineSchedule();
+  previewTimeline(scale.toYear(Number(range.value)));
+  if(!timelineDragging)timelineTimer=setTimeout(commitTimeline,160);
+ },true);
+ range.addEventListener('pointerdown',()=>{timelineDragging=true;cancelTimelineSchedule();},true);
+ function releaseTimeline(){timelineDragging=false;commitTimeline();}
+ for(const name of ['change','pointerup','pointercancel','blur'])range.addEventListener(name,releaseTimeline,true);
+ for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>{if(timelineDragging)releaseTimeline();},true);
+ range.addEventListener('keydown',e=>{
+  const current=timelinePending??window.CHRONOGRAPH_LOADER?.pendingYear??year;let next;
+  if(['ArrowLeft','ArrowDown'].includes(e.key))next=cal.add(current,-1);
+  else if(['ArrowRight','ArrowUp'].includes(e.key))next=cal.add(current,1);
+  else if(e.key==='Home')next=catalog.range.min;
+  else if(e.key==='End')next=TIMELINE_MAX;
+  else return;
+  e.preventDefault();e.stopImmediatePropagation();cancelTimelineSchedule();previewTimeline(next);
+  if(e.repeat)timelineTimer=setTimeout(commitTimeline,160);
+  else timelineFrame=requestAnimationFrame(commitTimeline);
+ },true);
+ range.addEventListener('keyup',e=>{if(['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End'].includes(e.key))commitTimeline();},true);
+ // UNIFIED_TIMELINE_INPUT_END
  const entrance=button('',()=>{stopPlay();renderYear(catalog.range.min);switchPanel('events');queueLocationSave();});entrance.id='ancientEntry';entrance.dataset.localeOwned='true';$('eraStrip').prepend(entrance);
  const territoryMap=document.createElementNS(svg.namespaceURI,'g');territoryMap.id='ancientTerritories';territoryMap.dataset.localeOwned='true';viewport.insertBefore(territoryMap,empireLabelLayer);
  const map=document.createElementNS(svg.namespaceURI,'g');map.id='ancientLayer';map.dataset.localeOwned='true';viewport.append(map);
@@ -257,6 +298,7 @@
  // buttons after this runtime has initialised.
  renderYear=function(value){
   let target=Number(value);if(target===0)target=year<0?1:-1;if(!cal.valid(target))return;target=Math.max(catalog.range.min,Math.min(TIMELINE_MAX,target));
+  cancelTimelineSchedule();timelinePending=null;timelineDragging=false;
   // The same request token governs ancient and modern years, including a
   // language change while a new period's geometry is still being fetched.
   if(window.CHRONOGRAPH_LOADER&&!window.CHRONOGRAPH_LOADER.show(target,renderYear))return;

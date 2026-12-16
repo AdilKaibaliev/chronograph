@@ -93,6 +93,7 @@ const children = [], properties = new Map(), inputHandler = () => {};
 const track = {
   querySelector: () => children.find(node => node.className === 'atlas-time-emblem'),
   append: node => children.push(node),
+  addEventListener: (type, callback) => (callbacks[type] ||= []).push(callback),
   style: { setProperty: (key, value) => properties.set(key, value) }
 };
 const range = {
@@ -129,7 +130,7 @@ assert.equal(range.oninput, inputHandler, 'Existing history navigation handler w
 function flush() { for (const [id, callback] of [...frames]) { frames.delete(id); callback(); } }
 for (const year of [-350000, -7000, -1, 1, 609, 610, 1299, 1300, 2026]) {
   range.value = String(time.scale.toPosition(year)); range.dataset.year = String(year);
-  for (const callback of callbacks.input || []) callback({});
+  for (const callback of callbacks.input || []) callback({target:range});
   for (const callback of callbacks.keydown || []) callback({ key: 'ArrowRight' });
   assert.equal(frames.size, 1, 'Rapid interactions should share one animation frame'); flush();
   assert.equal(Number(properties.get('--time-position')), Number(range.value) / 10000000);

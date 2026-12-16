@@ -56,6 +56,9 @@ const startupJson=JSON.stringify(encoded),compressed=require('node:zlib').gzipSy
 assert.equal(require('node:zlib').gunzipSync(compressed).toString(),startupJson);
 for(let offset=0;offset<compressed.length;offset+=850000)startup.push(asset('atlas-startup-'+startup.length,compressed.subarray(offset,offset+850000),'bin'));
 geometryManifest.startup=startup;geometryManifest.fallback=dataAssets;
+// Discover immutable metadata with the document, before the loader executes.
+// Matching fetch/CORS mode lets the loader consume the same HTTP-cache entries.
+html=html.replace('</head>',startup.map(src=>'<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">').join('')+'</head>');
 const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+');');
 let inserted=false;html=html.replaceAll('<!--atlas-runtime-->',()=>{if(inserted)return '';inserted=true;return '<script defer src="'+splashScript+'"></script><script defer src="'+loader+'"></script>';});
 const atlasStyles=[];

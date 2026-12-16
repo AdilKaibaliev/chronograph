@@ -10,29 +10,39 @@
   const p=readBundle(c.urls,c.fallback).then(rows=>{
    if(rows.length!==c.ids.length||rows.some(([id,value],i)=>id!==c.ids[i]||!Array.isArray(value)))throw Error('Unexpected map data');
    for(const [id,value]of rows){const target=arrays[id];target.length=0;for(const item of value)target.push(item);}loaded.add(c.url);
-  }).finally(()=>pending.delete(c.url));pending.set(c.url,p);return p;
+  }).finally(()=>{if(pending.get(c.url)===p)pending.delete(c.url);});pending.set(c.url,p);return p;
  }
  async function ensure(y){const list=needed(y);let next=0;await Promise.all(Array.from({length:Math.min(6,list.length)},async()=>{while(next<list.length)await load(list[next++]);}));}
  function busy(){status.hidden=false;status.disabled=true;status.textContent=labels[0];document.body.setAttribute('aria-busy','true');}
  function done(){status.hidden=true;document.body.removeAttribute('aria-busy');}
  function fail(retry){status.disabled=false;status.textContent=labels[1];status.onclick=retry;document.body.removeAttribute('aria-busy');}
- const api={get pendingYear(){return pendingYear;},show(y,render){const token=++intent;y=Number(y);if(needed(y).every(c=>loaded.has(c.url))){pendingYear=null;done();return true;}pendingYear=y;busy();ensure(y).then(()=>{if(token!==intent)return;pendingYear=null;done();render(y);}).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});return false;}};
+ const api={get pendingYear(){return pendingYear;},preview(y){++intent;pendingYear=Number(y);if(!booting)prioritize(pendingYear);done();},show(y,render){const token=++intent;y=Number(y);if(!booting)prioritize(y);if(needed(y).every(c=>loaded.has(c.url))){pendingYear=null;done();return true;}pendingYear=y;busy();ensure(y).then(()=>{if(token!==intent)return;pendingYear=null;done();render(y);}).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});return false;}};
  window.CHRONOGRAPH_LOADER=api;
  const scripts=new Map();
- function script(src){if(scripts.has(src))return scripts.get(src);const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{scripts.delete(src);s.remove();reject(Error('Map script unavailable'));};document.body.append(s);});scripts.set(src,p);return p;}
+ function script(src){if(scripts.has(src))return scripts.get(src);const p=new Promise((resolve,reject)=>{const s=document.createElement('script');let settled=false;const timer=setTimeout(()=>finish(Error('Map script timed out')),45000);function finish(error){if(settled)return;settled=true;clearTimeout(timer);s.onload=s.onerror=null;if(error){scripts.delete(src);s.remove();reject(error);}else resolve();}s.src=src;s.onload=()=>finish();s.onerror=()=>finish(Error('Map script unavailable'));document.body.append(s);});scripts.set(src,p);return p;}
  // DecompressionStream is available in browsers that predate AbortSignal.timeout.
  // Include the response body in the deadline, and clear timers after every request.
- const requests=new Map(),received=new Map(),queue=[];let inflight=0;
- function slot(){return new Promise(resolve=>{if(inflight<4){inflight++;resolve();}else queue.push(resolve);});}
- function release(){if(queue.length)queue.shift()();else inflight--;}
+ const requests=new Map(),received=new Map(),queue=[];let inflight=0,booting=true;
+ const obsolete=()=>Object.assign(Error('Superseded map request'),{name:'AbortError'});
+ function slot(entry){return new Promise((resolve,reject)=>{entry.resolve=resolve;entry.reject=reject;if(inflight<4){inflight++;entry.active=true;resolve();}else queue.push(entry);});}
+ function release(){while(queue.length){const entry=queue.shift();if(entry.obsolete)continue;entry.active=true;entry.resolve();return;}inflight--;}
+ function prioritize(year){
+  const selected=needed(year),chunkUrls=new Set(selected.map(c=>c.url)),urls=new Set(selected.flatMap(c=>typeof DecompressionStream==='function'?c.urls:c.fallback));
+  // A new date must not wait behind downloads for abandoned slider positions.
+  // Keep shared chunks and completed parts; cancel only no-longer-needed work.
+  for(const [url,entry]of requests)if(!urls.has(url)){entry.obsolete=true;entry.controller?.abort();if(!entry.active)entry.reject(obsolete());if(requests.get(url)===entry)requests.delete(url);}
+  for(const url of pending.keys())if(!chunkUrls.has(url))pending.delete(url);
+ }
  function read(url,format){
-  if(received.has(url))return Promise.resolve(received.get(url));if(requests.has(url))return requests.get(url);
-  const p=(async()=>{await slot();try{for(let attempt=0;attempt<2;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),attempt?60000:45000);
-   try{const r=await fetch(url,{signal:controller.signal});if(!r.ok){const error=Error('Map data '+r.status);error.retryable=r.status===408||r.status===429||r.status>=500;throw error;}const value=await r[format]();received.set(url,value);return value;}
-   catch(error){if(attempt||error.retryable===false)throw error;}
+  if(received.has(url))return Promise.resolve(received.get(url));if(requests.has(url))return requests.get(url).promise;
+  const entry={obsolete:false,active:false};
+  const p=(async()=>{await slot(entry);try{for(let attempt=0;attempt<2;attempt++){
+   if(entry.obsolete)throw obsolete();
+   const controller=entry.controller=new AbortController(),timer=setTimeout(()=>controller.abort(),attempt?60000:45000);
+   try{const r=await fetch(url,{signal:controller.signal});if(!r.ok){const error=Error('Map data '+r.status);error.retryable=r.status===408||r.status===429||r.status>=500;throw error;}const value=await r[format]();if(entry.obsolete)throw obsolete();received.set(url,value);return value;}
+   catch(error){if(entry.obsolete||attempt||error.retryable===false)throw error;}
    finally{clearTimeout(timer);}
-  }}finally{release();requests.delete(url);}})();requests.set(url,p);return p;
+  }}finally{release();if(requests.get(url)===entry)requests.delete(url);}})();entry.promise=p;requests.set(url,entry);return p;
  }
  async function readBundle(urls,fallback){
   const compressed=typeof DecompressionStream==='function',parts=compressed?urls:fallback;
@@ -50,18 +60,20 @@
  async function boot(){busy();try{
   const regional=regionalReady();
   const parsed=Number(new URLSearchParams(location.search).get('year')),year=Number.isInteger(parsed)&&parsed!==0&&parsed>=-350000&&parsed<=2026?parsed:-350000;
-  // Geometry can download while metadata is decoded. Handle rejection at once
-  // so a metadata failure never leaves an unhandled parallel request.
-  const geometry=Promise.all([ensure(610),ensure(year)]).then(()=>null,error=>error);
-  if(!dataReady){
+  // Start metadata before a deep-link's large geometry fills the fetch queue.
+  // The required 610 base map still downloads in parallel with both.
+  const base=ensure(610).then(()=>null,error=>error);
+  const metadata=(async()=>{if(!dataReady){
    if(typeof DecompressionStream==='function'){const bundle=await readBundle(manifest.startup,[]);window.CHRONOGRAPH_DATA=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings):hydrate(bundle);}
    else for(const src of manifest.fallback)await script(src);
    if(typeof DecompressionStream!=='function')hydrate(window.CHRONOGRAPH_DATA);dataReady=true;
-  }
+  }})();
+  const geometry=ensure(year).then(()=>null,error=>error);
+  await metadata;
   // The base atlas initializes 610 before installing the shared ancient timeline.
-  const geometryError=await geometry;if(geometryError)throw geometryError;
+  const baseError=await base,geometryError=await geometry;if(baseError||geometryError)throw baseError||geometryError;
   await regional;
-  for(const src of runtimes)await script(src);done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
+  for(const src of runtimes)await script(src);booting=false;done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
  }catch(error){console.error('Atlas initialization',error);fail(boot);}}
  api.ready=boot();
 })
