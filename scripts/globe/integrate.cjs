@@ -9,7 +9,7 @@ module.exports=function integrateGlobe(html){
  html=html.replace('</style>',read('design.css')+'\n</style>');
  const vendor=fs.readFileSync(path.join(__dirname,'../../assets/globe/d3-geo-3.1.1-array-3.2.4.min.js'),'utf8');
  html=html.replace('<script>',()=>'<script>\n'+vendor+'\n</script>\n<script>');
- const runtime=read('renderer.js')+'\n'+read('design.js');
+ const runtime=read('terrain.js')+'\n'+read('renderer.js')+'\n'+read('design.js');
  const end=html.lastIndexOf('})();');assert(end>0,'Atlas runtime hook missing');
  const mount=`
 const atlasDesign=window.ChronographDesign.mount();

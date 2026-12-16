@@ -2,7 +2,10 @@
   "file": "earth.jpg",
   "title": "Blue Marble Next Generation, May 2004, land topography and ocean bathymetry",
   "credit": "NASA Blue Marble / NASA WorldWind",
-  "dimensions": [2048, 1024],
+  "dimensions": [
+    2048,
+    1024
+  ],
   "bytes": 312383,
   "sha256": "7405c39a220bc37519474eba54625a0d1a02b6ad954895147c103a1bc8dd61fb",
   "source": "https://github.com/NASAWorldWind/WebWorldWind/blob/develop/images/BMNG_world.topo.bathy.200405.3.2048x1024.jpg",
@@ -11,5 +14,21 @@
   "usagePolicy": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
   "repositoryLicense": "https://github.com/NASAWorldWind/WebWorldWind/blob/develop/Apache%20License%202.0.pdf",
   "processing": "Unmodified copy of the official NASA WorldWind JPEG; no editing or resampling.",
-  "note": "Contemporary satellite-derived landscape texture. It is not a reconstruction of ancient coastlines, vegetation or glaciers. Those are separate dated atlas layers."
+  "note": "Contemporary satellite-derived landscape texture. It is not a reconstruction of ancient coastlines, vegetation or glaciers. Those are separate dated atlas layers.",
+  "zoomDetail": {
+    "title": "Blue Marble Shaded Relief and Bathymetry (MODIS)",
+    "provider": "NASA GIBS / ESDIS",
+    "layer": "BlueMarble_ShadedRelief_Bathymetry",
+    "tileMatrix": "EPSG:4326 / 500m",
+    "tileSize": 512,
+    "levels": [
+      2,
+      7
+    ],
+    "template": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_ShadedRelief_Bathymetry/default/500m/{z}/{row}/{col}.jpeg",
+    "metadata": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/WMTSCapabilities.xml",
+    "documentation": "https://nasa-gibs.github.io/gibs-api-docs/",
+    "loadPolicy": "Visible region only, after zoom settles. Four requests maximum. Base texture remains available on failure.",
+    "verified": "2026-12-16"
+  }
 }

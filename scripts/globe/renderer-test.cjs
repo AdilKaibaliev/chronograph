@@ -65,7 +65,7 @@ for (const [territory, groupHidden, expectedDisplay] of [[true, undefined, 'inli
   const original = { localName: 'text', dataset: { groupHidden }, style: {}, classList: { contains: name => name === 'world-territory-label' && territory }, matches: () => false, closest: () => null };
   const values = {}, priorities = {}, clone = { localName: 'text', style: { setProperty(name, value, priority = '') { values[name] = value; priorities[name] = priority; } } };
   const cs = { display: 'none', fontSize: '12px', opacity: '1', pointerEvents: 'none', getPropertyValue(name) { return name === 'display' ? 'none' : ''; } };
-  vm.runInNewContext(sourceStyleCode + '\nsourceStyle(original,clone,false,false)', { original, clone, getComputedStyle: () => ({ ...cs, fontSize: '18px' }), usesGlobeLabelLayout, STYLE_PROPERTIES: ['display'], copyCustomProperties() {}, rewrite: v => v, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), width: 390, screenScale: 1, getCamera: () => ({ scale: 1 }) });
+  vm.runInNewContext(sourceStyleCode + '\nsourceStyle(original,clone,false,false)', { original, clone, source: {}, actionOwner:context.ChronographGlobe._geometry.actionOwner, getComputedStyle: () => ({ ...cs, fontSize: '18px' }), usesGlobeLabelLayout, STYLE_PROPERTIES: ['display'], copyCustomProperties() {}, rewrite: v => v, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), width: 390, screenScale: 1, getCamera: () => ({ scale: 1 }) });
   assert.equal(values.display, expectedDisplay, 'Country labels suppressed only by the flat camera must be restored for globe layout, while grouped or unrelated hidden elements stay hidden');
   if (expectedDisplay === 'inline') assert.equal(priorities.display, 'important');
   if (territory) assert.equal(values['font-size'], '12px', 'Mobile country names are capped at 12px');
@@ -330,3 +330,5 @@ assert.equal(projectionCalls, firstCalls, 'Stable camera/year redraw must not re
 projectionCache.use('changed-camera'); cachedCamera.rotate([-41, -30]); performanceShapes.forEach(shape => projectionCache.get(shape, projectCounted));
 assert.equal(projectionCalls, firstCalls * 2, 'A changed camera must invalidate all projected paths');
 console.log(`Globe adapter PASS: ${checked} dated territories; ${frontierChecks} frontier zones at five tolerances; ${coastChecks} coastal polygons across ${coastFrames.length} frames; curved routes, inverse projection, spherical winding and holes. Projection reuse: ${performanceShapes.length} actual 2026 shapes, cold ${coldMs.toFixed(1)} ms, warm ${warmMs.toFixed(1)} ms, zero repeated projections.`);
+
+require('./interaction-detail-test.cjs');

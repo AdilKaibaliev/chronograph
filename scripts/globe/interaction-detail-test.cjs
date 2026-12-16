@@ -1,0 +1,68 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const renderer=fs.readFileSync(path.join(__dirname,'renderer.js'),'utf8'),c={};vm.runInNewContext(renderer,c);
+const {actionOwner}=c.ChronographGlobe._geometry,root={};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../assets/globe/d3-geo-3.1.1-array-3.2.4.min.js'),'utf8'),c);
+const {readPath,inverseClipShape}=c.ChronographGlobe._geometry;
+const inverseMask=inverseClipShape(readPath('M-1440 -720H2880V1440H-1440ZM844 252.617L849.810 251.422L845.200 250.560Z'));
+assert.equal(inverseMask.type,'GeometryCollection');assert.equal(inverseMask.geometries[0].type,'Sphere');
+assert.equal(inverseClipShape(readPath('M840 250L850 250L850 260L840 260Z')),null,'Ordinary local clipping polygons must retain their exact geometry');
+const projection=c.d3.geoOrthographic().rotate([-40,-30]).translate([400,300]).scale(250),geoPath=c.d3.geoPath(projection);
+const maskPath=geoPath(inverseMask),bounds=geoPath.bounds(inverseMask);
+assert(bounds[0][0]<151&&bounds[1][0]>649&&bounds[0][1]<51&&bounds[1][1]>549,'Subtraction masks must cover the full visible globe, not a spuriously wrapped latitude strip');
+assert(!/NaN/.test(maskPath));
+const maskParts=readPath(maskPath,p=>p);
+function inside(r,p){let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;}
+function maskContains(p){return maskParts.filter(r=>inside(r.points,projection(p))).length%2===1;}
+assert(maskContains([45,33]),'An unrelated disputed frontier must not erase Abbasid Iraq or disable its hit area');
+const cutCenter=[(844+849.810+845.200)/3/4-180,85-(252.617+251.422+250.560)/3*175/720];
+assert(!maskContains(cutCenter),'The actual disputed patch remains subtracted');
+const territory={matches:s=>s.includes('[role="button"]'),parentElement:root},child={matches:()=>false,parentElement:territory};
+assert.equal(actionOwner(child,root),territory);assert.equal(actionOwner(root,root),null);
+assert.equal(actionOwner({matches:()=>false,parentElement:root},root),null,'Decorative geography cannot steal a country click');
+// Execute real style transfer: hidden-source pointer-events must not disable
+// the visible territory, or the referenced geometry of an SVG use instance.
+const styleCode=renderer.slice(renderer.indexOf('function sourceStyle('),renderer.indexOf('function cloneTree('));
+for(const [interactive,definition,expected] of [[true,false,'visiblePainted'],[false,false,'none'],[false,true,'inherit']]){
+ const values={},original={style:{},classList:{contains:()=>false},matches:s=>interactive&&s.includes('[role="button"]'),closest:()=>null,parentElement:root},clone={localName:'path',style:{setProperty(k,v){values[k]=v;}}};
+ vm.runInNewContext(styleCode+'\nsourceStyle(original,clone,false,definition);',{original,clone,definition,source:root,actionOwner,getComputedStyle:()=>({getPropertyValue:()=> 'none'}),STYLE_PROPERTIES:['pointer-events'],copyCustomProperties(){},rewrite:v=>v,preserveDefinitionPaint(){}});
+ assert.equal(values['pointer-events'],expected);
+}
+const activateCode=renderer.slice(renderer.indexOf('function activate('),renderer.indexOf('function pointerDown('));
+for(const keyboard of [true,false]){
+ const received=[],node={onkeydown:keyboard?()=>{}:null,closest(){return this;},dispatchEvent:e=>received.push(e)};
+ const Event=class{constructor(type,init){this.type=type;Object.assign(this,init);}};
+ vm.runInNewContext(activateCode+'\nactivate(node,{clientX:100,clientY:200});',{node,MouseEvent:Event,KeyboardEvent:Event});
+ assert.equal(received.length,1);assert.equal(received[0].type,keyboard?'keydown':'click');
+ assert.equal(received[0][keyboard?'key':'detail'],keyboard?'Enter':0,'Reuse keyboard activation for pan-aware source controls; plain country click handlers still work');
+}
+const upCode=renderer.slice(renderer.indexOf('function pointerUp('),renderer.indexOf("overlay.addEventListener('pointerdown'"));
+for(const [moved,type,expected] of [[false,'pointerup',1],[true,'pointerup',0],[false,'pointercancel',0]]){
+ let opened=0;
+ vm.runInNewContext(upCode+'\npointerUp({pointerId:1,type});',{pointer:{id:1,moved,original:territory},overlay:{style:{},hasPointerCapture:()=>false},suppressClick:false,setTimeout:fn=>fn(),activate(){opened++;},writeCamera(){},scheduleRebuild(){},options:{},requestDraw(){},type});
+ assert.equal(opened,expected,'Dragging/cancellation must never open a country history');
+}
+const tc={setTimeout,clearTimeout,AbortController,Date,console};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'terrain.js'),'utf8'),tc);const {plan,create}=tc.ChronographTerrain;
+const view={width:1000,height:600,radius:4000,lon:75,lat:42,zoom:15,dpr:2};
+assert.equal(plan({...view,zoom:1.45}),null,'Startup does not request detail imagery');
+for(const lon of [-180,-179,0,75,179,180])for(const lat of [-88,-42,0,42,88])for(const edge of [4,6]){
+ const p=plan({...view,lon,lat},edge);if(!p){assert(edge===4&&Math.abs(lat)===88,'Only a full-longitude polar view may fall back to the base image under the mobile texture budget');continue;}assert(p.width<=edge*512&&p.height<=edge*512);
+ assert(p.tiles.length<=edge*edge);assert.equal(new Set(p.tiles.map(t=>t.key)).size,p.tiles.length);
+ for(const t of p.tiles){const[z,y,x]=t.key.split('/').map(Number);assert(x>=0&&x<360/(288/2**z));assert(y>=0&&y<180/(288/2**z));}
+ assert(p.bounds[1]>=-90&&p.bounds[1]+p.bounds[3]<=90);
+}
+const close=plan(view);assert(close.z>=5,'Regional zoom uses substantially more detail than a 2048px world image');
+async function run(){
+ let requested=0,inflight=0,maxInflight=0,uploads=0,closed=0,drawn=0;
+ const tiles=create({maxEdge:4,fetch:async()=>{requested++;inflight++;maxInflight=Math.max(maxInflight,inflight);await new Promise(r=>setTimeout(r,5));inflight--;return{ok:true,blob:async()=>({})};},decode:async()=>({close(){closed++;}}),createCanvas:()=>({getContext:()=>({drawImage(){drawn++;}})}),upload(){uploads++;}});
+ tiles.update({...view,zoom:1.45});await new Promise(r=>setTimeout(r,270));assert.equal(requested,0);
+ tiles.update(view);tiles.update({...view,lon:76});tiles.update({...view,lon:77});await new Promise(r=>setTimeout(r,500));
+ assert(requested>0&&uploads>0&&drawn>0);assert(maxInflight<=4);const count=requested;
+ tiles.update({...view,lon:77,year:751});await new Promise(r=>setTimeout(r,280));assert.equal(requested,count,'Year changes do not reload physical terrain');
+ tiles.pause();tiles.update({...view,lon:77});await new Promise(r=>setTimeout(r,300));assert.equal(requested,count,'A click or resumed camera reuses cached tiles');
+ tiles.destroy();assert(closed>0);assert.equal(tiles.stats().cached,0);
+ let errors=0,painted=0;
+ const fallback=create({fetch:async()=>{errors++;throw Error('offline');},upload(){painted++;}});fallback.update(view);await new Promise(r=>setTimeout(r,400));assert(errors>0);assert.equal(painted,0,'Unavailable imagery leaves the base texture intact');fallback.destroy();
+ console.log('PASS globe territory activation, drag cancellation, NASA detail bounds, concurrency, cache and offline fallback');
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

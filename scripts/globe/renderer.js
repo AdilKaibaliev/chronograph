@@ -153,6 +153,15 @@
     }
     return filled ? { type: 'MultiPolygon', coordinates } : { type: 'MultiLineString', coordinates: coordinates.flat() };
   }
+  function inverseClipShape(parts) {
+    const outer=parts[0];
+    if(!outer?.closed || outer.points.length!==4) return null;
+    const xs=outer.points.map(p=>p[0]),ys=outer.points.map(p=>p[1]);
+    // Frontier subtraction uses an oversized flat rectangle. Its corners
+    // unproject beyond +/-90 degrees and cannot be projected as a polygon.
+    if(new Set(xs).size!==2 || new Set(ys).size!==2 || Math.min(...xs)>-180 || Math.max(...xs)<180 || Math.min(...ys)>-90 || Math.max(...ys)<90) return null;
+    return {type:'GeometryCollection',geometries:[{type:'Sphere'},geometry(parts.slice(1),true,true)]};
+  }
   // Only the rendered outline is simplified, below approximately one pixel at
   // its current zoom. The source geometry and all date/ownership data stay
   // untouched. Detailed coordinates return as the reader zooms in.
@@ -326,6 +335,12 @@
     return false;
   }
   const STYLE_PROPERTIES = ['display', 'visibility', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'paint-order', 'pointer-events'];
+  function actionOwner(node, root) {
+    for (; node && node !== root; node = node.parentElement) {
+      if (node.matches?.('[role="button"],[data-empire]:not(text),[data-ancient-territory],.mongol-dependencies') || node.onclick || node.onkeydown) return node;
+    }
+    return null;
+  }
   function mount(options = {}) {
     const source = options.source || document.getElementById('worldMap'), viewport = options.viewport || document.getElementById('viewport');
     if (!source || !viewport || !global.d3?.geoOrthographic) return null;
@@ -340,6 +355,8 @@
     for (const node of [canvas, overlay]) Object.assign(node.style, { position: 'absolute', width: '100%', height: '100%', inset: '0' });
     overlay.style.touchAction = 'none'; overlay.style.cursor = 'grab';
     stage.append(canvas, overlay); source.after(stage);
+    const hint = document.createElement('div'); hint.id = 'atlasGlobeHint'; hint.hidden = true; hint.setAttribute('role', 'tooltip');
+    Object.assign(hint.style, { position: 'absolute', pointerEvents: 'none', zIndex: '16', maxWidth: '260px', padding: '9px 12px', border: '1px solid #bca574', borderRadius: '8px', background: '#112029f2', color: '#fff1d1', font: '13px/1.4 system-ui', boxShadow: '0 3px 15px #0006' }); stage.append(hint);
     const switcher = document.createElement('button'); switcher.id = 'atlasProjectionToggle'; switcher.className = 'btn globe-projection-toggle'; switcher.type = 'button'; switcher.dataset.localeOwned = 'true';
     Object.assign(switcher.style, { position: 'absolute', right: '14px', bottom: '14px', zIndex: '14' }); host.append(switcher);
     const state = { lon: 40, lat: 30, zoom: 1.45, mode: 'globe', ready: false };
@@ -350,7 +367,7 @@
     const texturePath = d3.geoPath(textureProjection);
     const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' };
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
-    let gl, program, texture, geographicTexture, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
+    let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 };
     const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldInert = source.inert, oldAriaHidden = source.getAttribute('aria-hidden');
     const language = () => options.language?.() || document.documentElement.lang || 'en';
@@ -362,6 +379,7 @@
     function readCamera(force = false) {
       if (ownCamera) return;
       const c = getCamera(), key = cameraKey(c); if (!force && key === lastCamera) return;
+      clearHover();
       lastCamera = key;
       const center = inverse([(coordinates.width / 2 - c.tx) / c.scale, (coordinates.height / 2 - c.ty) / c.scale]);
       state.lon = norm(center[0]); state.lat = clamp(center[1], -88, 88);
@@ -375,6 +393,7 @@
       try { options.setCamera(c); } finally { ownCamera = false; }
     }
     function setMode(mode) {
+      clearHover();
       state.mode = mode === 'flat' ? 'flat' : 'globe';
       if (state.mode === 'globe' && (!gl || contextLost)) state.mode = 'flat';
       stage.hidden = state.mode !== 'globe';
@@ -388,7 +407,7 @@
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       switcher.setAttribute('aria-pressed', String(state.mode === 'globe'));
       if (state.mode === 'globe') { scheduleRebuild(); requestDraw(); }
-      else { cancelRaster(); clearTimeout(rebuildTimer); rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = false; stage.removeAttribute('aria-busy'); }
+      else { terrain?.pause(); cancelRaster(); clearTimeout(rebuildTimer); rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = false; stage.removeAttribute('aria-busy'); }
     }
     switcher.onclick = () => { setMode(state.mode === 'globe' ? 'flat' : 'globe'); options.onSave?.(); };
     function localMatrix(node) {
@@ -407,12 +426,16 @@
       for (const property of STYLE_PROPERTIES) {
         let value = cs.getPropertyValue(property); if (value) clone.style.setProperty(property, rewrite(value));
       }
+      // The source is inert beneath the globe. Never inherit its pointer-events:
+      // none into the visible, independently interactive projected copy.
+      const actionable = !inDefinition && actionOwner(original, source);
+      clone.style.setProperty('pointer-events', inDefinition ? 'inherit' : actionable ? 'visiblePainted' : 'none', 'important');
       if (clone.localName === 'text') {
         const font = parseFloat(cs.fontSize) || 12, count = original.classList.contains('world-military-count');
         const maximum = width <= 560 && (original.classList.contains('world-territory-label') || original.closest('#empireLabelLayer')) ? 12 : 13;
         clone.style.setProperty('font-size', (count ? 10 : clamp(local ? font * screenScale * getCamera().scale : font, 11, maximum)) + 'px', 'important');
         clone.style.setProperty('fill', '#f4e8cb', 'important'); clone.style.setProperty('stroke', '#08151d', 'important'); clone.style.setProperty('stroke-width', '2px', 'important'); clone.style.setProperty('paint-order', 'stroke', 'important');
-        clone.__globeBaseOpacity = cs.opacity || '1'; clone.__globeBasePointerEvents = cs.pointerEvents || 'auto';
+        clone.__globeBaseOpacity = cs.opacity || '1'; clone.__globeBasePointerEvents = actionable ? 'visiblePainted' : 'none';
         if (usesGlobeLabelLayout(original)) clone.style.setProperty('display', 'inline', 'important');
       }
       if (original.classList.contains('country')) { clone.style.fill = 'none'; clone.style.stroke = '#adc0b4'; clone.style.strokeOpacity = '.26'; clone.style.strokeWidth = '.6px'; }
@@ -444,6 +467,11 @@
       }
       mapped.set(clone, original); parent.append(clone);
       const cs = sourceStyle(original, clone, local || anchored, isDefinition);
+      if (!isDefinition && actionOwner(original, source) === original) {
+        clone.setAttribute('role', 'button'); clone.setAttribute('tabindex', '0');
+        clone.setAttribute('aria-describedby', hint.id);
+        if (!clone.hasAttribute('aria-label')) clone.setAttribute('aria-label', actionName(original));
+      }
       buildMetrics.clones++;
       if (original === viewport) clone.removeAttribute('transform');
       if (!isDefinition && cs.display === 'none' && !usesGlobeLabelLayout(original)) {
@@ -484,10 +512,11 @@
           else buildMetrics.cacheHits++;
           entry = { d, filled, rule, shape, geographic }; parsed.set(original, entry);
         } else if (!entry || entry.geographic || entry.d !== d || entry.filled !== filled || entry.rule !== rule) {
-          const key = d + '|' + filled + '|' + rule;
+          const key = d + '|' + filled + '|' + rule + '|' + clipping;
           let shape = canonicalShapes.get(key);
           if (!shape) {
-            shape = geometry(readPath(d, inverse), filled, rule === 'evenodd');
+            const parts = readPath(d, inverse);
+            shape = (clipping && rule === 'evenodd' && inverseClipShape(parts)) || geometry(parts, filled, rule === 'evenodd');
             canonicalShapes.set(key, shape, key.length); buildMetrics.parsed++;
           } else buildMetrics.cacheHits++;
           entry = { d, filled, rule, shape }; parsed.set(original, entry);
@@ -695,6 +724,7 @@
     }
     function requestDraw() { if (!frame && !destroyed) frame = requestAnimationFrame(draw); }
     function scheduleRebuild() {
+      clearHover();
       cancelRaster(); if (state.mode !== 'globe' || destroyed) return;
       stage.setAttribute('aria-busy', 'true');
       if (!rebuildRequestedAt) rebuildRequestedAt = performance.now();
@@ -706,14 +736,27 @@
       try {
         gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'low-power' }); if (!gl) throw Error('WebGL unavailable');
         const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
-        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D geographic; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float glow=exp(-(sqrt(q)-1.)*75.)*.14;gl_FragColor=vec4(vec3(.16,.33,.51)*glow,glow);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.1,.2,.3)*pow(1.-n.z,4.)*.09;vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
+        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float glow=exp(-(sqrt(q)-1.)*75.)*.14;gl_FragColor=vec4(vec3(.16,.33,.51)*glow,glow);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.1,.2,.3)*pow(1.-n.z,4.)*.09;vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
         program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
         buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
         const attribute = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion'].map(name => [name, gl.getUniformLocation(program, name)]));
+        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion', 'detailBounds', 'detailEnabled'].map(name => [name, gl.getUniformLocation(program, name)]));
         texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(program, 't'), 0);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([27, 60, 70, 255]));
         geographicTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0])); gl.uniform1i(gl.getUniformLocation(program, 'geographic'), 1); gl.activeTexture(gl.TEXTURE0);
+        detailTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, detailTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0])); gl.uniform1i(gl.getUniformLocation(program,'detail'),2);
+        const credit = document.createElement('span'); credit.textContent='NASA / GIBS'; credit.title='Blue Marble · NASA Global Imagery Browse Services';
+        Object.assign(credit.style,{position:'absolute',right:'16px',bottom:'52px',font:'10px system-ui',color:'#d5dfdc',textShadow:'0 1px 3px #000',pointerEvents:'none'}); credit.hidden=true; stage.append(credit);
+        terrain = global.ChronographTerrain?.create({ maxEdge:Math.min(width<=560?4:6,Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/512)), upload(image,bounds,stats) {
+          if(destroyed||contextLost)return;
+          gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,detailTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          gl.uniform4fv(uniforms.detailBounds,bounds);gl.activeTexture(gl.TEXTURE0);credit.hidden=false;
+          stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw();
+        }});
+        gl.activeTexture(gl.TEXTURE0);
         const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(); };
         image.onerror = () => { stage.dataset.textureError = 'true'; setMode('flat'); }; image.src = options.textureUrl || '/assets/globe/earth.jpg';
         canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; setMode('flat'); });
@@ -722,23 +765,53 @@
     }
     function drawEarth(motionTexture) {
       if (!gl || contextLost) return;
-      const dpr = Math.min(global.devicePixelRatio || 1, 1.75), w = Math.round(width * dpr), h = Math.round(height * dpr);
+      const dpr = Math.min(global.devicePixelRatio || 1, 2, Math.sqrt(3000000 / Math.max(1,width*height))), w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if(state.ready && !pointer && !wheeling && !rebuilding && !rebuildTimer) terrain?.update({width,height,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
+      gl.uniform1f(uniforms.detailEnabled,state.zoom>=2.5?1:0);
       gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
     function originalTarget(target) {
       let node = target;
-      while (node && node !== overlay) { const original = mapped.get(node); if (original) return original; node = node.parentElement; }
+      while (node && node !== overlay) { const original = mapped.get(node); if (original) return actionOwner(original, source); node = node.parentElement; }
       return null;
+    }
+    function actionName(original) {
+      let name = original.getAttribute('aria-label') || original.querySelector('title')?.textContent || '';
+      if (!name && original.dataset.empire) name = Array.from(source.querySelectorAll('text[data-empire]')).find(n => n.dataset.empire === original.dataset.empire)?.textContent || '';
+      return name || original.querySelector('text')?.textContent || ({ru:'История территории',ky:'Аймактын тарыхы',en:'Territory history'}[language()] || 'Territory history');
+    }
+    function clearHover() {
+      if (hoverPaint) { hoverPaint.node.style.stroke = hoverPaint.stroke; hoverPaint.node.style.strokeWidth = hoverPaint.width; hoverPaint = null; }
+      hovered = null; hint.hidden = true; overlay.style.cursor = pointer ? 'grabbing' : 'grab';
+    }
+    function showHover(target, event) {
+      const original = originalTarget(target);
+      if (hovered !== original) {
+        clearHover(); hovered = original;
+        if (!original) return;
+        const shape = target.closest('path,use');
+        if (shape) { hoverPaint = {node:shape,stroke:shape.style.stroke,width:shape.style.strokeWidth}; shape.style.stroke='#ffe3a5'; shape.style.strokeWidth='2px'; }
+        const title = document.createElement('strong'), detail = document.createElement('div'); title.textContent = actionName(original);
+        detail.textContent = ({ru:'Нажмите, чтобы открыть историю',ky:'Тарыхын ачуу үчүн басыңыз',en:'Select to open history'}[language()] || 'Select to open history');
+        detail.style.cssText='font-size:11px;opacity:.8;margin-top:3px'; hint.replaceChildren(title,detail); hint.hidden=false; overlay.style.cursor='pointer';
+      }
+      if (original) {
+        const box=stage.getBoundingClientRect(), targetBox=target.getBoundingClientRect();
+        const x=event.clientX ?? targetBox.x+targetBox.width/2, y=event.clientY ?? targetBox.y+targetBox.height/2;
+        hint.style.left=clamp(x-box.left+14,8,Math.max(8,width-hint.offsetWidth-8))+'px';
+        hint.style.top=clamp(y-box.top+16,8,Math.max(8,height-hint.offsetHeight-8))+'px';
+      }
     }
     function activate(original, event) {
       if (!original) return;
       const interactive = original.closest('[role="button"], [tabindex]') || original;
-      if (interactive.onkeydown || interactive.getAttribute('role') === 'button') interactive.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+      if (interactive.onkeydown) interactive.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       else original.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0, clientX: event.clientX || 0, clientY: event.clientY || 0 }));
     }
     function pointerDown(e) {
       if (e.button !== 0 || pointer) return; options.onInteraction?.();
+      clearHover(); terrain?.pause();
       pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat, moved: false, original: originalTarget(e.target) };
       overlay.setPointerCapture(e.pointerId); overlay.style.cursor = 'grabbing'; e.preventDefault();
     }
@@ -747,16 +820,7 @@
         const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y; pointer.moved ||= Math.hypot(dx, dy) > 4;
         state.lon = norm(pointer.lon - dx * 65 / Math.max(80, radius)); state.lat = clamp(pointer.lat + dy * 65 / Math.max(80, radius), -88, 88); requestDraw(); return;
       }
-      const original = originalTarget(e.target);
-      if (hovered !== original) {
-        if (hoverPaint) { hoverPaint.node.style.stroke = hoverPaint.stroke; hoverPaint.node.style.strokeWidth = hoverPaint.width; hoverPaint = null; }
-        const target = e.target;
-        if (target.localName === 'path' && (original?.matches('.empire-path,[data-ancient-territory]') || original?.parentElement?.matches('.world-territory'))) {
-          hoverPaint = { node: target, stroke: target.style.stroke, width: target.style.strokeWidth }; target.style.stroke = '#ffe3a5'; target.style.strokeWidth = '1.8px';
-        }
-        hovered?.dispatchEvent(new MouseEvent('mouseleave', { clientX: e.clientX, clientY: e.clientY })); hovered = original; hovered?.dispatchEvent(new MouseEvent('mouseenter', { clientX: e.clientX, clientY: e.clientY }));
-      }
-      hovered?.dispatchEvent(new MouseEvent('mousemove', { clientX: e.clientX, clientY: e.clientY }));
+      if (e.pointerType !== 'touch') showHover(e.target, e);
     }
     function pointerUp(e) {
       if (!pointer || pointer.id !== e.pointerId) return; const old = pointer; pointer = null; overlay.style.cursor = 'grab';
@@ -767,6 +831,8 @@
       requestDraw();
     }
     overlay.addEventListener('pointerdown', pointerDown); overlay.addEventListener('pointermove', pointerMove); overlay.addEventListener('pointerup', pointerUp); overlay.addEventListener('pointercancel', pointerUp);
+    overlay.addEventListener('pointerleave', clearHover); overlay.addEventListener('focusout', clearHover);
+    overlay.addEventListener('focusin', e => showHover(e.target, e));
     overlay.addEventListener('lostpointercapture', () => { if (!pointer) return; pointer = null; overlay.style.cursor = 'grab'; writeCamera(); requestDraw(); options.onSave?.(); });
     overlay.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } });
     overlay.addEventListener('keydown', e => {
@@ -776,7 +842,7 @@
       if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); state.zoom = clamp(state.zoom * (e.key === '-' ? .85 : 1.15), .7, 18); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); }
     });
     let wheelTimer;
-    overlay.addEventListener('wheel', e => { e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); scheduleRebuild(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); scheduleRebuild(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;
@@ -800,8 +866,8 @@
       syncCamera() { readCamera(true); requestDraw(); },
       setMode,
       getState() { return { ...state, ...totals, records: records.length }; },
-      destroy() { destroyed = true; observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+      destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, actionOwner, inverseClipShape } };
 })(globalThis);
