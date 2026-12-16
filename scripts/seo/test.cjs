@@ -12,7 +12,12 @@ for(const url of m.urls){const p=resolve(url),s=fs.readFileSync(p,'utf8');pages+
 }
 for(const a of m.assets){const b=fs.readFileSync('public'+a.url);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),a.sha256);assert(b.length<1000000);if(a.url.endsWith('.js'))new vm.Script(b.toString());}
 assert(html.includes('<script async id="atlasLocale" src="/api/atlas-locale"></script>'),'Regional lookup must not block data loading');
-const scripts=[...html.matchAll(/<script defer src="([^"]+)"/g)].map(x=>x[1]);assert(scripts.pop().includes('/atlas-loader.'));assert.equal(scripts.length,0);assert(m.runtimes.length>0);for(const p of m.runtimes)assert(fs.existsSync('public'+p));
+const scripts=[...html.matchAll(/<script defer src="([^"]+)"/g)].map(x=>x[1]);
+const splashAssets=m.assets.filter(a=>/^\/assets\/atlas-splash\.[^.]+\.js$/.test(a.url));
+assert.equal(splashAssets.length,1,'Exactly one versioned splash script');
+assert.equal(scripts.length,2,'Only the splash and ordered atlas loader execute directly');
+assert.equal(scripts[0],splashAssets[0].url,'Interactive splash must execute before atlas hydration');
+assert(scripts[1].includes('/atlas-loader.'));assert(m.runtimes.length>0);for(const p of m.runtimes)assert(fs.existsSync('public'+p));
 assert(fs.readFileSync('public/robots.txt','utf8').includes('Sitemap: '+base+'/sitemap.xml'));const sitemap=fs.readFileSync('public/sitemap.xml','utf8');assert.equal((sitemap.match(/<loc>/g)||[]).length,m.urls.length);assert(!/<loc>[^<]*[?]/.test(sitemap));
 assert.equal(fs.readFileSync('public/'+m.indexNowKey+'.txt','utf8'),m.indexNowKey);assert(fs.readFileSync('public/social-card.png').subarray(1,4).equals(Buffer.from('PNG')));
 assert.equal(JSON.parse(fs.readFileSync('vercel.json')).outputDirectory,'public');

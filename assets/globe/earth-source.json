@@ -1,0 +1,15 @@
+{
+  "file": "earth.jpg",
+  "title": "Blue Marble Next Generation, May 2004, land topography and ocean bathymetry",
+  "credit": "NASA Blue Marble / NASA WorldWind",
+  "dimensions": [2048, 1024],
+  "bytes": 312383,
+  "sha256": "7405c39a220bc37519474eba54625a0d1a02b6ad954895147c103a1bc8dd61fb",
+  "source": "https://github.com/NASAWorldWind/WebWorldWind/blob/develop/images/BMNG_world.topo.bathy.200405.3.2048x1024.jpg",
+  "sourceBlob": "4faa02ab860507cb0d896bdc8bf5cbf98409f016",
+  "sourceDescription": "https://github.com/NASAWorldWind/WebWorldWind/blob/develop/src/layer/BMNGOneImageLayer.js",
+  "usagePolicy": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+  "repositoryLicense": "https://github.com/NASAWorldWind/WebWorldWind/blob/develop/Apache%20License%202.0.pdf",
+  "processing": "Unmodified copy of the official NASA WorldWind JPEG; no editing or resampling.",
+  "note": "Contemporary satellite-derived landscape texture. It is not a reconstruction of ancient coastlines, vegetation or glaciers. Those are separate dated atlas layers."
+}

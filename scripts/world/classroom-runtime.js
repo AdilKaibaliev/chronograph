@@ -7,7 +7,8 @@
  const date=y=>ancientCalendar.format(y,language),make=(tag,cls,text)=>we(tag,cls,text),button=(text,fn,cls='')=>{const b=make('button',cls,text);b.type='button';b.onclick=fn;return b;};
  function shapes(){
   const rows=[];for(const p of svg.querySelectorAll('.empire-path[data-empire],[data-world-area]>path[role=button],[data-ancient-territory]')){
-   if(p.closest('[aria-hidden=true],.hidden-layer')||getComputedStyle(p).display==='none')continue;
+   const hidden=p.closest('[aria-hidden=true]');
+   if((hidden&&hidden!==svg)||p.closest('.hidden-layer')||getComputedStyle(p).display==='none')continue;
    const key=p.dataset.empire?'empire:'+p.dataset.empire:p.dataset.ancientTerritory?'ancient:'+p.dataset.ancientTerritory:'world:'+p.parentElement.dataset.worldArea;
    const paths=p.matches('path')?[p]:[...p.querySelectorAll('path')];if(!paths.length)continue;
    rows.push({key,node:p,hash:C.fingerprint(paths.map(x=>(x.getAttribute('d')||'')+'|'+(x.getAttribute('fill')||'')).join('|'))});

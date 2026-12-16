@@ -1,0 +1,43 @@
+{
+  "file": "d3-geo-3.1.1-array-3.2.4.min.js",
+  "bytes": 53535,
+  "sha256": "7e6f7cde2a9a303730acef9c0587ff7dc3fe166a36bc774a018b5e925b401ebf",
+  "packages": [
+    {
+      "name": "d3-array",
+      "version": "3.2.4",
+      "source": "https://registry.npmjs.org/d3-array/-/d3-array-3.2.4.tgz",
+      "archiveSha256": "6dbf3f2be39e48f86775be6e166a5d3e5a585ca7144453cd6ad1912f5ae4417f",
+      "distribution": {
+        "path": "dist/d3-array.min.js",
+        "bytes": 17204,
+        "sha256": "80aa70d0cd17dabddf6d056494ea17926a45a69da8b7850220aace331bad671d"
+      },
+      "license": "ISC",
+      "licenseFile": "d3-array-LICENSE.txt"
+    },
+    {
+      "name": "d3-geo",
+      "version": "3.1.1",
+      "source": "https://registry.npmjs.org/d3-geo/-/d3-geo-3.1.1.tgz",
+      "archiveSha256": "fe1f2dd81a87d942790c5a7786f4aab03df2b357d46d8af56b613fb8a1bb9be5",
+      "distribution": {
+        "path": "dist/d3-geo.min.js",
+        "bytes": 36329,
+        "sha256": "23e574f1e8d4716d622bce45356a379b66a277162b145f5f147e4c8daefb73d2"
+      },
+      "license": "ISC",
+      "licenseFile": "d3-geo-LICENSE.txt"
+    }
+  ],
+  "requiredMethods": [
+    "geoOrthographic",
+    "geoProjection",
+    "geoPath",
+    "geoDistance",
+    "geoArea"
+  ],
+  "verifiedAgainst": "d3@7.9.0",
+  "comparisonCases": 94,
+  "assembly": "Unmodified official UMD distribution files, d3-array first, separated by a semicolon."
+}

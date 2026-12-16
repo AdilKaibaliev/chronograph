@@ -264,6 +264,7 @@ html=html.replace('</style>',fs.readFileSync(root+'/../world/classroom-style.css
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-study-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-frontiers-style.css','utf8')+'\n</style>');
 html=html.replace('</style>',fs.readFileSync(root+'/../world/kyrgyz-territories-style.css','utf8')+'\n</style>');
+html=require('../globe/integrate.cjs')(html);
 for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
 fs.writeFileSync(repositoryBuild?'index.html':'outputs/chronograph_1_1.html',html);
 fs.writeFileSync(root+'/compiled-messages.json',JSON.stringify(rows,null,2));

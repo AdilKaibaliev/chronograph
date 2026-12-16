@@ -1,0 +1,570 @@
+/*
+ * A projection adapter, not a second historical catalogue.
+ * The existing atlas remains the owner of dates, geographic layers, cards and
+ * source references. This view reprojects its geographic SVG into an
+ * orthographic globe; original nodes remain available for event activation.
+ */
+(function (global) {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const DEG = Math.PI / 180;
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const norm = n => ((n + 180) % 360 + 360) % 360 - 180;
+  const svgNode = (name, attrs = {}) => {
+    const node = document.createElementNS(NS, name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  const inverse = p => [p[0] / 4 - 180, 85 - p[1] * 145 / 720];
+  const signed = ring => ring.reduce((sum, p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    return sum + p[0] * q[1] - q[0] * p[1];
+  }, 0) / 2;
+  function contains(ring, p) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+  function dedupe(points) {
+    const result = [];
+    for (const p of points) {
+      if (!p.every(Number.isFinite)) continue;
+      const q = result[result.length - 1];
+      if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .0001) result.push(p);
+    }
+    return result;
+  }
+  // Geographic paths produced by the atlas use M/L/Z. Curved routes are
+  // sampled in their original map coordinates so their bends are retained.
+  function readPath(d) {
+    const tokens = (d || '').match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:e[-+]?\d+)?/gi) || [];
+    const parts = []; let i = 0, command = '', point = [0, 0], start = [0, 0], part, control;
+    const number = () => Number(tokens[i++]);
+    const pair = relative => { const p = [number(), number()]; return relative ? [p[0] + point[0], p[1] + point[1]] : p; };
+    const add = p => { if (!part) { part = { points: [point.slice()], closed: false }; parts.push(part); } part.points.push(p); };
+    while (i < tokens.length) {
+      if (/^[a-z]$/i.test(tokens[i])) command = tokens[i++];
+      if (!command) break;
+      const relative = command === command.toLowerCase(), kind = command.toUpperCase();
+      if (kind === 'Z') { if (part) part.closed = true; point = start.slice(); command = ''; control = null; continue; }
+      const count = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[kind];
+      if (!count || i + count > tokens.length) break;
+      if (kind === 'M') { point = pair(relative); start = point.slice(); part = { points: [point], closed: false }; parts.push(part); command = relative ? 'l' : 'L'; control = null; continue; }
+      if (kind === 'L') { point = pair(relative); add(point); control = null; }
+      else if (kind === 'H') { point = [number() + (relative ? point[0] : 0), point[1]]; add(point); control = null; }
+      else if (kind === 'V') { point = [point[0], number() + (relative ? point[1] : 0)]; add(point); control = null; }
+      else if (kind === 'C' || kind === 'S') {
+        const a = point.slice(), b = kind === 'C' ? pair(relative) : control ? [2 * point[0] - control[0], 2 * point[1] - control[1]] : point.slice();
+        const c = pair(relative), end = pair(relative);
+        const steps = clamp(Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]) + Math.hypot(end[0] - c[0], end[1] - c[1])) / 5), 6, 96);
+        for (let j = 1; j <= steps; j++) { const t = j / steps, s = 1 - t; add([s * s * s * a[0] + 3 * s * s * t * b[0] + 3 * s * t * t * c[0] + t * t * t * end[0], s * s * s * a[1] + 3 * s * s * t * b[1] + 3 * s * t * t * c[1] + t * t * t * end[1]]); }
+        point = end; control = c;
+      } else if (kind === 'Q' || kind === 'T') {
+        const a = point.slice(), b = kind === 'Q' ? pair(relative) : control ? [2 * point[0] - control[0], 2 * point[1] - control[1]] : point.slice(), end = pair(relative);
+        const steps = clamp(Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(end[0] - b[0], end[1] - b[1])) / 5), 6, 96);
+        for (let j = 1; j <= steps; j++) { const t = j / steps, s = 1 - t; add([s * s * a[0] + 2 * s * t * b[0] + t * t * end[0], s * s * a[1] + 2 * s * t * b[1] + t * t * end[1]]); }
+        point = end; control = b;
+      } else if (kind === 'A') {
+        // Elliptical arcs are icon-local in the atlas. Geographic arcs, if
+        // introduced later, remain a path to the documented endpoint.
+        i += 5; point = pair(relative); add(point); control = null;
+      }
+    }
+    return parts.map(p => ({ points: dedupe(p.points.map(inverse)), closed: p.closed })).filter(p => p.points.length > 1);
+  }
+  function geometry(parts, filled, evenOdd) {
+    if (!filled || !parts.every(p => p.closed)) return { type: 'MultiLineString', coordinates: parts.map(p => p.closed ? [...p.points, p.points[0]] : p.points) };
+    const rings = parts.filter(p => p.points.length > 2).map(p => {
+      const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const c of p.points) { bounds[0] = Math.min(bounds[0], c[0]); bounds[1] = Math.min(bounds[1], c[1]); bounds[2] = Math.max(bounds[2], c[0]); bounds[3] = Math.max(bounds[3], c[1]); }
+      return { ring: p.points, area: signed(p.points), bounds, parent: null, polygon: null };
+    }).filter(p => Math.abs(p.area) > .000001).sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+    const polygons = [];
+    for (let i = 0; i < rings.length; i++) {
+      const item = rings[i];
+      for (let j = i - 1; j >= 0; j--) {
+        const b = rings[j].bounds, p = item.ring[0];
+        if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue;
+        if (contains(rings[j].ring, p)) { item.parent = rings[j]; break; }
+      }
+      const hole = item.parent && (evenOdd ? !!item.parent.polygon : item.area * item.parent.area < 0) && !!item.parent.polygon;
+      let ring = item.ring.slice();
+      if (hole ? signed(ring) < 0 : signed(ring) > 0) ring.reverse();
+      ring.push(ring[0]);
+      if (hole) item.parent.polygon.push(ring);
+      else { item.polygon = [ring]; polygons.push(item.polygon); }
+    }
+    return { type: 'MultiPolygon', coordinates: polygons };
+  }
+  // Only the rendered outline is simplified, below approximately one pixel at
+  // its current zoom. The source geometry and all date/ownership data stay
+  // untouched. Detailed coordinates return as the reader zooms in.
+  function simplifyLine(line, tolerance, ring) {
+    if (line.length < 8 || !tolerance) return line;
+    const points = ring && (line[0][0] !== line.at(-1)[0] || line[0][1] !== line.at(-1)[1]) ? [...line, line[0]] : line;
+    const keep = new Uint8Array(points.length), stack = [[0, points.length - 1]], limit = tolerance * tolerance;
+    keep[0] = keep[points.length - 1] = 1;
+    while (stack.length) {
+      const [first, last] = stack.pop(), a = points[first], b = points[last], dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
+      let farthest = -1, distance = limit;
+      for (let i = first + 1; i < last; i++) {
+        const p = points[i], t = length ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length, 0, 1) : 0;
+        const d = (p[0] - a[0] - t * dx) ** 2 + (p[1] - a[1] - t * dy) ** 2;
+        if (d > distance) { distance = d; farthest = i; }
+      }
+      if (farthest >= 0) { keep[farthest] = 1; stack.push([first, farthest], [farthest, last]); }
+    }
+    const result = points.filter((_, i) => keep[i]);
+    return result.length >= (ring ? 4 : 2) ? result : line;
+  }
+  function simplifyShape(shape, tolerance) {
+    if (shape.type === 'MultiPolygon') return { type: shape.type, coordinates: shape.coordinates.map(p => p.map(r => simplifyLine(r, tolerance, true))) };
+    if (shape.type === 'MultiLineString') return { type: shape.type, coordinates: shape.coordinates.map(r => simplifyLine(r, tolerance, false)) };
+    if (shape.type === 'LineString') return { type: shape.type, coordinates: simplifyLine(shape.coordinates, tolerance, false) };
+    return shape;
+  }
+  function readTransform(list) {
+    if (!list?.numberOfItems) return null;
+    let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    for (let i = 0; i < list.numberOfItems; i++) {
+      const n = list.getItem(i).matrix;
+      m = { a: m.a * n.a + m.c * n.b, b: m.b * n.a + m.d * n.b, c: m.a * n.c + m.c * n.d, d: m.b * n.c + m.d * n.d, e: m.a * n.e + m.c * n.f + m.e, f: m.b * n.e + m.d * n.f + m.f };
+    }
+    return m;
+  }
+  function styleGeometry(node, shape) {
+    // A <line> ignores fill, but its projected <path> does not. The default
+    // black fill would close a curved grid line and paint a dark globe wedge.
+    if (shape?.type === 'LineString' || shape?.type === 'MultiLineString') {
+      node.style.setProperty('fill', 'none', 'important');
+      node.setAttribute('fill', 'none');
+    }
+  }
+  function surfaceRect(sourceRect, hostRect, clientLeft = 0, clientTop = 0) {
+    // The source occupies the right/lower comparison pane when a classroom
+    // iframe is open. Follow its actual box rather than covering both panes.
+    return { left: sourceRect.left - hostRect.left - clientLeft, top: sourceRect.top - hostRect.top - clientTop, width: sourceRect.width, height: sourceRect.height };
+  }
+  function copyCustomProperties(from, to) {
+    // Classes with !important rules still consume these variables after the
+    // SVG is cloned, especially effective-control opacity and route colours.
+    for (let i = 0; i < from.length; i++) {
+      const property = from.item(i);
+      if (property.startsWith('--')) to.setProperty(property, from.getPropertyValue(property), from.getPropertyPriority(property));
+    }
+  }
+  function labelWidth(node, font) {
+    if (Number.isFinite(node.__globeMeasuredWidth)) return node.__globeMeasuredWidth;
+    let measured = 0;
+    try { measured = node.getComputedTextLength?.() || 0; } catch {}
+    const width = Number.isFinite(measured) && measured > 0 ? measured : node.textContent.length * font * .67;
+    node.__globeMeasuredWidth = width;
+    return width;
+  }
+  const STYLE_PROPERTIES = ['display', 'visibility', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'paint-order', 'pointer-events'];
+  function mount(options = {}) {
+    const source = options.source || document.getElementById('worldMap'), viewport = options.viewport || document.getElementById('viewport');
+    if (!source || !viewport || !global.d3?.geoOrthographic) return null;
+    const host = source.parentElement, d3 = global.d3;
+    const stage = document.createElement('div'); stage.id = 'atlasGlobeStage'; stage.className = 'globe-surface'; stage.dataset.localeOwned = 'true';
+    Object.assign(stage.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '1', background: '#051019', touchAction: 'none' });
+    const canvas = document.createElement('canvas'); canvas.id = 'atlasGlobeCanvas'; canvas.setAttribute('aria-hidden', 'true');
+    const overlay = svgNode('svg', { id: 'atlasGlobeMap', role: 'group', tabindex: '0', 'aria-label': 'Historical globe' });
+    for (const node of [canvas, overlay]) Object.assign(node.style, { position: 'absolute', width: '100%', height: '100%', inset: '0' });
+    overlay.style.touchAction = 'none'; overlay.style.cursor = 'grab';
+    stage.append(canvas, overlay); source.after(stage);
+    const switcher = document.createElement('button'); switcher.id = 'atlasProjectionToggle'; switcher.className = 'btn globe-projection-toggle'; switcher.type = 'button'; switcher.dataset.localeOwned = 'true';
+    Object.assign(switcher.style, { position: 'absolute', right: '14px', bottom: '14px', zIndex: '14' }); host.append(switcher);
+    const state = { lon: 40, lat: 30, zoom: 1.45, mode: 'globe', ready: false };
+    const projection = d3.geoOrthographic().clipAngle(90).precision(.45), path = d3.geoPath(projection);
+    const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * 180 / 145]).scale(720 / Math.PI).translate([720, 85 * 720 / 145]).precision(.12);
+    const texturePath = d3.geoPath(textureProjection);
+    const parsed = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = new Map();
+    let records = [], frame = 0, rebuilding = true, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
+    let gl, program, texture, geographicTexture, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
+    const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldInert = source.inert, oldAriaHidden = source.getAttribute('aria-hidden');
+    const language = () => options.language?.() || document.documentElement.lang || 'en';
+    const labels = { ru: ['Плоская карта', 'Глобус', 'Вращаемый исторический глобус'], en: ['Flat map', 'Globe', 'Rotatable historical globe'], ky: ['Жалпак карта', 'Глобус', 'Айлануучу тарыхый глобус'] };
+    const text = () => labels[language()] || labels.en;
+    const getCamera = () => options.getCamera?.() || { scale: 1.7, tx: -946, ty: -244 };
+    function cameraKey(c) { return [c.scale, c.tx, c.ty].join('|'); }
+    function baseRadius() { return Math.min(width * .46, height * .435); }
+    function readCamera(force = false) {
+      if (ownCamera) return;
+      const c = getCamera(), key = cameraKey(c); if (!force && key === lastCamera) return;
+      lastCamera = key;
+      const center = inverse([(720 - c.tx) / c.scale, (360 - c.ty) / c.scale]);
+      state.lon = norm(center[0]); state.lat = clamp(center[1], -88, 88);
+      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * (720 / Math.PI) / baseRadius(), .7, 18);
+    }
+    function writeCamera() {
+      if (!options.setCamera || !width) return;
+      const scale = radius / ((720 / Math.PI) * screenScale), x = (state.lon + 180) * 4, y = (85 - state.lat) * 720 / 145;
+      const c = { scale, tx: 720 - x * scale, ty: 360 - y * scale };
+      lastCamera = cameraKey(c); ownCamera = true;
+      try { options.setCamera(c); } finally { ownCamera = false; }
+    }
+    function setMode(mode) {
+      state.mode = mode === 'flat' ? 'flat' : 'globe';
+      if (state.mode === 'globe' && (!gl || contextLost)) state.mode = 'flat';
+      stage.hidden = state.mode !== 'globe';
+      source.style.opacity = state.mode === 'globe' ? '0' : oldOpacity;
+      source.style.pointerEvents = state.mode === 'globe' ? 'none' : oldPointerEvents;
+      source.inert = state.mode === 'globe' || oldInert;
+      if (state.mode === 'globe') source.setAttribute('aria-hidden', 'true');
+      else if (oldAriaHidden === null) source.removeAttribute('aria-hidden');
+      else source.setAttribute('aria-hidden', oldAriaHidden);
+      host.classList.toggle('globe-active', state.mode === 'globe');
+      switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
+      switcher.setAttribute('aria-pressed', String(state.mode === 'globe'));
+      if (state.mode === 'globe') { rebuilding = true; requestDraw(); }
+    }
+    switcher.onclick = () => { setMode(state.mode === 'globe' ? 'flat' : 'globe'); options.onSave?.(); };
+    function localMatrix(node) {
+      // SVGTransformList.consolidate() writes back to the source DOM. Calling
+      // it during a MutationObserver-driven rebuild would recursively rebuild
+      // the atlas forever. Compose copies without mutating the source list.
+      try {
+        const m = readTransform(node.transform?.baseVal);
+        return m && Math.abs(m.e) + Math.abs(m.f) > 20 ? m : null;
+      } catch { return null; }
+    }
+    function rewrite(value) { return value.replace(/url\(["']?#([^)'" ]+)["']?\)/g, 'url(#globe-$1)'); }
+    function sourceStyle(original, clone, local) {
+      const cs = getComputedStyle(original);
+      copyCustomProperties(original.style, clone.style);
+      for (const property of STYLE_PROPERTIES) {
+        let value = cs.getPropertyValue(property); if (value) clone.style.setProperty(property, rewrite(value));
+      }
+      if (clone.localName === 'text') {
+        const font = parseFloat(cs.fontSize) || 12, count = original.classList.contains('world-military-count');
+        clone.style.setProperty('font-size', (count ? 10 : clamp(local ? font * screenScale * getCamera().scale : font, 11, 13)) + 'px', 'important');
+        clone.style.setProperty('fill', '#f4e8cb', 'important'); clone.style.setProperty('stroke', '#08151d', 'important'); clone.style.setProperty('stroke-width', '2px', 'important'); clone.style.setProperty('paint-order', 'stroke', 'important');
+        clone.__globeBaseOpacity = cs.opacity || '1'; clone.__globeBasePointerEvents = cs.pointerEvents || 'auto';
+      }
+      if (original.classList.contains('country')) { clone.style.fill = 'none'; clone.style.stroke = '#adc0b4'; clone.style.strokeOpacity = '.26'; clone.style.strokeWidth = '.6px'; }
+      if (original.id === 'worldPhysicalLand') { clone.style.fill = '#82988b'; clone.style.fillOpacity = '.08'; clone.style.stroke = 'none'; }
+      // The satellite image supplies the base land appearance. Dated emerged
+      // shelves and ice sheets remain separate, unchanged geographic layers.
+      if (original.classList.contains('paleo-land')) { clone.style.setProperty('fill', '#82988b', 'important'); clone.style.setProperty('fill-opacity', '.035', 'important'); clone.style.setProperty('stroke', 'none', 'important'); }
+      if (original.classList.contains('empire-path') || original.classList.contains('world-territory-path')) { clone.style.stroke = '#e2d1a9'; clone.style.strokeOpacity = '.8'; clone.style.strokeWidth = '.8px'; }
+      if (original.matches('.world-military-badge,.world-military-symbol,.trade-route,.route,.campaign-route')) {
+        clone.style.removeProperty('stroke');
+        if (original.matches('.world-military-badge,.world-military-symbol')) clone.style.removeProperty('fill');
+      }
+      if (original.localName === 'path' && original.closest('.selected') && !local) { clone.style.stroke = '#ffe3a5'; clone.style.strokeWidth = '1.8px'; }
+      clone.style.setProperty('vector-effect', 'non-scaling-stroke');
+      return cs;
+    }
+    function cloneTree(original, parent, local = false, inDefinition = false) {
+      if (original.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(original.textContent)); return; }
+      if (original.nodeType !== Node.ELEMENT_NODE) return;
+      const tag = original.localName, isDefinition = inDefinition || ['defs', 'clipPath', 'mask'].includes(tag);
+      const definitionLocal = ['pattern', 'marker', 'filter', 'symbol'].includes(tag);
+      const matrix = original !== viewport && !local && !isDefinition && tag === 'g' ? localMatrix(original) : null;
+      const anchored = !!matrix;
+      let clone = svgNode(tag);
+      for (const attribute of original.attributes) {
+        if (attribute.name === 'id') clone.setAttribute('id', 'globe-' + attribute.value);
+        else if (attribute.name !== 'style') clone.setAttribute(attribute.name, /^(?:xlink:)?href$/.test(attribute.name) ? attribute.value.replace(/^#/, '#globe-') : rewrite(attribute.value));
+      }
+      mapped.set(clone, original); parent.append(clone);
+      const cs = sourceStyle(original, clone, local || anchored);
+      if (original === viewport) clone.removeAttribute('transform');
+      if (definitionLocal) { clone.replaceChildren(...Array.from(original.childNodes).map(n => n.cloneNode(true))); return; }
+      if (tag === 'mask' && original.getAttribute('maskUnits') === 'userSpaceOnUse') { clone.setAttribute('x', '0'); clone.setAttribute('y', '0'); clone.setAttribute('width', width); clone.setAttribute('height', height); }
+      if (anchored) {
+        records.push({ kind: 'anchor', node: clone, coord: inverse([matrix.e, matrix.f]), original, visibility: cs.visibility });
+        clone.removeAttribute('transform');
+      }
+      if (local && tag === 'g' && /scale\(/.test(original.getAttribute('transform') || '') && !/translate|rotate|matrix/.test(original.getAttribute('transform') || '')) clone.removeAttribute('transform');
+      if (!local && !anchored && tag === 'path') {
+        const clipping = !!original.closest('clipPath'), rule = clipping ? cs.clipRule || original.getAttribute('clip-rule') || cs.fillRule : cs.fillRule;
+        const d = original.getAttribute('d') || '', filled = (clipping || cs.fill !== 'none') && (/[zZ]/.test(d));
+        const key = d + '|' + filled + '|' + rule;
+        let entry = parsed.get(original);
+        if (!entry || entry.key !== key) {
+          let shape = canonicalShapes.get(key);
+          if (!shape) {
+            shape = geometry(readPath(d), filled, rule === 'evenodd');
+            if (canonicalShapes.size >= 384) canonicalShapes.delete(canonicalShapes.keys().next().value);
+            canonicalShapes.set(key, shape);
+          }
+          entry = { key, shape }; parsed.set(original, entry);
+        }
+        styleGeometry(clone, entry.shape);
+        records.push({ kind: 'path', node: clone, shape: entry.shape, original, definition: isDefinition });
+      } else if (!local && !anchored && tag === 'line') {
+        styleGeometry(clone, { type: 'LineString' });
+        records.push({ kind: 'line', node: clone, points: [[+original.getAttribute('x1'), +original.getAttribute('y1')], [+original.getAttribute('x2'), +original.getAttribute('y2')]].map(inverse), definition: isDefinition });
+      } else if (!local && !anchored && ['text', 'circle', 'ellipse'].includes(tag)) {
+        const coordinate = inverse([+original.getAttribute(tag === 'text' ? 'x' : 'cx'), +original.getAttribute(tag === 'text' ? 'y' : 'cy')]);
+        records.push({ kind: 'point', node: clone, coord: coordinate, original, visibility: cs.visibility });
+        if (tag === 'circle') clone.setAttribute('r', clamp((+original.getAttribute('r') || 3) * screenScale * getCamera().scale, 2, 25));
+      } else if (!local && !anchored && tag === 'rect') {
+        const x = +original.getAttribute('x'), y = +original.getAttribute('y'), w = +original.getAttribute('width'), h = +original.getAttribute('height');
+        const replacement = svgNode('path'); for (const a of clone.attributes) replacement.setAttribute(a.name, a.value); replacement.setAttribute('style', clone.getAttribute('style') || '');
+        clone.replaceWith(replacement); clone = replacement; mapped.set(clone, original);
+        const shape = w >= 1400 && h >= 700 ? { type: 'Sphere' } : geometry([{ closed: true, points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(inverse) }], true, false);
+        records.push({ kind: 'path', node: clone, shape, original, definition: isDefinition });
+      }
+      for (const child of original.childNodes) cloneTree(child, clone, local || anchored, isDefinition);
+    }
+    function rebuild() {
+      const began = performance.now(); rebuilding = false; records = []; stage.dataset.phase = 'build';
+      // Never append nodes to the live SVG while reading original computed
+      // styles. Each append would invalidate CSS/layout before the next read,
+      // turning a large historical map into thousands of synchronous reflows.
+      const fragment = document.createDocumentFragment();
+      const defs = svgNode('defs'), clip = svgNode('clipPath', { id: 'atlasGlobeHorizon' }), circle = svgNode('circle'); clip.append(circle); defs.append(clip); fragment.append(defs);
+      for (const child of source.children) if (child.localName === 'defs') cloneTree(child, fragment);
+      const content = svgNode('g', { 'clip-path': 'url(#atlasGlobeHorizon)' }); fragment.append(content); cloneTree(viewport, content);
+      overlay.replaceChildren(fragment);
+      overlay.className.baseVal = source.className.baseVal + ' atlas-globe-map';
+      overlay.setAttribute('aria-label', text()[2]);
+      switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
+      totals.rebuilds++;
+      rasterReady = false; ++rasterVersion; clearTimeout(rasterTimer);
+      rasterTimer = setTimeout(cacheGeographicTexture, 250);
+      stage.dataset.buildMs = (performance.now() - began).toFixed(1);
+    }
+    function cacheGeographicTexture() {
+      if (!gl || contextLost) return;
+      const began = performance.now();
+      const version = ++rasterVersion; rasterReady = false;
+      const snapshot = overlay.cloneNode(true);
+      const recordIndex = new WeakMap(records.map((record, i) => [record.node, i]));
+      const tagSnapshot = (original, copy) => {
+        const index = recordIndex.get(original); if (index !== undefined) copy.setAttribute('data-globe-raster-record', index);
+        const children = original.children;
+        for (let i = 0; i < children.length; i++) tagSnapshot(children[i], copy.children[i]);
+      };
+      tagSnapshot(overlay, snapshot);
+      snapshot.setAttribute('xmlns', NS); snapshot.setAttribute('width', '2048'); snapshot.setAttribute('height', '1024');
+      // Original projection is 1440 units wide and 720 units over 145 degrees.
+      // Include the complete polar latitudes in the texture, not the flat crop.
+      snapshot.setAttribute('viewBox', `0 ${-5 * 720 / 145} 1440 ${180 * 720 / 145}`);
+      snapshot.removeAttribute('class'); snapshot.removeAttribute('style');
+      snapshot.querySelector('#atlasGlobeHorizon')?.remove();
+      snapshot.querySelector('[clip-path="url(#atlasGlobeHorizon)"]')?.removeAttribute('clip-path');
+      for (const mask of snapshot.querySelectorAll('mask[maskUnits="userSpaceOnUse"]')) { mask.setAttribute('x', '0'); mask.setAttribute('y', -5 * 720 / 145); mask.setAttribute('width', '1440'); mask.setAttribute('height', 180 * 720 / 145); }
+      for (const node of snapshot.querySelectorAll('[data-globe-raster-record]')) {
+        const record = records[+node.getAttribute('data-globe-raster-record')]; node.removeAttribute('data-globe-raster-record');
+        if (!record || record.kind === 'anchor' || record.kind === 'point') { node.remove(); continue; }
+        // Use the same spherical segments in both presentations. In particular,
+        // a great-circle edge must not turn into a straight latitude/longitude
+        // chord while the globe is moving.
+        if (record.kind === 'line') {
+          const replacement = svgNode('path'); for (const attribute of node.attributes) replacement.setAttribute(attribute.name, attribute.value);
+          replacement.setAttribute('d', texturePath({ type: 'LineString', coordinates: record.points }) || ''); node.replaceWith(replacement);
+        } else if (record.shape) node.setAttribute('d', texturePath(record.shape) || '');
+      }
+      const image = new Image(); image.decoding = 'async';
+      image.onload = () => {
+        if (destroyed || contextLost || version !== rasterVersion) return;
+        try {
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.activeTexture(gl.TEXTURE0);
+          rasterReady = true; stage.dataset.motionCache = 'ready'; requestDraw();
+        } catch { rasterReady = false; }
+      };
+      image.onerror = () => { if (version === rasterVersion) rasterReady = false; };
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(snapshot));
+      stage.dataset.textureBuildMs = (performance.now() - began).toFixed(1);
+    }
+    function front(p) { return d3.geoDistance([state.lon, state.lat], p) < Math.PI / 2 - .005; }
+    function visible(node) { return !node.closest('[style*="display: none"], [style*="visibility: hidden"], .hidden-layer'); }
+    function arrangeLabels() {
+      const occupied = [];
+      const labels = [];
+      for (const record of records) {
+        if (!record.coord || !front(record.coord) || !visible(record.node)) continue;
+        const xy = projection(record.coord);
+        if (xy[0] < 8 || xy[0] > width - 8 || xy[1] < 8 || xy[1] > height - 8) continue;
+        const isAnchor = record.kind === 'anchor', texts = isAnchor ? record.node.querySelectorAll('text') : record.node.localName === 'text' ? [record.node] : [];
+        if (isAnchor && record.node.getAttribute('role') === 'button') occupied.push([xy[0] - 10, xy[1] - 10, xy[0] + 10, xy[1] + 10]);
+        for (const textNode of texts) labels.push({ node: textNode, xy, priority: isAnchor ? 2 : 1 });
+      }
+      labels.sort((a, b) => b.priority - a.priority);
+      // Measure connected clones once, in one read phase. Rotating the globe
+      // only reuses these widths and never remeasures every label per frame.
+      for (const label of labels) {
+        label.font = parseFloat(label.node.style.fontSize) || 11;
+        label.width = labelWidth(label.node, label.font);
+      }
+      for (const label of labels) {
+        const node = label.node;
+        if (node.style.display === 'none' || node.style.visibility === 'hidden') continue;
+        const font = label.font, textWidth = label.width;
+        const dx = +node.getAttribute('x') || 0, dy = +node.getAttribute('y') || 0;
+        const x = label.xy[0] + (label.priority === 2 ? dx : 0), y = label.xy[1] + (label.priority === 2 ? dy : 0);
+        const anchor = node.style.textAnchor || node.getAttribute('text-anchor'), offset = anchor === 'middle' ? textWidth / 2 : anchor === 'end' ? textWidth : 0;
+        const box = [x - offset - 3, y - font - 3, x - offset + textWidth + 3, y + 3];
+        const overlaps = occupied.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1] && !(label.priority === 2 && Math.abs((b[0] + b[2]) / 2 - label.xy[0]) < 1 && Math.abs((b[1] + b[3]) / 2 - label.xy[1]) < 1));
+        node.setAttribute('data-globe-label-hidden', String(overlaps));
+        node.style.setProperty('opacity', overlaps ? '0' : node.__globeBaseOpacity || '1', 'important');
+        node.style.setProperty('pointer-events', overlaps ? 'none' : node.__globeBasePointerEvents || 'auto', 'important');
+        if (!overlaps) occupied.push(box);
+      }
+    }
+    function draw() {
+      frame = 0; if (destroyed || state.mode !== 'globe') return;
+      const started = performance.now(), rect = surfaceRect(source.getBoundingClientRect(), host.getBoundingClientRect(), host.clientLeft, host.clientTop);
+      const nextSurfaceKey = [rect.left, rect.top, rect.width, rect.height].join('|');
+      if (nextSurfaceKey !== surfaceKey) {
+        if (width !== rect.width || height !== rect.height) resizeCameraPending = true;
+        surfaceKey = nextSurfaceKey;
+        Object.assign(stage.style, { inset: 'auto', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+      }
+      width = rect.width; height = rect.height;
+      if (!width || !height) return;
+      screenScale = Math.max(.01, Math.min(width / 1440, height / 720));
+      if (resizeCameraPending && !pointer && !wheeling) { readCamera(true); resizeCameraPending = false; }
+      radius = baseRadius() * state.zoom;
+      overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      projection.translate([width / 2, height / 2]).scale(radius).rotate([-state.lon, -state.lat]).precision(pointer ? .85 : .4);
+      if (rebuilding) rebuild();
+      stage.dataset.phase = 'project';
+      const projectBegan = performance.now();
+      const circle = overlay.querySelector('#atlasGlobeHorizon circle'); circle.setAttribute('cx', width / 2); circle.setAttribute('cy', height / 2); circle.setAttribute('r', radius);
+      const projectedPaths = new Map();
+      const motionTexture = rasterReady && (!!pointer || wheeling);
+      for (const record of records) {
+        const n = record.node;
+        if (record.kind === 'path' || record.kind === 'line') {
+          if (motionTexture) {
+            if (!record.definition) { if (!record.motionHidden) record.savedVisibility = n.style.visibility; record.motionHidden = true; n.style.visibility = 'hidden'; }
+            continue;
+          }
+          if (record.motionHidden) { n.style.visibility = record.savedVisibility || ''; record.motionHidden = false; }
+        }
+        if (record.kind === 'path') {
+          const tolerance = radius < 450 ? .12 : radius < 1000 ? .04 : radius < 2200 ? .015 : .004;
+          let levels = simplified.get(record.shape); if (!levels) { levels = new Map(); simplified.set(record.shape, levels); }
+          if (!levels.has(tolerance)) levels.set(tolerance, simplifyShape(record.shape, tolerance));
+          const shape = levels.get(tolerance);
+          if (!projectedPaths.has(shape)) projectedPaths.set(shape, path(shape) || '');
+          n.setAttribute('d', projectedPaths.get(shape));
+        }
+        else if (record.kind === 'line') {
+          const replacement = svgNode('path'); for (const a of n.attributes) replacement.setAttribute(a.name, a.value); replacement.setAttribute('d', path({ type: 'LineString', coordinates: record.points }) || ''); n.replaceWith(replacement); record.node = replacement; record.kind = 'path'; record.shape = { type: 'LineString', coordinates: record.points };
+        } else if (record.coord) {
+          const show = front(record.coord), p = projection(record.coord); n.setAttribute('data-globe-back', String(!show));
+          if (!show) { n.setAttribute('visibility', 'hidden'); n.style.visibility = 'hidden'; continue; }
+          const originalVisibility = record.visibility || 'visible'; n.setAttribute('visibility', originalVisibility); n.style.visibility = originalVisibility;
+          if (record.kind === 'anchor') n.setAttribute('transform', `translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})`);
+          else { n.setAttribute(n.localName === 'text' ? 'x' : 'cx', p[0]); n.setAttribute(n.localName === 'text' ? 'y' : 'cy', p[1]); }
+        }
+      }
+      arrangeLabels(); drawEarth(motionTexture); totals.draws++; totals.drawMs += performance.now() - started;
+      stage.dataset.longitude = state.lon.toFixed(2); stage.dataset.latitude = state.lat.toFixed(2); stage.dataset.zoom = state.zoom.toFixed(2); stage.dataset.records = records.length; stage.dataset.rebuilds = totals.rebuilds; stage.dataset.meanDrawMs = (totals.drawMs / totals.draws).toFixed(1);
+      stage.dataset.phase = 'done';
+      stage.dataset.projectMs = (performance.now() - projectBegan).toFixed(1);
+    }
+    function requestDraw() { if (!frame && !destroyed) frame = requestAnimationFrame(draw); }
+    function compile(type, code) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error('Globe shader compilation failed'); return s; }
+    function initEarth() {
+      try {
+        gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'low-power' }); if (!gl) throw Error('WebGL unavailable');
+        const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
+        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D geographic; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float glow=exp(-(sqrt(q)-1.)*75.)*.14;gl_FragColor=vec4(vec3(.16,.33,.51)*glow,glow);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.1,.2,.3)*pow(1.-n.z,4.)*.09;vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
+        program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
+        buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+        const attribute = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion'].map(name => [name, gl.getUniformLocation(program, name)]));
+        texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(program, 't'), 0);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([27, 60, 70, 255]));
+        geographicTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0])); gl.uniform1i(gl.getUniformLocation(program, 'geographic'), 1); gl.activeTexture(gl.TEXTURE0);
+        const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(); };
+        image.onerror = () => { stage.dataset.textureError = 'true'; setMode('flat'); }; image.src = options.textureUrl || '/assets/globe/earth.jpg';
+        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; setMode('flat'); });
+        return true;
+      } catch (error) { stage.dataset.error = error.message; return false; }
+    }
+    function drawEarth(motionTexture) {
+      if (!gl || contextLost) return;
+      const dpr = Math.min(global.devicePixelRatio || 1, 1.75), w = Math.round(width * dpr), h = Math.round(height * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    function originalTarget(target) {
+      let node = target;
+      while (node && node !== overlay) { const original = mapped.get(node); if (original) return original; node = node.parentElement; }
+      return null;
+    }
+    function activate(original, event) {
+      if (!original) return;
+      const interactive = original.closest('[role="button"], [tabindex]') || original;
+      if (interactive.onkeydown || interactive.getAttribute('role') === 'button') interactive.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+      else original.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0, clientX: event.clientX || 0, clientY: event.clientY || 0 }));
+    }
+    function pointerDown(e) {
+      if (e.button !== 0 || pointer) return; options.onInteraction?.();
+      pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat, moved: false, original: originalTarget(e.target) };
+      overlay.setPointerCapture(e.pointerId); overlay.style.cursor = 'grabbing'; e.preventDefault();
+    }
+    function pointerMove(e) {
+      if (pointer && pointer.id === e.pointerId) {
+        const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y; pointer.moved ||= Math.hypot(dx, dy) > 4;
+        state.lon = norm(pointer.lon - dx * 65 / Math.max(80, radius)); state.lat = clamp(pointer.lat + dy * 65 / Math.max(80, radius), -88, 88); requestDraw(); return;
+      }
+      const original = originalTarget(e.target);
+      if (hovered !== original) {
+        if (hoverPaint) { hoverPaint.node.style.stroke = hoverPaint.stroke; hoverPaint.node.style.strokeWidth = hoverPaint.width; hoverPaint = null; }
+        const target = e.target;
+        if (target.localName === 'path' && (original?.matches('.empire-path,[data-ancient-territory]') || original?.parentElement?.matches('.world-territory'))) {
+          hoverPaint = { node: target, stroke: target.style.stroke, width: target.style.strokeWidth }; target.style.stroke = '#ffe3a5'; target.style.strokeWidth = '1.8px';
+        }
+        hovered?.dispatchEvent(new MouseEvent('mouseleave', { clientX: e.clientX, clientY: e.clientY })); hovered = original; hovered?.dispatchEvent(new MouseEvent('mouseenter', { clientX: e.clientX, clientY: e.clientY }));
+      }
+      hovered?.dispatchEvent(new MouseEvent('mousemove', { clientX: e.clientX, clientY: e.clientY }));
+    }
+    function pointerUp(e) {
+      if (!pointer || pointer.id !== e.pointerId) return; const old = pointer; pointer = null; overlay.style.cursor = 'grab';
+      if (overlay.hasPointerCapture(e.pointerId)) overlay.releasePointerCapture(e.pointerId);
+      suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+      if (e.type === 'pointerup' && !old.moved) activate(old.original, e);
+      if (old.moved) { writeCamera(); rebuilding = true; options.onSave?.(); }
+      requestDraw();
+    }
+    overlay.addEventListener('pointerdown', pointerDown); overlay.addEventListener('pointermove', pointerMove); overlay.addEventListener('pointerup', pointerUp); overlay.addEventListener('pointercancel', pointerUp);
+    overlay.addEventListener('lostpointercapture', () => { if (!pointer) return; pointer = null; overlay.style.cursor = 'grab'; writeCamera(); requestDraw(); options.onSave?.(); });
+    overlay.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } });
+    overlay.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { if (e.target !== overlay) { e.preventDefault(); activate(originalTarget(e.target), e); } return; }
+      const action = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+      if (action) { e.preventDefault(); state.lon = norm(state.lon + action[0]); state.lat = clamp(state.lat + action[1], -88, 88); writeCamera(); requestDraw(); options.onSave?.(); }
+      if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); state.zoom = clamp(state.zoom * (e.key === '-' ? .85 : 1.15), .7, 18); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); }
+    });
+    let wheelTimer;
+    overlay.addEventListener('wheel', e => { e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); rebuilding = true; requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    const observer = new MutationObserver(mutations => {
+      if (destroyed) return;
+      const cameraOnly = mutations.every(m => m.type === 'attributes' && m.target === viewport && m.attributeName === 'transform');
+      readCamera(); if (!cameraOnly) rebuilding = true; requestDraw();
+    });
+    observer.observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+    const presentationObserver = new MutationObserver(() => {
+      const illustration = host.dataset.futureView === 'illustration' && document.body.classList.contains('future-mode');
+      stage.style.opacity = illustration ? '.13' : '1'; stage.style.pointerEvents = illustration ? 'none' : '';
+      rebuilding = true; requestDraw();
+    });
+    presentationObserver.observe(host, { attributes: true, attributeFilter: ['data-future-view'] });
+    const resizeObserver = new ResizeObserver(() => { rebuilding = true; requestDraw(); }); resizeObserver.observe(host); resizeObserver.observe(source);
+    const firstSize = source.getBoundingClientRect(); width = firstSize.width; height = firstSize.height; screenScale = Math.max(.01, Math.min(width / 1440, height / 720));
+    const query = new URLSearchParams(global.location.search);
+    lastCamera = cameraKey(getCamera()); if (query.has('view') || query.has('fview') || query.get('mode') === 'future') readCamera(true);
+    if (initEarth()) { setMode('globe'); radius = baseRadius() * state.zoom; writeCamera(); } else setMode('flat');
+    return {
+      sync() { rebuilding = true; requestDraw(); },
+      syncCamera() { readCamera(true); requestDraw(); },
+      setMode,
+      getState() { return { ...state, ...totals, records: records.length }; },
+      destroy() { destroyed = true; observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rasterTimer); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+    };
+  }
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth } };
+})(globalThis);

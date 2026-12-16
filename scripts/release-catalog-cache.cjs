@@ -13,6 +13,11 @@ function fingerprint(root){
    // Generated after the snapshot on a fresh CI checkout. Tests read this
    // translation output independently; neither catalogue imports it.
    if(path.relative(root,file).split(path.sep).join('/')==='scripts/i18n/compiled-messages.json')continue;
+   if(['scripts/world/classroom-runtime.js','scripts/world/classroom-style.css'].includes(path.relative(root,file).split(path.sep).join('/')))continue;
+   // The globe consumes the delivered atlas; neither pure catalogue imports
+   // it. Visual iterations must not recompile unchanged historical sources in
+   // every isolated test. All other source/data files remain fingerprinted.
+   if(d.isDirectory()&&path.relative(root,file).split(path.sep).join('/')==='scripts/globe')continue;
    if(d.isDirectory())walk(file);
    else if(d.isFile())hash.update(path.relative(root,file).split(path.sep).join('/')+'\0').update(fs.readFileSync(file));
   }

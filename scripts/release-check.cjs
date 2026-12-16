@@ -113,8 +113,10 @@ const checks = [
   'scripts/biographies-test.cjs',
   'scripts/history-test.cjs',
   'scripts/unified-map-test.cjs',
+  'scripts/globe/renderer-test.cjs',
   'scripts/seo/build.cjs',
   'scripts/seo/test.cjs',
+  'scripts/globe/design-test.cjs',
   'scripts/seo/loading-test.cjs'
 ];
 

@@ -1,0 +1,80 @@
+/* Earth close-up: presentation only; historical source layers and chronology stay intact. */
+:root{--bg:#080f15;--bg-2:#101a22;--panel:#111b23;--panel-2:#192630;--text:#f1eee5;--muted:#aab8c1;--gold:#c9ad79;--gold-soft:#e0c795;--shadow:0 10px 30px #0003;--atlas-line:#34424c}
+html,body{background:#080f15;color:var(--text)}
+body{background:#080f15}body:before{display:none}
+.app{height:100dvh;min-height:0;overflow:hidden}
+.topbar{background:#080f15;border-bottom:1px solid #2d3b45;backdrop-filter:none;height:64px;min-height:56px;padding:0 24px;gap:15px}
+.brand-title{color:#d8bd88;font-size:17px;letter-spacing:.12em}.brand-sub{color:#a9b5bc;letter-spacing:.08em}
+.brand-logo,.monogram{color:#d8bd88;filter:none!important}.top-actions{gap:7px}
+.btn,.round,.mini-actions button,.history-stages button{border-radius:4px;border-color:#46545e;background:#15222c;color:#e3e9e9;transition:background .12s,border-color .12s}
+.btn:hover,.round:hover,.mini-actions button:hover{background:#263640;border-color:#b89a66}
+.btn.active,.btn.primary{background:#26333b;border-color:#af9468;color:#f1dfb9}
+.btn.icon{border-radius:4px}.top-actions .btn{padding:8px 11px;font-size:12px}
+.layout{max-width:none;width:100%;padding:0;gap:0;grid-template-columns:minmax(0,1fr) minmax(300px,350px);grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+.card{border-radius:0;background:#111b23;box-shadow:none;border:0}
+.map-card{background:#080f15;min-height:0;border-right:1px solid #34424c;isolation:isolate}
+.map-card:after{display:none}.side-card{background:#111b23;min-height:0;height:100%}
+.side-panel{padding:19px 20px;color:#cad3d8;scrollbar-color:#52636e #111b23;font-size:13px;line-height:1.65}
+.side-tabs{background:#111b23;border-bottom:1px solid #34424c;gap:0;padding:0 10px}
+.side-tabs button{border-radius:0;padding:12px 5px;font-size:11px;color:#b5c1c8;min-height:42px}
+.side-tabs button[aria-selected=true]{background:transparent;box-shadow:inset 0 -2px #c9ad79;color:#f0d7a5}
+.side-head{border-bottom:1px solid #34424c;padding-bottom:18px;margin-bottom:16px}
+.side-title{font:normal 29px/1.15 Georgia,serif;color:#f3eee2;letter-spacing:-.4px}
+.side-desc{font-size:13px;line-height:1.7;color:#c4cfd6}.kicker,.section-label{color:#c9b58c}
+#starsCard{background:#151f27;border:0;border-bottom:1px solid #34424c;border-radius:0;padding:13px 17px 12px;max-height:29%;min-height:90px}
+#starsCard .section-label{color:#d6bd89;font-size:9px;letter-spacing:.12em}#starsCard h4{font:18px Georgia,serif;color:#f1e6cf}
+#starsCard .star-chip{border:1px solid #40505a;border-radius:4px;background:#1b2b34;color:#e6e7de;font-size:11px;padding:5px 7px}
+#starsCard .star-chip:hover{background:#2a3e49}#starsCard .star-group-title{color:#b4c2ca}#starsCard .gregorian-years{color:#e2cc9f}#starsCard .hijri-years{color:#aab9c3}
+.side-panel h2,.side-panel h3,.side-panel h4,.modal h2,.modal h3{font-weight:400;color:#f0e4cd}
+.side-panel p,.modal p,.modal li{color:#c0cdd5}.side-panel small,.source-note,.ancient-muted,.world-muted{color:#aebcc5}
+.world-item,.world-event,.world-period,.world-detail,.world-card,.world-selected,.world-selected-geography,.ca-card,.shift-card,.classroom-tools,.kyrgyz-study-card,.kyrgyz-frontiers-card,.kyrgyz-territory-card,.ancient-chronology-intro,.ancient-card,.future-detail,.future-event-card{border-color:#3d4b55!important;background:#17242e!important;border-radius:5px;box-shadow:none}
+.world-item{padding:12px;margin-bottom:4px}.world-item:hover{transform:none;background:#233440!important}.world-item b{color:#f0e4cd;font-size:16px}.world-item p{color:#bac8d0;font-size:12px}
+.pill,.world-badge{border-color:#4a5b64;background:#1b2b34;border-radius:4px;color:#d9e1e2}
+.pill.gold{color:#e5ca91;border-color:#7f6d4e}.pill.green{color:#bbd0c0}.pill.warn{color:#e3b8a7}
+.ca-card p,.ca-fact span,.shift-card p,.shift-card b,.selected-card p,.world-detail p{color:#c1cdd4}.ca-fact,.ca-note,.territories{background:#1c2d36;border-color:#52616b;color:#cdd8dc}
+.side-panel select,.side-panel input,.side-panel textarea,.timeline-jump input,.timeline-jump select,#languageSelect,.world-control-view{background:#14232e!important;color:#e4ebed!important;border-color:#52636d!important;border-radius:4px}
+.side-panel button:not(.star-chip):not(.future-close):not(.modal-close),.classroom-tools button{border-color:#53636d;color:#e3d1ad}
+.classroom-head,.classroom-tabs,.classroom-task,.classroom-event-detail,.kyrgyz-study-head,.world-map-steps{background:#1b2c37!important;border-color:#4a5a66!important}
+.classroom-tools p,.classroom-route li,.classroom-reading,.classroom-parallel,.classroom-conclusion{color:#c1cdd5}.classroom-tools summary{color:#e3c994}
+.map-toolbar{left:20px;right:20px;top:18px;gap:14px}.map-toolbar .toolbar-block{gap:6px;max-width:calc(100% - 160px);align-content:start}
+.map-toolbar .btn{background:#101b24e8;backdrop-filter:none;box-shadow:none;border-color:#43515b;font-size:11px;padding:8px 10px}
+.map-toolbar .toolbar-block .btn.icon{width:34px;height:34px}
+.year-badge{background:#0a141cda;border:1px solid #34424c;border-radius:4px;box-shadow:none;min-width:115px;max-width:160px;padding:11px 12px}
+.year-badge strong{font:normal 39px/1.1 Georgia,serif;letter-spacing:-1px;color:#f1ebdd}.year-badge .eyebrow{font-size:8px;color:#c3cdd1;letter-spacing:.17em}.year-badge span{color:#b9c8cf;max-width:140px;font-size:10px}.map-slice-note{color:#baa982!important;font-size:9px!important}
+.map-legend,.layer-panel,.tooltip,#kyrgyzScope,#mongolScope,#kyrgyzStudyKey,#kyrgyzMovementKey,#worldWarKey,#paleoMapKey{background:#111c26ed!important;border:1px solid #45535d!important;border-radius:5px!important;color:#d4dfe2!important;backdrop-filter:none;box-shadow:0 5px 15px #0003}
+.map-legend{left:20px;bottom:18px;width:min(340px,calc(100% - 40px))}.map-legend summary{color:#ead4a7;padding:10px 12px}.map-legend summary span,.legend-top span{color:#acbac3}
+.layer-panel{top:66px;left:20px;padding:14px;z-index:35}.layer-panel p,.layer-panel label,.layer-row{color:#c1cdd3}.tooltip b{color:#efd59b}.tooltip small{color:#bdc9ce}
+#paleoMapKey{font-size:10px}#paleoMapKey strong,#paleoMapKey span,#paleoMapKey button{color:#cdd9dc!important}
+.timeline-card{background:#111c25;border-top:1px solid #3b4b56;padding:9px 20px 7px;position:relative;overflow:visible;z-index:40}
+.timeline-row{grid-template-columns:36px minmax(76px,max-content) minmax(0,1fr) auto;gap:16px;min-height:85px}
+.year-now strong{font:30px/1 Georgia,serif;color:#f1e3c6}.year-now span{font-size:10px;color:#b1c0c8;margin-top:6px}
+.round{width:36px;height:36px;color:#e2c58d;font-size:15px}
+.timeline-input{position:relative;height:85px;padding:0;margin:0 12px;--time-position:0}
+.timeline-input:before{content:"";position:absolute;left:22px;right:22px;top:46px;height:2px;background:#5d717d;pointer-events:none}
+.timeline-input:after{content:"";position:absolute;left:22px;right:22px;top:49px;height:8px;background:repeating-linear-gradient(90deg,#536774 0 1px,transparent 1px 12px);pointer-events:none}
+#yearRange{position:absolute;z-index:3;left:0;top:0;width:100%;height:82px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:ew-resize}
+#yearRange::-webkit-slider-runnable-track{height:82px;background:transparent}#yearRange::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:44px;height:82px;background:transparent;border:0}
+#yearRange::-moz-range-track{height:82px;background:transparent}#yearRange::-moz-range-thumb{width:44px;height:82px;background:transparent;border:0}
+.atlas-time-emblem{position:absolute;z-index:2;left:calc(22px + (100% - 44px)*var(--time-position));top:-3px;transform:translateX(-50%);width:32px;height:85px;pointer-events:none;filter:drop-shadow(0 2px 3px #0008)}
+.atlas-time-emblem svg{width:100%;height:100%;display:block}.ticks{left:22px;right:22px;top:62px;height:20px}.tick-label{top:0;font-size:10px;color:#b8c5cc}
+.speed{border-color:#445660;border-radius:4px}.speed button{font-size:10px;color:#acbdc7}.speed button.active{background:#31434d;color:#ebd6ac}
+.timeline-jump{padding:0;align-items:center;gap:15px;flex-wrap:wrap}.timeline-jump .btn{border-radius:4px}.timeline-scale-note{color:#adbec8}.era-strip{display:none!important}
+.timeline-jump .unified-year-form{gap:6px}.timeline-jump input,.timeline-jump select{padding:5px;font-size:12px}.timeline-jump .btn{padding:5px 9px;font-size:12px}
+#kyrgyzParallel{color:#e3cd9e;padding:1px 6px 4px;font-size:11px}
+.modal{background:#03080dba;backdrop-filter:blur(5px)}.modal-box{background:#111d27;border-color:#52616c;border-radius:7px}.modal-close{background:#152530;color:#d7dfe3}.modal a{color:#e6c98c}
+#futurePanel{background:#111b23}.future-head{border-color:#34424c}.future-head h2,.future-scroll h3{color:#f1e8d8}.future-scroll p{color:#c4d0d7}.future-controls select,.future-controls input,.future-geography,.future-list button,.future-places button{background:#182832;border-color:#455762;color:#dce4e6;border-radius:4px}.future-list button[aria-current=true]{background:#2a3e49;border-color:#b89a66;color:#f0ddbc}.future-source,.future-method,.future-hadith,.future-hadith section+section{border-color:#42525e}.future-chapters button{background:#192b37;border-color:#596871}.future-chapters button[aria-current=true]{background:#c9ad79;color:#0d1820}.future-map-caption{background:#101c27eb;border-color:#52616b}.future-translation,.future-quote .future-arabic{color:#eee8d9}.future-progress small{color:#b6c5ce}
+.source-row{border-color:#3b4d59}.source-row .who{color:#e7d6b3}.source-row .works{color:#b9c9d2}.history-stages button[aria-current=true]{background:#394b53;color:#f2ddb4;border-color:#c1a16c}
+.globe-surface{position:absolute;inset:0;background:#080f15;z-index:3}.globe-surface canvas,.globe-surface svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#atlasGlobeMap{touch-action:none;cursor:grab}#atlasGlobeMap:active{cursor:grabbing}.globe-surface text{fill:#efe4cc;stroke:#08131be8;paint-order:stroke;stroke-width:3px;stroke-linejoin:round}
+.globe-surface .country{fill:transparent;stroke:#a9bcc1;stroke-opacity:.25}.globe-surface .place-dot text{fill:#e9e5d5;stroke:#0d1d26;stroke-width:3px}
+.globe-surface .empire-path{stroke:#e2d5b1;stroke-width:.85;filter:none}.globe-surface .empire-path:hover,.globe-surface .empire-path.selected{stroke:#ffe3a5;stroke-width:1.8;filter:none}
+.globe-surface .trade-route{stroke:#d9bc7e;opacity:.7}.globe-surface .route,.globe-surface .campaign-route{stroke:#f4c980}
+.globe-surface .sea{fill:transparent}.globe-surface .world-military-badge{fill:#182b36;stroke:#e1c695}.globe-surface .world-military-symbol{stroke:#efd6a0}
+*{scrollbar-color:#51636e #111b23}
+@media(max-width:1100px){.layout{grid-template-columns:minmax(0,1fr) 310px}.topbar{padding:0 16px}.top-actions .btn{font-size:11px;padding:7px 8px}.map-toolbar{left:12px;right:12px;top:12px}.map-toolbar .toolbar-block{max-width:calc(100% - 125px)}.year-badge{min-width:100px;max-width:125px}.year-badge strong{font-size:32px}.side-panel{padding:16px}.timeline-row{gap:10px}.timeline-input{margin:0 4px}.tick-label{font-size:9px}}
+@media(max-width:760px){.topbar{height:54px;min-height:54px;padding:0 10px;gap:7px}.topbar .brand{gap:7px}.brand-title{font-size:13px}.brand-sub{display:none}.top-actions{gap:4px}.top-actions .btn{font-size:10px;padding:6px 7px}.layout{grid-template-columns:1fr;grid-template-rows:minmax(150px,1.1fr) minmax(110px,.9fr) auto}.map-card{grid-row:1;border-right:0;border-bottom:1px solid #34424c}.side-card{grid-row:2}.timeline-card{grid-row:3;grid-column:1;padding:3px 10px 6px}#starsCard{max-height:33%;min-height:58px;padding:7px 11px}#starsCard h4{font-size:15px;margin-bottom:3px}#starsCard .section-label{font-size:8px}.side-tabs button{min-height:34px;padding:7px 4px}.side-panel{padding:12px}.side-title{font-size:23px}.side-desc{font-size:12px}.map-toolbar{left:9px;right:9px;top:9px}.map-toolbar .toolbar-block{max-width:calc(100% - 102px);gap:4px}.map-toolbar .btn{font-size:10px;padding:6px 7px}.map-toolbar .toolbar-block .btn.icon{width:29px;height:29px}.year-badge{min-width:85px;max-width:96px;padding:6px 8px}.year-badge strong{font-size:28px}.year-badge .eyebrow{font-size:7px}.year-badge span{font-size:8px}.map-legend{left:9px;bottom:9px;width:calc(100% - 18px);max-height:50%}.map-legend summary{padding:7px 9px;font-size:11px}.layer-panel{left:9px;top:48px}.timeline-row{grid-template-columns:32px minmax(52px,max-content) minmax(0,1fr);gap:6px;min-height:68px}.timeline-input{height:70px;margin:0}.timeline-input:before{top:39px;left:20px;right:20px}.timeline-input:after{top:42px;left:20px;right:20px}.atlas-time-emblem{top:-1px;height:70px;width:26.25px;left:calc(20px + (100% - 40px)*var(--time-position))}#yearRange{height:70px}#yearRange::-webkit-slider-runnable-track{height:70px}#yearRange::-webkit-slider-thumb{height:70px;width:40px}#yearRange::-moz-range-track{height:70px}#yearRange::-moz-range-thumb{height:70px;width:40px}.ticks{top:55px;left:20px;right:20px}.tick-label{font-size:8px}.ticks .tick-label{display:none}.ticks .tick-label:first-child,.ticks .tick-label:last-child{display:block}.year-now strong{font-size:23px}.year-now span{font-size:8px}.round{width:32px;height:32px}.speed{display:none}.timeline-jump{gap:3px}.timeline-jump .unified-year-form{gap:4px}.timeline-jump .timeline-scale-note{display:none}.timeline-jump input{width:62px}.timeline-jump input,.timeline-jump select,.timeline-jump .btn{font-size:11px;padding:4px 6px}.timeline-jump label{font-size:10px}#kyrgyzParallel{font-size:10px;padding-bottom:2px}}
+@media(max-width:400px){.top-actions{max-width:62%}.brand-title{font-size:11px}.brand-logo,.monogram{width:28px;height:28px}.map-toolbar .toolbar-block{max-width:calc(100% - 88px)}.year-badge{min-width:77px;max-width:82px}.timeline-row{grid-template-columns:29px minmax(52px,max-content) minmax(0,1fr);gap:4px}.year-now strong{font-size:20px}.timeline-jump .unified-year-form{gap:3px}.timeline-jump input{width:54px}}
+@media(max-height:600px) and (min-width:761px){.topbar{height:48px;min-height:48px}.timeline-card{padding:0 16px 5px}.timeline-row{min-height:68px}.timeline-input{height:68px}.atlas-time-emblem{height:70px;width:26.25px;top:5px}#starsCard{min-height:65px;padding:7px 12px}.side-panel{padding:12px}.side-tabs button{padding:8px 4px;min-height:34px}.year-badge strong{font-size:28px}.year-badge{padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){.globe-surface *{animation:none!important;transition:none!important}}
+/* Keep the projection control above the two bottom legend rows on phones. */
+@media(max-width:760px){#atlasProjectionToggle{right:9px!important;bottom:112px!important;max-width:calc(100% - 18px);padding:6px 9px;font-size:11px;white-space:normal}}
