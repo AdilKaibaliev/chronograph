@@ -164,6 +164,37 @@
     node.__globeMeasuredWidth = width;
     return width;
   }
+  function screenPatternTransform(id, width, transform = '', sourceScale = 1) {
+    const steps = { worldRegionHatch: 7, worldOccupationHatch: 9, kyrgyzTerritoryHatch: 7 };
+    let compensation;
+    if (Object.hasOwn(steps, id)) compensation = width > 0 ? steps[id] / width : sourceScale;
+    else if (id === 'frontierReviewDots') {
+      const scale = transform.match(/scale\(\s*([-+\d.eE]+)/);
+      compensation = scale && Number(scale[1]) > 0 ? 1 / Number(scale[1]) : sourceScale;
+    } else return null;
+    if (!Number.isFinite(compensation) || compensation <= 0) return null;
+    return `scale(${compensation})${transform ? ' ' + transform : ''}`;
+  }
+  function rewritePaintReferences(value, baseHref) {
+    return value.replace(/url\(\s*(["']?)([^)'"\s]+)\1\s*\)/g, (match, quote, href) => {
+      if (href.startsWith('#')) return `url(#globe-${href.slice(1)})`;
+      try {
+        const ref = new URL(href, baseHref), base = new URL(baseHref);
+        if (ref.hash && ref.origin === base.origin && ref.pathname === base.pathname && ref.search === base.search) return `url(#globe-${ref.hash.slice(1)})`;
+      } catch {}
+      return match;
+    });
+  }
+  function preserveDefinitionPaint(original, clone) {
+    // Generic <defs> templates inherit paint from each <use>. Freezing their
+    // computed default black would override the actual sovereign colour.
+    // Classed definitions retain computed CSS; explicit mask white/black and
+    // other original presentation attributes/styles always remain intact.
+    if ((original.getAttribute('class') || '').trim()) return;
+    for (const property of ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'paint-order', 'opacity']) {
+      if (!original.hasAttribute(property) && !original.style.getPropertyValue(property)) clone.style.removeProperty(property);
+    }
+  }
   const STYLE_PROPERTIES = ['display', 'visibility', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'paint-order', 'pointer-events'];
   function mount(options = {}) {
     const source = options.source || document.getElementById('worldMap'), viewport = options.viewport || document.getElementById('viewport');
@@ -232,8 +263,8 @@
         return m && Math.abs(m.e) + Math.abs(m.f) > 20 ? m : null;
       } catch { return null; }
     }
-    function rewrite(value) { return value.replace(/url\(["']?#([^)'" ]+)["']?\)/g, 'url(#globe-$1)'); }
-    function sourceStyle(original, clone, local) {
+    function rewrite(value) { return rewritePaintReferences(value, global.location.href); }
+    function sourceStyle(original, clone, local, inDefinition = false) {
       const cs = getComputedStyle(original);
       copyCustomProperties(original.style, clone.style);
       for (const property of STYLE_PROPERTIES) {
@@ -256,6 +287,7 @@
         if (original.matches('.world-military-badge,.world-military-symbol')) clone.style.removeProperty('fill');
       }
       if (original.localName === 'path' && original.closest('.selected') && !local) { clone.style.stroke = '#ffe3a5'; clone.style.strokeWidth = '1.8px'; }
+      if (inDefinition) preserveDefinitionPaint(original, clone);
       clone.style.setProperty('vector-effect', 'non-scaling-stroke');
       return cs;
     }
@@ -272,9 +304,20 @@
         else if (attribute.name !== 'style') clone.setAttribute(attribute.name, /^(?:xlink:)?href$/.test(attribute.name) ? attribute.value.replace(/^#/, '#globe-') : rewrite(attribute.value));
       }
       mapped.set(clone, original); parent.append(clone);
-      const cs = sourceStyle(original, clone, local || anchored);
+      const cs = sourceStyle(original, clone, local || anchored, isDefinition);
       if (original === viewport) clone.removeAttribute('transform');
-      if (definitionLocal) { clone.replaceChildren(...Array.from(original.childNodes).map(n => n.cloneNode(true))); return; }
+      if (definitionLocal) {
+        clone.replaceChildren(...Array.from(original.childNodes).map(n => n.cloneNode(true)));
+        if (tag === 'pattern') {
+          // These four source patterns shrink to cancel the flat viewport's
+          // zoom. The globe already uses screen coordinates, so cancel that
+          // compensation without changing static paper/core textures.
+          const sourceScale = getCamera().scale * Math.max(.1, screenScale);
+          const transform = screenPatternTransform(original.id, +original.getAttribute('width'), original.getAttribute('patternTransform') || '', sourceScale);
+          if (transform !== null) clone.setAttribute('patternTransform', transform);
+        }
+        return;
+      }
       if (tag === 'mask' && original.getAttribute('maskUnits') === 'userSpaceOnUse') { clone.setAttribute('x', '0'); clone.setAttribute('y', '0'); clone.setAttribute('width', width); clone.setAttribute('height', height); }
       if (anchored) {
         records.push({ kind: 'anchor', node: clone, coord: inverse([matrix.e, matrix.f]), original, visibility: cs.visibility });
@@ -566,5 +609,5 @@
       destroy() { destroyed = true; observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rasterTimer); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, inverse, simplifyShape, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint } };
 })(globalThis);
