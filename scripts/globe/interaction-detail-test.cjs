@@ -55,7 +55,26 @@ const close=plan(view);assert(close.z>=5,'Regional zoom uses substantially more 
 const span=288/2**close.z,center=[(view.lon-close.bounds[0])/span*512,(close.bounds[1]+close.bounds[3]-view.lat)/span*512];
 const distance=t=>Math.hypot(t.x+256-center[0],t.y+256-center[1]);
 for(let i=1;i<close.tiles.length;i++)assert(distance(close.tiles[i-1])<=distance(close.tiles[i])+1e-8,'The viewed center loads before the edges');
+async function recoveryChecks(){
+ let now=0,serial=0;const timers=new Map();
+ const clock={AbortController,Date:{now:()=>now},setTimeout(fn,delay){const id=++serial;timers.set(id,{fn,at:now+delay});return id;},clearTimeout(id){timers.delete(id);}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'terrain.js'),'utf8'),clock);
+ async function flush(){for(let i=0;i<40;i++)await Promise.resolve();}
+ async function advance(ms){const until=now+ms;for(let guard=0;guard<1000;guard++){await flush();const due=[...timers].filter(([,t])=>t.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due){now=until;await flush();return;}now=due[1].at;timers.delete(due[0]);due[1].fn();}throw Error('Unbounded imagery retry loop');}
+ const attempts=new Map(),firstCenter=new Set(close.tiles.slice(0,4).map(t=>t.url));let inflight=0,peak=0,lastPaint=null;
+ const recovering=clock.ChronographTerrain.create({fetch:async url=>{inflight++;peak=Math.max(peak,inflight);const count=(attempts.get(url)||0)+1;attempts.set(url,count);await Promise.resolve();inflight--;if(firstCenter.has(url)&&count===1)throw Error('transient timeout');return{ok:true,blob:async()=>({})};},decode:async()=>({close(){}}),createCanvas:()=>({getContext:()=>({drawImage(){}})}),upload(canvas,bounds,stats){lastPaint=stats;}});
+ recovering.update(view);await advance(2000);
+ assert.equal(lastPaint.tiles,close.tiles.length,'Failed center tiles recover without another camera movement');assert(peak<=4);
+ for(const [url,count]of attempts)assert.equal(count,firstCenter.has(url)?2:1,'Only failed tiles are retried');
+ recovering.destroy();assert.equal(timers.size,0,'Recovery timers are cleared on teardown');
+ const offlineAttempts=new Map();const offline=clock.ChronographTerrain.create({fetch:async url=>{offlineAttempts.set(url,(offlineAttempts.get(url)||0)+1);throw Error('offline');},upload(){throw Error('No offline image to paint');}});
+ offline.update(view);await advance(120000);assert.equal(offlineAttempts.size,close.tiles.length);assert([...offlineAttempts.values()].every(n=>n===3),'Offline retries stop after three attempts per visible tile');assert.equal(timers.size,0,'No endless retry or timeout remains');offline.destroy();
+ const abandoned=new Map();const navigating=clock.ChronographTerrain.create({fetch:async url=>{abandoned.set(url,(abandoned.get(url)||0)+1);throw Error('offline');},upload(){}});
+ navigating.update(view);await advance(400);navigating.pause();await advance(5000);assert([...abandoned.values()].every(n=>n===1),'Dragging pauses automatic retries');
+ navigating.update({...view,lon:-75,lat:-42});await advance(5000);for(const t of close.tiles)assert.equal(abandoned.get(t.url),1,'An abandoned region is not retried');navigating.destroy();assert.equal(timers.size,0);
+}
 async function run(){
+ await recoveryChecks();
  let requested=0,inflight=0,maxInflight=0,uploads=0,closed=0,drawn=0,canvases=0;
  const tiles=create({maxEdge:4,fetch:async()=>{requested++;inflight++;maxInflight=Math.max(maxInflight,inflight);await new Promise(r=>setTimeout(r,5));inflight--;return{ok:true,blob:async()=>({})};},decode:async()=>({close(){closed++;}}),createCanvas:()=>{canvases++;return{getContext:()=>({drawImage(){drawn++;}})};},upload(){uploads++;}});
  tiles.update({...view,zoom:1.45});await new Promise(r=>setTimeout(r,270));assert.equal(requested,0);
@@ -71,6 +90,6 @@ async function run(){
  const moving=create({fetch:(url,{signal})=>new Promise((resolve,reject)=>{pending.push(url);signal.addEventListener('abort',()=>{obsolete++;reject(Error('cancelled'));},{once:true});}),upload(){throw Error('Unfinished tiles must not paint');}});
  moving.update(view);await new Promise(r=>setTimeout(r,270));assert.equal(pending.length,4);
  moving.update({...view,lon:-75,lat:-42});await new Promise(r=>setTimeout(r,270));assert.equal(obsolete,4,'Abandoned tiles release the four download slots');assert.equal(pending.length,8,'The new visible region starts without waiting for old timeouts');moving.destroy();
- console.log('PASS globe territory activation, drag cancellation, NASA detail bounds, concurrency, cache and offline fallback');
+ console.log('PASS globe territory activation, drag cancellation, NASA detail bounds, concurrency, cache, automatic bounded recovery and offline fallback');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

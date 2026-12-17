@@ -40,7 +40,7 @@
   }
   function create(options) {
     const cache=new Map(), failed=new Map(), active=new Map();
-    let current=null,timer=0,paintTimer=0,queued=[],dead=false,last=null,canvas=null,painted='';
+    let current=null,timer=0,paintTimer=0,retryTimer=0,queued=[],dead=false,paused=false,last=null,canvas=null,painted='';
     const maxEdge=options.maxEdge||6, maxTiles=maxEdge*maxEdge+8;
     function touch(key,image) {
       cache.delete(key);cache.set(key,image);
@@ -59,6 +59,21 @@
       painted=signature;
     }
     function schedulePaint(){if(!paintTimer)paintTimer=setTimeout(paint,80);}
+    function queueVisible(resetExhausted=false) {
+      if(dead||paused||!current)return;
+      const now=Date.now();
+      queued=current.tiles.filter(t=>{
+        let failure=failed.get(t.key);
+        if(resetExhausted&&failure?.attempts>=3&&failure.retryAt<=now){failed.delete(t.key);failure=null;}
+        return !cache.has(t.key)&&!active.has(t.key)&&(!failure||(failure.attempts<3&&failure.retryAt<=now));
+      });
+    }
+    function scheduleRetry() {
+      clearTimeout(retryTimer);retryTimer=0;if(dead||paused||!current)return;
+      const now=Date.now();let next=Infinity;
+      for(const t of current.tiles){const failure=failed.get(t.key);if(failure&&failure.attempts<3&&failure.retryAt>now&&!cache.has(t.key)&&!active.has(t.key))next=Math.min(next,failure.retryAt);}
+      if(Number.isFinite(next))retryTimer=setTimeout(()=>{retryTimer=0;queueVisible();pump();scheduleRetry();},next-now);
+    }
     async function fetchTile(t) {
       const controller=new AbortController();active.set(t.key,controller);
       const timeout=setTimeout(()=>controller.abort(),10000);
@@ -69,24 +84,24 @@
         if(dead){image.close?.();return;}
         touch(t.key,image);failed.delete(t.key);
         if(current?.tiles.some(x=>x.key===t.key))schedulePaint();
-      } catch {if(!dead&&!controller.obsolete){failed.set(t.key,Date.now()+60000);if(failed.size>128)failed.delete(failed.keys().next().value);}}
-      finally {clearTimeout(timeout);active.delete(t.key);pump();}
+      } catch {if(!dead&&!controller.obsolete){const attempts=(failed.get(t.key)?.attempts||0)+1;failed.set(t.key,{attempts,retryAt:Date.now()+(attempts<3?1000*2**(attempts-1):60000)});if(failed.size>128)failed.delete(failed.keys().next().value);}}
+      finally {clearTimeout(timeout);active.delete(t.key);pump();scheduleRetry();}
     }
     function pump(){if(dead)return;while(active.size<4&&queued.length){const t=queued.shift();if(!cache.has(t.key)&&!active.has(t.key))fetchTile(t);}}
     function apply(view) {
-      timer=0;const next=plan(view,maxEdge);if(!next){current=null;queued=[];return;}
+      timer=0;paused=false;clearTimeout(retryTimer);retryTimer=0;const next=plan(view,maxEdge);if(!next){current=null;queued=[];return;}
       current=next;
       const wanted=new Set(next.tiles.map(t=>t.key));
       for(const [key,controller]of active)if(!wanted.has(key)){controller.obsolete=true;controller.abort();}
       for(const t of next.tiles)if(cache.has(t.key))touch(t.key,cache.get(t.key));
-      queued=next.tiles.filter(t=>!cache.has(t.key)&&!active.has(t.key)&&!(failed.get(t.key)>Date.now()));
+      queueVisible(true);
       // Free network slots for the new view; shared tiles keep their requests.
-      schedulePaint();pump();
+      schedulePaint();pump();scheduleRetry();
     }
     return {
       update(view){if(dead)return;const key=[view.width,view.height,view.radius,view.lon,view.lat,view.dpr].join('|');if(key===last)return;last=key;clearTimeout(timer);timer=setTimeout(()=>apply(view),240);},
-      pause(){clearTimeout(timer);last=null;queued=[];},
-      destroy(){dead=true;clearTimeout(timer);clearTimeout(paintTimer);for(const c of active.values())c.abort();for(const image of cache.values())image.close?.();cache.clear();if(canvas){canvas.width=canvas.height=1;canvas=null;}},
+      pause(){paused=true;clearTimeout(timer);clearTimeout(retryTimer);retryTimer=0;last=null;queued=[];},
+      destroy(){dead=true;clearTimeout(timer);clearTimeout(paintTimer);clearTimeout(retryTimer);for(const c of active.values())c.abort();for(const image of cache.values())image.close?.();cache.clear();if(canvas){canvas.width=canvas.height=1;canvas=null;}},
       stats(){return {cached:cache.size,active:active.size,queued:queued.length};}
     };
   }
