@@ -42,6 +42,42 @@ for(const [moved,type,expected] of [[false,'pointerup',1],[true,'pointerup',0],[
  vm.runInNewContext(upCode+'\npointerUp({pointerId:1,type});',{pointer:{id:1,moved,original:territory},overlay:{style:{},hasPointerCapture:()=>false},suppressClick:false,setTimeout:fn=>fn(),activate(){opened++;},writeCamera(){},scheduleRebuild(){},options:{},requestDraw(){},type});
  assert.equal(opened,expected,'Dragging/cancellation must never open a country history');
 }
+// The browser reproducer showed that setting an expando on an SVG leaves all
+// hidden territories in Tab order. Isolation must live on a real HTML parent.
+const isolateCode=renderer.slice(renderer.indexOf('function isolateSource('),renderer.indexOf('function mount('));
+let inserted=null,restored=null,activeFlag=false;
+const guard={style:{},classList:{toggle(name,active){assert.equal(name,'globe-active');activeFlag=active;}},append(node){node.parentNode=this;},replaceWith(node){restored=node;},remove(){restored='removed';}};
+const svgSource={before(node){inserted=node;}};
+const isolationContext={document:{createElement(tag){assert.equal(tag,'div');return guard;}},source:svgSource};
+vm.runInNewContext(isolateCode+'\napi=isolateSource(source);',isolationContext);
+assert.equal(inserted,guard);assert.equal(guard.style.display,'contents');assert.equal(svgSource.parentNode,guard);
+isolationContext.api.set(true);assert.equal(guard.inert,true);assert.equal(activeFlag,true);assert(!Object.hasOwn(svgSource,'inert'));
+isolationContext.api.set(false);assert.equal(guard.inert,false);assert.equal(activeFlag,false,'Flat-map layout and keyboard access are restored together');
+isolationContext.api.set(true,false);assert.equal(guard.inert,true);assert.equal(activeFlag,false,'An illustration can disable flat-map input without changing its projection semantics');
+isolationContext.api.restore();assert.equal(restored,svgSource,'Teardown unwraps the authoritative SVG instead of deleting it');
+const focusCode=renderer.slice(renderer.indexOf('function updateSpatialFocus('),renderer.indexOf('function mount('));
+const focusAttributes=new Map([['tabindex','0']]),focusTarget={getAttribute:k=>focusAttributes.has(k)?focusAttributes.get(k):null,hasAttribute:k=>focusAttributes.has(k),setAttribute:(k,v)=>focusAttributes.set(k,v),removeAttribute:k=>focusAttributes.delete(k),contains:n=>n===focusTarget};
+let focusReturns=0;const focusRoot={focus(options){assert.equal(options.preventScroll,true);focusReturns++;}},focusContext={document:{activeElement:focusTarget}};
+vm.runInNewContext(focusCode,focusContext);
+focusContext.updateSpatialFocus(new Map([[focusTarget,false]]),focusRoot);
+assert.equal(focusAttributes.get('tabindex'),'-1');assert.equal(focusAttributes.get('aria-hidden'),'true');assert.equal(focusReturns,1,'Moving a focused territory beyond the horizon returns focus to the globe');
+focusContext.document.activeElement=focusRoot;
+focusContext.updateSpatialFocus(new Map([[focusTarget,true]]),focusRoot);
+assert.equal(focusAttributes.get('tabindex'),'0');assert(!focusAttributes.has('aria-hidden'),'Rotating back restores the territory without losing its original accessibility state');
+focusContext.updateSpatialFocus(new Map([[focusTarget,true]]),focusRoot);assert.equal(focusReturns,1,'Ordinary redraws do not steal focus');
+const presentationCode=renderer.slice(renderer.indexOf('let illustrationPresentation;'),renderer.indexOf('const presentationObserver ='));
+let future=true;
+const sceneIsolation=[],sceneContext={host:{dataset:{futureView:'illustration'}},document:{body:{classList:{contains(){return future;}}}},stage:{style:{}},switcher:{style:{}},state:{mode:'globe'},sourceIsolation:{set(...args){sceneIsolation.push(args);}}};
+vm.runInNewContext(presentationCode,sceneContext);
+assert.equal(sceneContext.syncPresentation(),true);assert.equal(sceneContext.stage.inert,true,'The globe behind an illustration cannot receive hidden keyboard focus');
+assert.equal(sceneContext.switcher.hidden,true);assert.equal(sceneContext.switcher.style.display,'none','The projection button cannot overlap the illustration seek bar');
+assert.equal(sceneContext.syncPresentation(),false,'Unrelated body-class writes do not rebuild the globe');
+sceneContext.state.mode='flat';assert.equal(sceneContext.syncPresentation(),false);assert.deepEqual(sceneIsolation.at(-1),[true,false],'Switching projection while the illustration is open cannot expose hidden controls');
+future=false;assert.equal(sceneContext.syncPresentation(),true);assert.equal(sceneContext.stage.inert,false);assert.equal(sceneContext.stage.style.opacity,'1');
+assert.equal(sceneContext.switcher.hidden,false);assert.equal(sceneContext.switcher.style.display,'');
+assert.deepEqual(sceneIsolation.at(-1),[false,false],'Returning to a visible flat map restores keyboard interaction');
+assert.equal(sceneContext.syncPresentation(),false);
+console.log('PASS hidden-source keyboard isolation, flat-map restoration and illustration focus isolation without redundant rebuilds');
 const tc={setTimeout,clearTimeout,AbortController,Date,console};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'terrain.js'),'utf8'),tc);const {plan,create}=tc.ChronographTerrain;
 const view={width:1000,height:600,radius:4000,lon:75,lat:42,zoom:15,dpr:2};
 assert.equal(plan({...view,zoom:1.45}),null,'Startup does not request detail imagery');
