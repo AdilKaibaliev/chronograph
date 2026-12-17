@@ -25,7 +25,7 @@ assert.equal(actionOwner({matches:()=>false,parentElement:root},root),null,'Deco
 const styleCode=renderer.slice(renderer.indexOf('function sourceStyle('),renderer.indexOf('function cloneTree('));
 for(const [interactive,definition,expected] of [[true,false,'visiblePainted'],[false,false,'none'],[false,true,'inherit']]){
  const values={},original={style:{},dataset:{},classList:{contains:()=>false},matches:s=>interactive&&s.includes('[role="button"]'),closest:()=>null,parentElement:root},clone={localName:'path',style:{setProperty(k,v){values[k]=v;}}};
- vm.runInNewContext(styleCode+'\nsourceStyle(original,clone,false,definition);',{original,clone,definition,source:root,actionOwner,usesGlobeLabelLayout:c.ChronographGlobe._geometry.usesGlobeLabelLayout,getComputedStyle:()=>({getPropertyValue:()=> 'none'}),STYLE_PROPERTIES:['pointer-events'],copyCustomProperties(){},rewrite:v=>v,preserveDefinitionPaint(){}});
+ vm.runInNewContext(styleCode+'\nsourceStyle(original,clone,false,definition);',{original,clone,definition,source:root,actionOwner,styleTerritoryPaint:c.ChronographGlobe._geometry.styleTerritoryPaint,usesGlobeLabelLayout:c.ChronographGlobe._geometry.usesGlobeLabelLayout,getComputedStyle:()=>({getPropertyValue:()=> 'none'}),STYLE_PROPERTIES:['pointer-events'],copyCustomProperties(){},rewrite:v=>v,preserveDefinitionPaint(){}});
  assert.equal(values['pointer-events'],expected);
 }
 const activateCode=renderer.slice(renderer.indexOf('function activate('),renderer.indexOf('function pointerDown('));

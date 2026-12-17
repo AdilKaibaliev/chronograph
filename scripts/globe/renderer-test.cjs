@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
 require('./camera-performance-test.cjs');
+require('./fill-stability-test.cjs');
 const atlas = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // Exercise the final built project(), not the older src template: the i18n
 // builder expands LAT_MIN to include Antarctica before the globe is mounted.
@@ -66,7 +67,7 @@ for (const [territory, groupHidden, expectedDisplay] of [[true, undefined, 'inli
   const original = { localName: 'text', dataset: { groupHidden }, style: {}, classList: { contains: name => name === 'world-territory-label' && territory }, matches: () => false, closest: () => null };
   const values = {}, priorities = {}, clone = { localName: 'text', style: { setProperty(name, value, priority = '') { values[name] = value; priorities[name] = priority; } } };
   const cs = { display: 'none', fontSize: '12px', opacity: '1', pointerEvents: 'none', getPropertyValue(name) { return name === 'display' ? 'none' : ''; } };
-  vm.runInNewContext(sourceStyleCode + '\nsourceStyle(original,clone,false,false)', { original, clone, source: {}, actionOwner:context.ChronographGlobe._geometry.actionOwner, getComputedStyle: () => ({ ...cs, fontSize: '18px' }), usesGlobeLabelLayout, STYLE_PROPERTIES: ['display'], copyCustomProperties() {}, rewrite: v => v, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), width: 390, screenScale: 1, getCamera: () => ({ scale: 1 }) });
+  vm.runInNewContext(sourceStyleCode + '\nsourceStyle(original,clone,false,false)', { original, clone, source: {}, actionOwner:context.ChronographGlobe._geometry.actionOwner, styleTerritoryPaint:context.ChronographGlobe._geometry.styleTerritoryPaint, getComputedStyle: () => ({ ...cs, fontSize: '18px' }), usesGlobeLabelLayout, STYLE_PROPERTIES: ['display'], copyCustomProperties() {}, rewrite: v => v, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), width: 390, screenScale: 1, getCamera: () => ({ scale: 1 }) });
   assert.equal(values.display, expectedDisplay, 'Country labels suppressed only by the flat camera must be restored for globe layout, while grouped or unrelated hidden elements stay hidden');
   if (expectedDisplay === 'inline') assert.equal(priorities.display, 'important');
   if (territory) assert.equal(values['font-size'], '12px', 'Mobile country names are capped at 12px');

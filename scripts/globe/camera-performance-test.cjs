@@ -18,7 +18,7 @@ for(const [kind,localName,closest,expected]of [['world-marker','g',false,true],[
 }
 // Tile arrivals must not touch vector geometry or measure DOM labels.
 const draw=renderer.slice(renderer.indexOf('function draw() {'),renderer.indexOf('function requestDraw('));
-let earth=0;const paint={frame:1,destroyed:false,state:{mode:'globe'},projectionDirty:false,rebuilding:false,rasterReady:true,pointer:null,wheeling:false,drawEarth(){earth++;},source:{getBoundingClientRect(){throw Error('Imagery-only update forced map layout');}}};
+let earth=0;const paint={frame:1,destroyed:false,state:{mode:'globe'},projectionDirty:false,rebuilding:false,rasterReady:true,pointer:null,wheeling:false,radius:400,geographicTextureWidth:4096,useMotionTexture:g.ChronographGlobe._geometry.useMotionTexture,drawEarth(){earth++;},source:{getBoundingClientRect(){throw Error('Imagery-only update forced map layout');}}};
 vm.runInNewContext(draw+'\ndraw();',paint);assert.equal(earth,1);assert.equal(paint.frame,0);
 let scheduled=0;const request={projectionDirty:false,frame:0,destroyed:false,requestAnimationFrame(){scheduled++;return 1;},draw(){}};
 vm.runInNewContext(renderer.slice(renderer.indexOf('function requestDraw('),renderer.indexOf('function scheduleRebuild('))+'\nrequestDraw(true);requestDraw();requestDraw(true);',request);

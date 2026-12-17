@@ -347,6 +347,54 @@
     if (record.motionHidden) { node.style.setProperty(record.motionProperty, record.savedMotionStyle || '', record.savedMotionPriority || ''); record.motionHidden = false; }
     return false;
   }
+  function styleTerritoryPaint(original, clone, cs) {
+    if (!['path', 'use'].includes(original.localName)) return;
+    const territory = original.closest('.world-territory');
+    const empire = original.classList.contains('empire-path');
+    const ancient = original.hasAttribute('data-ancient-territory');
+    const composite = original.classList.contains('world-province-remainder') || original.hasAttribute('data-fill-owner');
+    if (composite) {
+      // These disjoint province/dependency fills use group opacity instead of
+      // fill-opacity. Apply the same curve so one state keeps a uniform colour;
+      // source allegiance opacity remains lower than direct control.
+      const alpha = parseFloat(cs.opacity);
+      if (Number.isFinite(alpha)) clone.style.setProperty('opacity', String(1 - (1 - clamp(alpha, 0, 1)) ** 2), 'important');
+      return;
+    }
+    if (!territory && !empire && !ancient) return;
+    const political = ancient || empire && !['fuzzy', 'locality'].includes(original.dataset.empireType) ||
+      territory && (territory.classList.contains('polity') || territory.classList.contains('effective-fill'));
+    const opacity = parseFloat(cs.fillOpacity);
+    // Preserve zero opacity, patterned occupations and settlement/influence
+    // semantics. Only existing solid political paint gains contrast.
+    if (political && cs.fill && cs.fill !== 'none' && !cs.fill.includes('url(') && Number.isFinite(opacity)) {
+      clone.style.setProperty('fill-opacity', String(1 - (1 - clamp(opacity, 0, 1)) ** 2), 'important');
+    }
+    if (cs.stroke && cs.stroke !== 'none' && parseFloat(cs.strokeOpacity) > 0) {
+      clone.style.stroke = political ? '#eee0ba' : '#c6c9bd';
+      clone.style.strokeOpacity = political ? '.9' : cs.strokeOpacity;
+      clone.style.strokeWidth = political ? '1.05px' : '.8px';
+    }
+  }
+  function configureGeographicSnapshot(snapshot, coordinates, textureWidth) {
+    const sphere = coordinates.sphere;
+    snapshot.setAttribute('xmlns', NS);
+    snapshot.setAttribute('width', textureWidth); snapshot.setAttribute('height', textureWidth / 2);
+    snapshot.setAttribute('viewBox', `${sphere.x} ${sphere.y} ${sphere.width} ${sphere.height}`);
+    // Source latitude units span 175 degrees, but the texture covers 180.
+    // SVG's default "meet" adds margins and shifts every longitude on motion.
+    snapshot.setAttribute('preserveAspectRatio', 'none');
+    snapshot.removeAttribute('class'); snapshot.removeAttribute('style');
+  }
+  function useMotionTexture(ready, moving, radius, textureWidth) {
+    // Keep small countries and narrow borders vector-sharp at regional zoom.
+    return !!(ready && moving && radius * 2 * Math.PI / textureWidth <= 1.5);
+  }
+  function restoreSnapshotVisibility(node, record) {
+    // A timer may start before the pointer-up animation frame has restored
+    // vector paint. Never freeze that temporary hidden state into the cache.
+    if (record.motionHidden) node.style.setProperty(record.motionProperty, record.savedMotionStyle || '', record.savedMotionPriority || '');
+  }
   const STYLE_PROPERTIES = ['display', 'visibility', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'paint-order', 'pointer-events'];
   function actionOwner(node, root) {
     for (; node && node !== root; node = node.parentElement) {
@@ -382,6 +430,7 @@
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
     let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }, projectionDirty = true;
+    let geographicTextureWidth = 2048;
     const geographicBounds = new WeakMap();
     const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldInert = source.inert, oldAriaHidden = source.getAttribute('aria-hidden');
     const language = () => options.language?.() || document.documentElement.lang || 'en';
@@ -458,12 +507,14 @@
       // The satellite image supplies the base land appearance. Dated emerged
       // shelves and ice sheets remain separate, unchanged geographic layers.
       if (original.classList.contains('paleo-land')) { clone.style.setProperty('fill', '#82988b', 'important'); clone.style.setProperty('fill-opacity', '.035', 'important'); clone.style.setProperty('stroke', 'none', 'important'); }
-      if (original.classList.contains('empire-path') || original.classList.contains('world-territory-path')) { clone.style.stroke = '#e2d1a9'; clone.style.strokeOpacity = '.8'; clone.style.strokeWidth = '.8px'; }
+      if (!inDefinition && !local) styleTerritoryPaint(original, clone, cs);
       if (original.matches('.world-military-badge,.world-military-symbol,.trade-route,.route,.campaign-route')) {
-        clone.style.removeProperty('stroke');
-        if (original.matches('.world-military-badge,.world-military-symbol')) clone.style.removeProperty('fill');
+        // Freeze the globe presentation inline so the standalone SVG texture
+        // has the same paint without the surrounding document stylesheet.
+        clone.style.stroke = original.matches('.trade-route') ? '#d9bc7e' : original.matches('.world-military-badge') ? '#e1c695' : original.matches('.world-military-symbol') ? '#efd6a0' : '#f4c980';
+        if (original.matches('.world-military-badge')) clone.style.fill = '#182b36';
       }
-      if (original.localName === 'path' && original.closest('.selected') && !local) { clone.style.stroke = '#ffe3a5'; clone.style.strokeWidth = '1.8px'; }
+      if (original.localName === 'path' && original.closest('.selected,.ancient-territory-selected') && !local) { clone.style.stroke = '#ffe3a5'; clone.style.strokeWidth = '1.8px'; }
       if (inDefinition) preserveDefinitionPaint(original, clone);
       clone.style.setProperty('vector-effect', 'non-scaling-stroke');
       return cs;
@@ -498,6 +549,13 @@
       }
       if (definitionLocal) {
         clone.replaceChildren(...Array.from(original.childNodes).map(n => n.cloneNode(true)));
+        const freezePaint = (from, to) => {
+          for (let i = 0; i < from.children.length; i++) {
+            sourceStyle(from.children[i], to.children[i], true, true);
+            freezePaint(from.children[i], to.children[i]);
+          }
+        };
+        freezePaint(original, clone);
         if (tag === 'pattern') {
           // These four source patterns shrink to cancel the flat viewport's
           // zoom. The globe already uses screen coordinates, so cancel that
@@ -591,14 +649,15 @@
       const snapshot = overlay.cloneNode(true);
       const recordIndex = new WeakMap(sourceRecords.map((record, i) => [record.node, i]));
       const tagSnapshot = (original, copy) => {
-        const index = recordIndex.get(original); if (index !== undefined) copy.setAttribute('data-globe-raster-record', index);
+        const index = recordIndex.get(original);
+        if (index !== undefined) { copy.setAttribute('data-globe-raster-record', index); restoreSnapshotVisibility(copy, sourceRecords[index]); }
         for (let i = 0; i < original.children.length; i++) tagSnapshot(original.children[i], copy.children[i]);
       };
       tagSnapshot(overlay, snapshot);
-      snapshot.setAttribute('xmlns', NS); snapshot.setAttribute('width', '2048'); snapshot.setAttribute('height', '1024');
+      geographicTextureWidth = Math.min(width <= 560 ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      configureGeographicSnapshot(snapshot, coordinates, geographicTextureWidth);
       const sphere = coordinates.sphere;
-      snapshot.setAttribute('viewBox', `${sphere.x} ${sphere.y} ${sphere.width} ${sphere.height}`);
-      snapshot.removeAttribute('class'); snapshot.removeAttribute('style');
+      stage.dataset.motionTextureWidth = geographicTextureWidth;
       snapshot.querySelector('#atlasGlobeHorizon')?.remove();
       snapshot.querySelector('[clip-path="url(#atlasGlobeHorizon)"]')?.removeAttribute('clip-path');
       for (const mask of snapshot.querySelectorAll('mask[maskUnits="userSpaceOnUse"]')) for (const key of ['x', 'y', 'width', 'height']) mask.setAttribute(key, sphere[key]);
@@ -690,7 +749,7 @@
       frame = 0; if (destroyed || state.mode !== 'globe') return;
       // Tile arrivals change the imagery only. Re-projecting every border and
       // laying out every label for each batch delays the next interaction.
-      if (!projectionDirty && !rebuilding) { drawEarth(rasterReady && (!!pointer || wheeling)); return; }
+      if (!projectionDirty && !rebuilding) { drawEarth(useMotionTexture(rasterReady, !!pointer || wheeling, radius, geographicTextureWidth)); return; }
       projectionDirty = false;
       const started = performance.now(), rect = surfaceRect(source.getBoundingClientRect(), host.getBoundingClientRect(), host.clientLeft, host.clientTop);
       const nextSurfaceKey = [rect.left, rect.top, rect.width, rect.height].join('|');
@@ -712,7 +771,7 @@
       const circle = overlay.querySelector('#atlasGlobeHorizon circle'); if (circle) { circle.setAttribute('cx', width / 2); circle.setAttribute('cy', height / 2); circle.setAttribute('r', radius); }
       projectedPaths.use([width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|'));
       let projectedCount = 0, culledCount = 0;
-      const motionTexture = rasterReady && (!!pointer || wheeling);
+      const motionTexture = useMotionTexture(rasterReady, !!pointer || wheeling, radius, geographicTextureWidth);
       for (const record of records) {
         const n = record.node;
         if (setMotionVisibility(record, motionTexture)) continue;
@@ -894,5 +953,5 @@
       destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, actionOwner, inverseClipShape, shapeInView } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
 })(globalThis);
