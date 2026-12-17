@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
 require('./camera-performance-test.cjs');
 require('./fill-stability-test.cjs');
+require('./year-change-test.cjs');
 const atlas = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // Exercise the final built project(), not the older src template: the i18n
 // builder expands LAT_MIN to include Antarctica before the globe is mounted.

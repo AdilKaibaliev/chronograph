@@ -311,6 +311,46 @@
   function changedMutations(mutations) {
     return mutations.filter(m => m.type !== 'attributes' || m.oldValue !== m.target.getAttribute(m.attributeName));
   }
+  function createSubtreeCache() {
+    let entries = new WeakMap(), context = '';
+    function branch(node) {
+      entries.delete(node);
+      for (const child of node.children || []) branch(child);
+    }
+    return {
+      use(key) { if (key !== context) { context = key; entries = new WeakMap(); } },
+      get(node, key) { const entry = entries.get(node); return entry?.key === key ? entry : null; },
+      set(node, entry) { entries.set(node, entry); },
+      invalidate(mutations, root, viewport) {
+        for (const mutation of mutations) {
+          if (mutation.type === 'attributes' && mutation.target === viewport && mutation.attributeName === 'transform') continue;
+          // Attribute changes can alter inherited paint or ancestor selectors.
+          // A child replacement leaves its unchanged siblings reusable.
+          if (mutation.type === 'attributes') branch(mutation.target);
+          if (mutation.type === 'childList') for (const node of mutation.addedNodes || []) branch(node);
+          for (let node = mutation.target; node; node = node.parentNode) {
+            entries.delete(node); if (node === root) break;
+          }
+        }
+      }
+    };
+  }
+  function sameGeographicRecords(before, after) {
+    const geographic = records => records.filter(r => ['path', 'line', 'use'].includes(r.kind));
+    const a = geographic(before), b = geographic(after);
+    return a.length === b.length && a.every((record, i) => record === b[i]);
+  }
+  function maskSurfaceBounds(box, sphere) {
+    if (!box?.flat().every(Number.isFinite)) return null;
+    const x = Math.max(sphere.x,box[0][0]-2),y = Math.max(sphere.y,box[0][1]-2),right = Math.min(sphere.x+sphere.width,box[1][0]+2),bottom = Math.min(sphere.y+sphere.height,box[1][1]+2);
+    return right > x && bottom > y ? { x, y, width: right-x, height: bottom-y } : null;
+  }
+  async function prepareMotionBitmap(image, isCurrent, createBitmap = global.createImageBitmap) {
+    if (typeof createBitmap !== 'function') throw Error('Async motion bitmap unavailable');
+    const bitmap = await createBitmap(image, { imageOrientation: 'flipY', premultiplyAlpha: 'none' });
+    if (!isCurrent()) { bitmap.close(); return null; }
+    return bitmap;
+  }
   function shapeInView(bounds, camera, width, height, radius, distance) {
     const [[west, south], [east, north]] = bounds;
     if (![west, south, east, north, radius].every(Number.isFinite) || radius <= 0) return true;
@@ -428,11 +468,12 @@
     const projection = d3.geoOrthographic().precision(.45), path = d3.geoPath(projection);
     const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * coordinates.height * 360 / (coordinates.latSpan * coordinates.width)]).scale(coordinates.longitudeRadius).translate([coordinates.width / 2, coordinates.latMax * coordinates.height / coordinates.latSpan]).precision(.12);
     const texturePath = d3.geoPath(textureProjection);
-    const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' };
+    const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' }, subtreeCache = createSubtreeCache();
+    let reusedSubtrees = [];
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
     let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }, projectionDirty = true;
-    let geographicTextureWidth = 2048;
+    let geographicTextureWidth = 2048, rasterDecoding = false;
     const geographicBounds = new WeakMap();
     const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldInert = source.inert, oldAriaHidden = source.getAttribute('aria-hidden');
     const language = () => options.language?.() || document.documentElement.lang || 'en';
@@ -522,6 +563,20 @@
       return cs;
     }
     function cloneTree(original, parent, local = false, inDefinition = false) {
+      const key = local + '|' + inDefinition, cached = subtreeCache.get(original, key);
+      if (cached) {
+        // Moving live nodes during computed-style reads forces layout. Commit
+        // these moves only after all source styling has been read.
+        const slot = document.createComment('retained globe layer'); parent.append(slot);
+        reusedSubtrees.push({ slot, node: cached.node });
+        records.push(...cached.records); buildMetrics.reused += cached.nodes;
+        return;
+      }
+      const recordStart = records.length, cloneStart = buildMetrics.clones, reuseStart = buildMetrics.reused;
+      const node = cloneBranch(original, parent, local, inDefinition);
+      if (node) subtreeCache.set(original, { key, node, records: records.slice(recordStart), nodes: buildMetrics.clones - cloneStart + buildMetrics.reused - reuseStart });
+    }
+    function cloneBranch(original, parent, local = false, inDefinition = false) {
       if (original.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(original.textContent)); return; }
       if (original.nodeType !== Node.ELEMENT_NODE) return;
       const tag = original.localName, isDefinition = inDefinition || ['defs', 'clipPath', 'mask'].includes(tag);
@@ -547,7 +602,7 @@
         // can be needed by visible layers; no hidden geometry needs projection.
         buildMetrics.hidden++;
         for (const defs of original.querySelectorAll('defs')) if (!defs.parentElement?.closest('defs')) cloneTree(defs, clone, false, true);
-        return;
+        return clone;
       }
       if (definitionLocal) {
         clone.replaceChildren(...Array.from(original.childNodes).map(n => n.cloneNode(true)));
@@ -566,7 +621,7 @@
           const transform = screenPatternTransform(original.id, +original.getAttribute('width'), original.getAttribute('patternTransform') || '', sourceScale);
           if (transform !== null) clone.setAttribute('patternTransform', transform);
         }
-        return;
+        return clone;
       }
       if (tag === 'mask' && original.getAttribute('maskUnits') === 'userSpaceOnUse') { clone.setAttribute('x', '0'); clone.setAttribute('y', '0'); clone.setAttribute('width', width); clone.setAttribute('height', height); }
       if (anchored) {
@@ -617,9 +672,11 @@
         records.push({ kind: 'path', node: clone, shape, original, definition: isDefinition });
       }
       for (const child of original.childNodes) cloneTree(child, clone, local || anchored, isDefinition);
+      return clone;
     }
     function rebuild() {
-      const began = performance.now(); rebuilding = false; records = []; buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }; stage.dataset.phase = 'build';
+      const began = performance.now(), previousRecords = records; rebuilding = false; records = []; reusedSubtrees = []; buildMetrics = { clones: 0, reused: 0, hidden: 0, parsed: 0, cacheHits: 0 }; stage.dataset.phase = 'build';
+      subtreeCache.use([language(), width, height, screenScale, getCamera().scale, source.getAttribute('class'), viewport.getAttribute('class'), document.body.className, host.className].join('|'));
       clearTimeout(rebuildTimer); rebuildTimer = 0; rebuildRequestedAt = 0;
       // Never append nodes to the live SVG while reading original computed
       // styles. Each append would invalidate CSS/layout before the next read,
@@ -628,15 +685,20 @@
       const defs = svgNode('defs'), clip = svgNode('clipPath', { id: 'atlasGlobeHorizon' }), circle = svgNode('circle'); clip.append(circle); defs.append(clip); fragment.append(defs);
       for (const child of source.children) if (child.localName === 'defs') cloneTree(child, fragment);
       const content = svgNode('g', { 'clip-path': 'url(#atlasGlobeHorizon)' }); fragment.append(content); cloneTree(viewport, content);
+      for (const { slot, node } of reusedSubtrees) slot.replaceWith(node);
+      reusedSubtrees = [];
       overlay.replaceChildren(fragment);
       overlay.className.baseVal = source.className.baseVal + ' atlas-globe-map';
       overlay.setAttribute('aria-label', text()[2]);
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       totals.rebuilds++;
-      cancelRaster(); rasterReady = false;
-      rasterTimer = setTimeout(cacheGeographicTexture, 700);
+      const keepTexture = rasterReady && sameGeographicRecords(previousRecords, records);
+      cancelRaster();
+      if (!keepTexture) { rasterReady = false; rasterTimer = setTimeout(cacheGeographicTexture, 700); }
+      stage.dataset.textureReused = String(keepTexture);
       stage.dataset.buildMs = (performance.now() - began).toFixed(1);
       stage.dataset.clonedNodes = buildMetrics.clones; stage.dataset.hiddenSubtrees = buildMetrics.hidden; stage.dataset.parsedShapes = buildMetrics.parsed; stage.dataset.shapeCacheHits = buildMetrics.cacheHits;
+      stage.dataset.reusedNodes = buildMetrics.reused;
       stage.removeAttribute('aria-busy');
     }
     function cancelRaster() {
@@ -646,14 +708,14 @@
     function cacheGeographicTexture() {
       rasterTimer = 0;
       if (!gl || contextLost || destroyed) return;
-      if (pointer || wheeling || rebuilding || rebuildTimer) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
-      const began = performance.now(), version = ++rasterVersion, sourceRecords = records.slice();
+      if (pointer || wheeling || rebuilding || rebuildTimer || rasterDecoding) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
+      const began = performance.now(), version = ++rasterVersion, sourceRecords = records.slice(), snapshotRecords = new WeakMap();
       rasterReady = false; stage.dataset.motionCache = 'building';
       const snapshot = overlay.cloneNode(true);
       const recordIndex = new WeakMap(sourceRecords.map((record, i) => [record.node, i]));
       const tagSnapshot = (original, copy) => {
         const index = recordIndex.get(original);
-        if (index !== undefined) { copy.setAttribute('data-globe-raster-record', index); restoreSnapshotVisibility(copy, sourceRecords[index]); }
+        if (index !== undefined) { copy.setAttribute('data-globe-raster-record', index); snapshotRecords.set(copy, sourceRecords[index]); restoreSnapshotVisibility(copy, sourceRecords[index]); }
         for (let i = 0; i < original.children.length; i++) tagSnapshot(original.children[i], copy.children[i]);
       };
       tagSnapshot(overlay, snapshot);
@@ -676,17 +738,55 @@
       };
       function finish() {
         if (!valid()) return;
-        const start = performance.now(), image = new Image(); image.decoding = 'async';
+        const start = performance.now();
+        // Full-world masks repeatedly rasterized every province at world size.
+        // Their users bound the useful surface; keep a conservative padded box.
+        const byId = new Map(Array.from(snapshot.querySelectorAll('[id]'), n => [n.id, n])), boundsCache = new WeakMap(), maskBounds = new Map();
+        const union = (a, b) => !b ? a : !a ? b.map(p => p.slice()) : [[Math.min(a[0][0],b[0][0]),Math.min(a[0][1],b[0][1])],[Math.max(a[1][0],b[1][0]),Math.max(a[1][1],b[1][1])]];
+        const full = [[sphere.x,sphere.y],[sphere.x+sphere.width,sphere.y+sphere.height]];
+        const boundsOf = (node, visiting = new Set()) => {
+          if (boundsCache.has(node)) return boundsCache.get(node);
+          if (visiting.has(node) || node.hasAttribute('transform')) return full;
+          visiting.add(node); let box = null;
+          const record = snapshotRecords.get(node);
+          if (record?.shape) box = texturePath.bounds(record.shape);
+          else if (node.localName === 'use') { const ref = byId.get((node.getAttribute('href') || node.getAttribute('xlink:href') || '').slice(1)); box = ref ? boundsOf(ref, visiting) : full; }
+          else for (const child of node.children) if (!['defs','mask','clipPath','pattern','marker'].includes(child.localName)) box = union(box, boundsOf(child, visiting));
+          visiting.delete(node); boundsCache.set(node, box); return box;
+        };
+        for (const node of snapshot.querySelectorAll('[mask]')) {
+          const id = node.getAttribute('mask').match(/url\(#([^)]*)\)/)?.[1];
+          if (id) maskBounds.set(id, union(maskBounds.get(id), boundsOf(node)));
+        }
+        let boundedMasks = 0;
+        for (const [id, box] of maskBounds) {
+          const mask = byId.get(id), bounds = maskSurfaceBounds(box,sphere); if (mask?.localName !== 'mask' || !bounds) continue;
+          for (const [key,value] of Object.entries(bounds)) mask.setAttribute(key,value);
+          boundedMasks++;
+        }
+        stage.dataset.textureBoundedMasks = boundedMasks;
+        const image = new Image(); image.decoding = 'async';
         const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(snapshot)], { type: 'image/svg+xml' }));
         rasterUrl = url;
-        image.onload = () => {
+        image.onload = async () => {
           URL.revokeObjectURL(url); if (rasterUrl === url) rasterUrl = '';
           if (!valid()) return;
+          let bitmap;
           try {
-            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.activeTexture(gl.TEXTURE0);
-            rasterReady = true; stage.dataset.motionCache = 'ready'; requestDraw();
-          } catch { gl.activeTexture(gl.TEXTURE0); rasterReady = false; }
+            rasterDecoding = true;
+            const decodeStart = performance.now();
+            // Resolve SVG drawing before the WebGL upload. Passing the SVG
+            // image directly to texImage2D synchronously rasterizes all masks.
+            bitmap = await prepareMotionBitmap(image, valid);
+            if (!bitmap) return;
+            stage.dataset.textureDecodeMs = (performance.now() - decodeStart).toFixed(1);
+            const uploadStart = performance.now();
+            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap); gl.activeTexture(gl.TEXTURE0);
+            stage.dataset.textureUploadMs = (performance.now() - uploadStart).toFixed(1);
+            rasterReady = true; stage.dataset.motionCache = 'ready'; requestDraw(true);
+          } catch { if (valid()) { gl.activeTexture(gl.TEXTURE0); rasterReady = false; stage.dataset.motionCache = 'unavailable'; } }
+          finally { rasterDecoding = false; bitmap?.close(); }
         };
         image.onerror = () => { URL.revokeObjectURL(url); if (rasterUrl === url) rasterUrl = ''; if (valid()) { rasterReady = false; stage.dataset.motionCache = 'unavailable'; } };
         image.src = url; workMs += performance.now() - start;
@@ -935,6 +1035,7 @@
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;
+      subtreeCache.invalidate(mutations, source, viewport);
       const cameraOnly = mutations.every(m => m.type === 'attributes' && m.target === viewport && m.attributeName === 'transform');
       readCamera(); if (!cameraOnly) scheduleRebuild(); else requestDraw();
     });
@@ -958,5 +1059,5 @@
       destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
 })(globalThis);
