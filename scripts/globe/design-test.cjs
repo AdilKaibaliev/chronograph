@@ -13,15 +13,18 @@ const html = read('index.html');
 // design preview. These data digests were independently captured from the
 // pre-redesign build at main@78ddcde8ee7175ff9f84bcc977ea5b01eddb697e.
 // Historical revisions should update a digest only alongside sourced data tests.
+// EMPIRES and its redundant geometry-frame index were reviewed on 2026-12-17:
+// state-card-review-test.cjs verifies dated text and unchanged annual geometry;
+// the bibliography and correction scope are in research/state-card-review-2026-12-17.md.
 // Interface translations are intentionally excluded so new controls may evolve.
 const preserved = {
   MODERN_COUNTRIES: '2e23ca6ebc8eb8229725db6b01b476e98ddfb95587fc0fdf5bd268794f0951af',
-  EMPIRES: '91bcdb2af8dd6e0324f75a9ce1d80d80bf26616cd44a76c7aec982bbbe34a1f1',
+  EMPIRES: '44c0ee18043dfacd422e8f0c0ffc243067e4f0dfc2d8ba06a697913bb02a06e1',
   KYRGYZ_STAGES: 'c18ab633dc249f9cfa0d6d0005a714ab82ba34967c4421501cc3d05f05e7f7f0',
   KYRGYZ_MIGRATION_NOTE: 'b19db9e168f645644b1c761b473dc8bd1f453577b1fb7ec7401e1491661a4d8d',
   KYRGYZ_DEVELOPMENT: '299d33c71e29dc8fdbcf9dd9a5fdf3259e3390a24c12beeb49b787e56ee7a85b',
   MONGOL_REALM: '32dbc9401791cf109f5bb33c1be4584830ab3437da922767f0eef7d488738a32',
-  LEGACY_CARTOGRAPHY: '7a5224504566d3fed9981fa6498a356df6be50e22d5a584e26b1556188563589',
+  LEGACY_CARTOGRAPHY: '5ec3d9eb7c594f38d80cebd73fdab89b3f798d64d859f2a325431b177f48dc44',
   EVENTS: '0f9960cf97ec3a3a9207fa8ed7c10a305fcfba47e9f841187a2752383deadd35',
   PEOPLE: '7a97625687cbce319271aeadb4b27998e2cc9bd9ac0bcd8d1aa36df36eee91a4',
   PLACES: '198366f80c66384b8fbf900349e0841f8534e825f97e55f478298e9d0de31920',

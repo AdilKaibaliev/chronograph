@@ -13,7 +13,10 @@ const lateEventRecords=WORLD_HISTORY.events.filter(e=>e.from>=1300).sort((a,b)=>
 const lateEvents=()=>lateEventRecords;
 const lateOwnedIds=['sideKicker','eventTitle','eventDesc','eventPlace','eventAh','eventType','worldList','shiftText','caText','caActions','caEraFacts','caEraNote','kyrgyzEraTitle','kyrgyzEraText','kyrgyzEraFacts','kyrgyzEraSource','compareIslam','compareIslamMeta','compareWorld','compareWorldMeta','mapBanner'];
 lateEventHook=y=>{
- const exact=lateEvents().find(e=>y>=e.from&&y<=e.to),region=exact&&WORLD_HISTORY.regions.find(r=>r.id===exact.region);
+ const active=lateEvents().filter(e=>y>=e.from&&y<=e.to);
+ // An older continuing war must not hide a new event in the selected year.
+ // Preserve the existing editorial priority among events starting together.
+ const exact=active.find(e=>e.from===y)||active.reduce((latest,e)=>!latest||e.from>latest.from?e:latest,null),region=exact&&WORLD_HISTORY.regions.find(r=>r.id===exact.region);
  if(!exact){
   const local=worldHistory.at(y,worldState.region);
   const items=local.length?local:worldHistory.at(y);
@@ -29,13 +32,13 @@ function lateCard(item){
 }
 lateSideHook=(y,e)=>{
  lateOwnedIds.forEach(id=>{if($(id))$(id).dataset.localeOwned='true';});
- $('sideKicker').textContent=lt('world')+' · '+y+' '+wt('era');
+ $('sideKicker').textContent=lt('world')+' · '+(e.lateEvent?worldEventDate(e.lateEvent):y+' '+wt('era'));
  for(const [id,value] of [['eventTitle',e.title],['eventDesc',e.desc],['eventPlace',e.place],['eventAh',translate(e.ah,language)],['eventType',e.type]])$(id).textContent=value;
  const list=$('worldList');list.replaceChildren();
  const sameYear=lateEvents().filter(event=>y>=event.from&&y<=event.to);
  for(const event of sameYear){
   const b=we('button','world-item late-world-item');b.type='button';b.dataset.lateEvent=event.id;
-  b.append(...(event.date?[we('span','world-period',worldEventDate(event))]:[]),we('b','',wl(event.title)),we('p','',wl(event.text)),we('span','',wt('show')+' →'));
+  b.append(we('span','world-period',worldEventDate(event)),we('b','',wl(event.title)),we('p','',wl(event.text)),we('span','',wt('show')+' →'));
   b.onclick=()=>worldChooseEvent(event.id);list.append(b);
  }
  const live=worldHistory.at(y),politicalIds=new Set(worldHistory.mapAreasAt(y).filter(a=>a.kind==='polity'&&!a.sovereign&&!a.overlord).map(a=>a.entry));

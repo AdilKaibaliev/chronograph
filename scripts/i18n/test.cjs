@@ -28,7 +28,7 @@ for(let y=610;y<1300;y++){
 assert(periodRows.filter(r=>r[0]<=1014).at(-1)[2][0].includes('Абу-ль-Футух'));
 createChronographTranslator(JSON.parse(built.match(/const CHRONOGRAPH_MESSAGES=([\s\S]*?);\n/)[1]));
 for(const [start,end] of [['const EVENTS = {','function ceToAHApprox']])assert.equal(built.slice(built.indexOf(start),built.indexOf(end)),base.slice(base.indexOf(start),base.indexOf(end)),'Historical events changed: '+start);
-const expectedEmpires=require('../world/legacy-frontiers.cjs').prepare(require('../world/continuity.cjs').legacyData());
+const expectedEmpires=require('../world/state-card-review.cjs').apply(require('../world/legacy-frontiers.cjs').prepare(require('../world/continuity.cjs').legacyData()));
 const deliveredEmpires=JSON.parse(built.match(/const EMPIRES=([^\n]+);/)[1]);
 assert.equal(deliveredEmpires.length,expectedEmpires.length);
 for(let i=0;i<expectedEmpires.length;i++)assert.deepEqual(deliveredEmpires[i],expectedEmpires[i],'Undeclared early atlas change '+expectedEmpires[i].id);

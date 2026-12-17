@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const G=require('./cartography-geometry.cjs'),c=require('./catalog.cjs'),h=require('./core.js').createWorldHistory(c);
-const empires=JSON.parse(fs.readFileSync('src/atlas.html','utf8').match(/const EMPIRES\s*=\s*(\[[\s\S]*?\]);/)[1]);
+const empires=require('./state-card-review.cjs').apply(require('./legacy-frontiers.cjs').prepare(JSON.parse(fs.readFileSync('src/atlas.html','utf8').match(/const EMPIRES\s*=\s*(\[[\s\S]*?\]);/)[1])));
 const compiled=require('./cartography-legacy.cjs')(empires);
 const shape=(id,y)=>compiled.shapes[compiled.frames[id].filter(f=>f[0]<=y).at(-1)[1]];
 let checks=0;

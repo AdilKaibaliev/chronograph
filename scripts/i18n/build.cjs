@@ -6,12 +6,14 @@ const latePeople=[...require('../late/biographies.cjs'),...require('../early/bio
 const events=vm.runInNewContext(source.slice(source.indexOf('const EVENTS = {'),source.indexOf('function ceToAHApprox'))+';EVENTS');
 const originalEmpires=vm.runInNewContext(source.slice(source.indexOf('const S ='),source.indexOf('function resampleRing'))+';EMPIRES');
 const earlyFrontiers=require('../world/legacy-frontiers.cjs');
-const empires=earlyFrontiers.prepare(originalEmpires);
+const stateCardReview=require('../world/state-card-review.cjs');
+const empires=stateCardReview.apply(earlyFrontiers.prepare(originalEmpires));
 const rows=JSON.parse(fs.readFileSync(root+'/messages.json','utf8'));
 const readings=require('./period-readings.cjs');
 const narrativeEdits=require('./narrative-edits.cjs');
 rows.push(...Object.values(narrativeEdits));
 rows.push(...earlyFrontiers.messages);
+rows.push(...stateCardReview.messages);
 rows.push(...require('../world/tang-suyab-chronology.cjs').messages);
 const translatedEvents=JSON.parse(fs.readFileSync(root+'/events.json','utf8'));
 const additionalDescriptions=JSON.parse(fs.readFileSync(root+'/event-descriptions.json','utf8'));
