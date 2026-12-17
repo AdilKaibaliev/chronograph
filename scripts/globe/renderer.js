@@ -386,9 +386,11 @@
     snapshot.setAttribute('preserveAspectRatio', 'none');
     snapshot.removeAttribute('class'); snapshot.removeAttribute('style');
   }
-  function useMotionTexture(ready, moving, radius, textureWidth) {
-    // Keep small countries and narrow borders vector-sharp at regional zoom.
-    return !!(ready && moving && radius * 2 * Math.PI / textureWidth <= 1.5);
+  function useMotionTexture(ready, moving) {
+    // Camera motion reuses the aligned texture at every zoom. Re-projecting
+    // the world's clipping masks per pointer event can stall regional views.
+    // Sharp, independently clickable vectors return on the first resting frame.
+    return !!(ready && moving);
   }
   function restoreSnapshotVisibility(node, record) {
     // A timer may start before the pointer-up animation frame has restored
@@ -642,6 +644,7 @@
       if (rasterUrl) { URL.revokeObjectURL(rasterUrl); rasterUrl = ''; }
     }
     function cacheGeographicTexture() {
+      rasterTimer = 0;
       if (!gl || contextLost || destroyed) return;
       if (pointer || wheeling || rebuilding || rebuildTimer) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
       const began = performance.now(), version = ++rasterVersion, sourceRecords = records.slice();
@@ -654,7 +657,9 @@
         for (let i = 0; i < original.children.length; i++) tagSnapshot(original.children[i], copy.children[i]);
       };
       tagSnapshot(overlay, snapshot);
-      geographicTextureWidth = Math.min(width <= 560 ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      // Nested political masks need intermediate raster surfaces too. Bound
+      // their memory on desktop as well as phones.
+      geographicTextureWidth = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
       configureGeographicSnapshot(snapshot, coordinates, geographicTextureWidth);
       const sphere = coordinates.sphere;
       stage.dataset.motionTextureWidth = geographicTextureWidth;
@@ -749,7 +754,7 @@
       frame = 0; if (destroyed || state.mode !== 'globe') return;
       // Tile arrivals change the imagery only. Re-projecting every border and
       // laying out every label for each batch delays the next interaction.
-      if (!projectionDirty && !rebuilding) { drawEarth(useMotionTexture(rasterReady, !!pointer || wheeling, radius, geographicTextureWidth)); return; }
+      if (!projectionDirty && !rebuilding) { drawEarth(useMotionTexture(rasterReady, !!pointer || wheeling)); return; }
       projectionDirty = false;
       const started = performance.now(), rect = surfaceRect(source.getBoundingClientRect(), host.getBoundingClientRect(), host.clientLeft, host.clientTop);
       const nextSurfaceKey = [rect.left, rect.top, rect.width, rect.height].join('|');
@@ -771,7 +776,7 @@
       const circle = overlay.querySelector('#atlasGlobeHorizon circle'); if (circle) { circle.setAttribute('cx', width / 2); circle.setAttribute('cy', height / 2); circle.setAttribute('r', radius); }
       projectedPaths.use([width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|'));
       let projectedCount = 0, culledCount = 0;
-      const motionTexture = useMotionTexture(rasterReady, !!pointer || wheeling, radius, geographicTextureWidth);
+      const motionTexture = useMotionTexture(rasterReady, !!pointer || wheeling);
       for (const record of records) {
         const n = record.node;
         if (setMotionVisibility(record, motionTexture)) continue;

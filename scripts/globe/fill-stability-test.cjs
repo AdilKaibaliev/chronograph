@@ -37,12 +37,13 @@ for(const alpha of [.12,.38,.513,0]){
  styleTerritoryPaint(original,clone,{opacity:String(alpha)});
  assert.equal(+clone.style.opacity,+paint('polity',{opacity:alpha})['fill-opacity'],'A restored province uses the same opacity curve as its parent');
 }
-assert(useMotionTexture(true,true,420,4096));assert(!useMotionTexture(true,true,5000,4096),'Regional zoom keeps narrow areas vector-sharp');
-assert(!useMotionTexture(false,true,420,4096));assert(!useMotionTexture(true,false,420,4096));
+assert(useMotionTexture(true,true),'Camera motion uses the aligned texture at both world and regional zoom');
+assert(!useMotionTexture(false,true),'An unfinished bitmap must never hide vector territories');
+assert(!useMotionTexture(true,false),'Resting frames restore sharp, clickable vectors');
 for(const kind of ['path','use']){
  const live={style:style()},snapshot={style:style()};live.style.setProperty('display','inline');live.style.setProperty('visibility','visible');
  const record={kind,node:live};setMotionVisibility(record,true);Object.assign(snapshot.style,live.style);
  restoreSnapshotVisibility(snapshot,record);assert.equal(snapshot.style[kind==='use'?'display':'visibility'],kind==='use'?'inline':'visible');
  assert.equal(live.style[kind==='use'?'display':'visibility'],kind==='use'?'none':'hidden','Preparing a texture must not expose stale live geometry');
 }
-console.log('PASS globe fill contrast, semantic opacity, full-sphere raster alignment, close-up vector detail and pointer-up cache race');
+console.log('PASS globe fill contrast, semantic opacity, full-sphere raster alignment, motion/rest handoff and pointer-up cache race');
