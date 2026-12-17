@@ -32,13 +32,15 @@
         const col=((x%cols)+cols)%cols, key=z+'/'+y+'/'+col;
         tiles.push({key,url:BASE+key+'.jpeg',x:(x-first)*TILE,y:(y-top)*TILE});
       }
+      const centerX=(lon+180)/span-first,centerY=(90-lat)/span-top;
+      tiles.sort((a,b)=>Math.hypot(a.x/TILE+.5-centerX,a.y/TILE+.5-centerY)-Math.hypot(b.x/TILE+.5-centerX,b.y/TILE+.5-centerY));
       return {key:[z,first,last,top,bottom].join('|'),z,tiles,width:nx*TILE,height:ny*TILE,bounds:[-180+first*span,90-(bottom+1)*span,nx*span,ny*span]};
     }
     return null;
   }
   function create(options) {
     const cache=new Map(), failed=new Map(), active=new Map();
-    let current=null,timer=0,paintTimer=0,queued=[],dead=false,last=null;
+    let current=null,timer=0,paintTimer=0,queued=[],dead=false,last=null,canvas=null,painted='';
     const maxEdge=options.maxEdge||6, maxTiles=maxEdge*maxEdge+8;
     function touch(key,image) {
       cache.delete(key);cache.set(key,image);
@@ -47,10 +49,14 @@
     function paint() {
       paintTimer=0;if(dead||!current)return;
       const present=current.tiles.filter(t=>cache.has(t.key));if(!present.length)return;
-      const canvas=options.createCanvas?options.createCanvas():document.createElement('canvas');
+      const signature=current.key+'|'+present.map(t=>t.key).sort().join(',');if(signature===painted)return;
+      // Reuse one bounded staging canvas instead of allocating a multi-megabyte
+      // bitmap for every arriving tile and every click on the same map.
+      canvas ||= options.createCanvas?options.createCanvas():document.createElement('canvas');
       canvas.width=current.width;canvas.height=current.height;const ctx=canvas.getContext('2d');
       for(const t of present)ctx.drawImage(cache.get(t.key),t.x,t.y);
       options.upload(canvas,current.bounds,{level:current.z,tiles:present.length,total:current.tiles.length});
+      painted=signature;
     }
     function schedulePaint(){if(!paintTimer)paintTimer=setTimeout(paint,80);}
     async function fetchTile(t) {
@@ -63,22 +69,24 @@
         if(dead){image.close?.();return;}
         touch(t.key,image);failed.delete(t.key);
         if(current?.tiles.some(x=>x.key===t.key))schedulePaint();
-      } catch {if(!dead){failed.set(t.key,Date.now()+60000);if(failed.size>128)failed.delete(failed.keys().next().value);}}
+      } catch {if(!dead&&!controller.obsolete){failed.set(t.key,Date.now()+60000);if(failed.size>128)failed.delete(failed.keys().next().value);}}
       finally {clearTimeout(timeout);active.delete(t.key);pump();}
     }
     function pump(){if(dead)return;while(active.size<4&&queued.length){const t=queued.shift();if(!cache.has(t.key)&&!active.has(t.key))fetchTile(t);}}
     function apply(view) {
       timer=0;const next=plan(view,maxEdge);if(!next){current=null;queued=[];return;}
       current=next;
+      const wanted=new Set(next.tiles.map(t=>t.key));
+      for(const [key,controller]of active)if(!wanted.has(key)){controller.obsolete=true;controller.abort();}
       for(const t of next.tiles)if(cache.has(t.key))touch(t.key,cache.get(t.key));
       queued=next.tiles.filter(t=>!cache.has(t.key)&&!active.has(t.key)&&!(failed.get(t.key)>Date.now()));
-      // Old requests can finish into the bounded cache but cannot paint a stale view.
+      // Free network slots for the new view; shared tiles keep their requests.
       schedulePaint();pump();
     }
     return {
       update(view){if(dead)return;const key=[view.width,view.height,view.radius,view.lon,view.lat,view.dpr].join('|');if(key===last)return;last=key;clearTimeout(timer);timer=setTimeout(()=>apply(view),240);},
       pause(){clearTimeout(timer);last=null;queued=[];},
-      destroy(){dead=true;clearTimeout(timer);clearTimeout(paintTimer);for(const c of active.values())c.abort();for(const image of cache.values())image.close?.();cache.clear();},
+      destroy(){dead=true;clearTimeout(timer);clearTimeout(paintTimer);for(const c of active.values())c.abort();for(const image of cache.values())image.close?.();cache.clear();if(canvas){canvas.width=canvas.height=1;canvas=null;}},
       stats(){return {cached:cache.size,active:active.size,queued:queued.length};}
     };
   }

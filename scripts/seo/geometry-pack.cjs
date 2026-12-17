@@ -40,7 +40,9 @@ module.exports=function geometryPack(asset){
   return value;
  }
  function finish(){
-  const chunks=[],bands=[-350000,-7000,-3400,-2000,-1000,-500,-1,1,200,400,610,1300,1454,1601,1700,1800,1850,1880,1900,1919,1939,1946,1961,1992,2011,2027],zlib=require('node:zlib');
+  // Startup initializes 624 before restoring the chosen date. Keep that small
+  // base period separate instead of downloading seven centuries for every visit.
+  const chunks=[],bands=[-350000,-7000,-3400,-2000,-1000,-500,-1,1,200,400,610,632,661,750,900,1000,1100,1200,1260,1300,1454,1601,1700,1800,1850,1880,1900,1919,1939,1946,1961,1992,2011,2027],zlib=require('node:zlib');
   for(let i=0;i<bands.length-1;i++){
    const from=bands[i],to=bands[i+1],rows=geometries.flatMap((g,id)=>g.dates.some(r=>r[0]<to&&r[1]>from)?[[id,g.value]]:[]),json=JSON.stringify(rows),compressed=zlib.gzipSync(json,{level:9}),urls=[],fallback=[];
    assert.equal(zlib.gunzipSync(compressed).toString(),json);

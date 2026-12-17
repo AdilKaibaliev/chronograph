@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
+require('./camera-performance-test.cjs');
 const atlas = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // Exercise the final built project(), not the older src template: the i18n
 // builder expands LAT_MIN to include Antarctica before the globe is mounted.
@@ -329,6 +330,18 @@ assert.deepEqual(warmPaths, coldPaths, 'Cached projection output must remain exa
 assert.equal(projectionCalls, firstCalls, 'Stable camera/year redraw must not repeat spherical projection work');
 projectionCache.use('changed-camera'); cachedCamera.rotate([-41, -30]); performanceShapes.forEach(shape => projectionCache.get(shape, projectCounted));
 assert.equal(projectionCalls, firstCalls * 2, 'A changed camera must invalidate all projected paths');
+const {shapeInView}=context.ChronographGlobe._geometry;
+let culled=0,viewChecks=0;
+for(const camera of [[75,42],[0,0],[179,10],[-179,-42],[0,88],[0,-88]])for(const radius of [280,4000]){
+ const width=1000,height=600,project=context.d3.geoOrthographic().rotate([-camera[0],-camera[1]]).translate([width/2,height/2]).scale(radius),check=context.d3.geoPath(project);
+ for(const shape of [...performanceShapes,{type:'Sphere'}]){
+  if(shapeInView(context.d3.geoBounds(shape),camera,width,height,radius,context.d3.geoDistance))continue;
+  const [[x0,y0],[x1,y1]]=check.bounds(shape);
+  assert(x1<0||x0>width||y1<0||y0>height,`Culling removed visible geometry at ${camera}/${radius}`);culled++;
+ }viewChecks++;
+}
+assert(culled>500,'Regional camera must skip distant geometry');
+console.log(`Conservative globe visibility: ${viewChecks} ordinary, dateline and polar views; ${culled} off-screen shapes skipped without removing a visible outline.`);
 console.log(`Globe adapter PASS: ${checked} dated territories; ${frontierChecks} frontier zones at five tolerances; ${coastChecks} coastal polygons across ${coastFrames.length} frames; curved routes, inverse projection, spherical winding and holes. Projection reuse: ${performanceShapes.length} actual 2026 shapes, cold ${coldMs.toFixed(1)} ms, warm ${warmMs.toFixed(1)} ms, zero repeated projections.`);
 
 require('./interaction-detail-test.cjs');

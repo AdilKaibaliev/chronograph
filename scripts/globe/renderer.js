@@ -311,11 +311,24 @@
   function changedMutations(mutations) {
     return mutations.filter(m => m.type !== 'attributes' || m.oldValue !== m.target.getAttribute(m.attributeName));
   }
+  function shapeInView(bounds, camera, width, height, radius, distance) {
+    const [[west, south], [east, north]] = bounds;
+    if (![west, south, east, north, radius].every(Number.isFinite) || radius <= 0) return true;
+    // A conservative spherical cap encloses the full geographic bounding box,
+    // including antimeridian crossings and geodesic extrema reported by D3.
+    const span = east >= west ? east - west : east - west + 360;
+    const center = [norm(west + span / 2), (south + north) / 2];
+    const extent = (span + north - south) * DEG / 2;
+    const visibleCap = Math.asin(Math.min(1, Math.hypot(width, height) / (2 * radius)));
+    return distance(camera, center) <= visibleCap + extent + .015;
+  }
   function usesGlobeLabelLayout(original) {
     // These labels are hidden by the flat camera's collision and viewport
     // tests. Their globe visibility must instead follow the globe camera.
     // A semantic grouping suppression is retained, as is a hidden parent layer.
-    return original.classList.contains('world-territory-label') && original.dataset.groupHidden !== 'true';
+    if (original.dataset.groupHidden === 'true') return false;
+    return original.classList.contains('world-territory-label') || original.classList.contains('world-marker') ||
+      original.localName === 'text' && !!original.closest?.('.world-marker,.place-dot');
   }
   function setMotionVisibility(record, motion) {
     if (!['path', 'line', 'use'].includes(record.kind)) return false;
@@ -368,7 +381,8 @@
     const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' };
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
     let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
-    let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 };
+    let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }, projectionDirty = true;
+    const geographicBounds = new WeakMap();
     const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldInert = source.inert, oldAriaHidden = source.getAttribute('aria-hidden');
     const language = () => options.language?.() || document.documentElement.lang || 'en';
     const labels = { ru: ['Плоская карта', 'Глобус', 'Вращаемый исторический глобус'], en: ['Flat map', 'Globe', 'Rotatable historical globe'], ky: ['Жалпак карта', 'Глобус', 'Айлануучу тарыхый глобус'] };
@@ -430,6 +444,7 @@
       // none into the visible, independently interactive projected copy.
       const actionable = !inDefinition && actionOwner(original, source);
       clone.style.setProperty('pointer-events', inDefinition ? 'inherit' : actionable ? 'visiblePainted' : 'none', 'important');
+      if (usesGlobeLabelLayout(original)) clone.style.setProperty('display', 'inline', 'important');
       if (clone.localName === 'text') {
         const font = parseFloat(cs.fontSize) || 12, count = original.classList.contains('world-military-count');
         const maximum = width <= 560 && (original.classList.contains('world-territory-label') || original.closest('#empireLabelLayer')) ? 12 : 13;
@@ -673,6 +688,10 @@
     }
     function draw() {
       frame = 0; if (destroyed || state.mode !== 'globe') return;
+      // Tile arrivals change the imagery only. Re-projecting every border and
+      // laying out every label for each batch delays the next interaction.
+      if (!projectionDirty && !rebuilding) { drawEarth(rasterReady && (!!pointer || wheeling)); return; }
+      projectionDirty = false;
       const started = performance.now(), rect = surfaceRect(source.getBoundingClientRect(), host.getBoundingClientRect(), host.clientLeft, host.clientTop);
       const nextSurfaceKey = [rect.left, rect.top, rect.width, rect.height].join('|');
       if (nextSurfaceKey !== surfaceKey) {
@@ -692,12 +711,17 @@
       const projectBegan = performance.now();
       const circle = overlay.querySelector('#atlasGlobeHorizon circle'); if (circle) { circle.setAttribute('cx', width / 2); circle.setAttribute('cy', height / 2); circle.setAttribute('r', radius); }
       projectedPaths.use([width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|'));
-      let projectedCount = 0;
+      let projectedCount = 0, culledCount = 0;
       const motionTexture = rasterReady && (!!pointer || wheeling);
       for (const record of records) {
         const n = record.node;
         if (setMotionVisibility(record, motionTexture)) continue;
         if (record.kind === 'path') {
+          let bounds = geographicBounds.get(record.shape);
+          if (!bounds) { bounds = d3.geoBounds(record.shape); geographicBounds.set(record.shape, bounds); }
+          if (!shapeInView(bounds, [state.lon, state.lat], width, height, radius, d3.geoDistance)) {
+            if (n.getAttribute('d')) n.setAttribute('d', ''); culledCount++; continue;
+          }
           const tolerance = geometryTolerance(radius, record.original);
           let levels = simplified.get(record.shape); if (!levels) { levels = new Map(); simplified.set(record.shape, levels); }
           if (!levels.has(tolerance)) levels.set(tolerance, simplifyShape(record.shape, tolerance));
@@ -720,9 +744,10 @@
       stage.dataset.phase = 'done';
       stage.dataset.projectMs = (performance.now() - projectBegan).toFixed(1);
       stage.dataset.projectedPaths = projectedCount;
+      stage.dataset.culledPaths = culledCount;
       stage.dataset.cameraPresentation = motionTexture ? 'raster' : 'vector';
     }
-    function requestDraw() { if (!frame && !destroyed) frame = requestAnimationFrame(draw); }
+    function requestDraw(earthOnly = false) { if (!earthOnly) projectionDirty = true; if (!frame && !destroyed) frame = requestAnimationFrame(draw); }
     function scheduleRebuild() {
       clearHover();
       cancelRaster(); if (state.mode !== 'globe' || destroyed) return;
@@ -754,7 +779,7 @@
           if(destroyed||contextLost)return;
           gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,detailTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
           gl.uniform4fv(uniforms.detailBounds,bounds);gl.activeTexture(gl.TEXTURE0);credit.hidden=false;
-          stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw();
+          stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw(true);
         }});
         gl.activeTexture(gl.TEXTURE0);
         const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(); };
@@ -827,7 +852,7 @@
       if (overlay.hasPointerCapture(e.pointerId)) overlay.releasePointerCapture(e.pointerId);
       suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
       if (e.type === 'pointerup' && !old.moved) activate(old.original, e);
-      if (old.moved) { writeCamera(); scheduleRebuild(); options.onSave?.(); }
+      if (old.moved) { writeCamera(); options.onSave?.(); }
       requestDraw();
     }
     overlay.addEventListener('pointerdown', pointerDown); overlay.addEventListener('pointermove', pointerMove); overlay.addEventListener('pointerup', pointerUp); overlay.addEventListener('pointercancel', pointerUp);
@@ -842,7 +867,7 @@
       if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); state.zoom = clamp(state.zoom * (e.key === '-' ? .85 : 1.15), .7, 18); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); }
     });
     let wheelTimer;
-    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); scheduleRebuild(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;
@@ -869,5 +894,5 @@
       destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; source.inert = oldInert; if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, actionOwner, inverseClipShape } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, usesGlobeLabelLayout, setMotionVisibility, actionOwner, inverseClipShape, shapeInView } };
 })(globalThis);

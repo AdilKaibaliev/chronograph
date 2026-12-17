@@ -24,8 +24,8 @@ assert.equal(actionOwner({matches:()=>false,parentElement:root},root),null,'Deco
 // the visible territory, or the referenced geometry of an SVG use instance.
 const styleCode=renderer.slice(renderer.indexOf('function sourceStyle('),renderer.indexOf('function cloneTree('));
 for(const [interactive,definition,expected] of [[true,false,'visiblePainted'],[false,false,'none'],[false,true,'inherit']]){
- const values={},original={style:{},classList:{contains:()=>false},matches:s=>interactive&&s.includes('[role="button"]'),closest:()=>null,parentElement:root},clone={localName:'path',style:{setProperty(k,v){values[k]=v;}}};
- vm.runInNewContext(styleCode+'\nsourceStyle(original,clone,false,definition);',{original,clone,definition,source:root,actionOwner,getComputedStyle:()=>({getPropertyValue:()=> 'none'}),STYLE_PROPERTIES:['pointer-events'],copyCustomProperties(){},rewrite:v=>v,preserveDefinitionPaint(){}});
+ const values={},original={style:{},dataset:{},classList:{contains:()=>false},matches:s=>interactive&&s.includes('[role="button"]'),closest:()=>null,parentElement:root},clone={localName:'path',style:{setProperty(k,v){values[k]=v;}}};
+ vm.runInNewContext(styleCode+'\nsourceStyle(original,clone,false,definition);',{original,clone,definition,source:root,actionOwner,usesGlobeLabelLayout:c.ChronographGlobe._geometry.usesGlobeLabelLayout,getComputedStyle:()=>({getPropertyValue:()=> 'none'}),STYLE_PROPERTIES:['pointer-events'],copyCustomProperties(){},rewrite:v=>v,preserveDefinitionPaint(){}});
  assert.equal(values['pointer-events'],expected);
 }
 const activateCode=renderer.slice(renderer.indexOf('function activate('),renderer.indexOf('function pointerDown('));
@@ -52,17 +52,25 @@ for(const lon of [-180,-179,0,75,179,180])for(const lat of [-88,-42,0,42,88])for
  assert(p.bounds[1]>=-90&&p.bounds[1]+p.bounds[3]<=90);
 }
 const close=plan(view);assert(close.z>=5,'Regional zoom uses substantially more detail than a 2048px world image');
+const span=288/2**close.z,center=[(view.lon-close.bounds[0])/span*512,(close.bounds[1]+close.bounds[3]-view.lat)/span*512];
+const distance=t=>Math.hypot(t.x+256-center[0],t.y+256-center[1]);
+for(let i=1;i<close.tiles.length;i++)assert(distance(close.tiles[i-1])<=distance(close.tiles[i])+1e-8,'The viewed center loads before the edges');
 async function run(){
- let requested=0,inflight=0,maxInflight=0,uploads=0,closed=0,drawn=0;
- const tiles=create({maxEdge:4,fetch:async()=>{requested++;inflight++;maxInflight=Math.max(maxInflight,inflight);await new Promise(r=>setTimeout(r,5));inflight--;return{ok:true,blob:async()=>({})};},decode:async()=>({close(){closed++;}}),createCanvas:()=>({getContext:()=>({drawImage(){drawn++;}})}),upload(){uploads++;}});
+ let requested=0,inflight=0,maxInflight=0,uploads=0,closed=0,drawn=0,canvases=0;
+ const tiles=create({maxEdge:4,fetch:async()=>{requested++;inflight++;maxInflight=Math.max(maxInflight,inflight);await new Promise(r=>setTimeout(r,5));inflight--;return{ok:true,blob:async()=>({})};},decode:async()=>({close(){closed++;}}),createCanvas:()=>{canvases++;return{getContext:()=>({drawImage(){drawn++;}})};},upload(){uploads++;}});
  tiles.update({...view,zoom:1.45});await new Promise(r=>setTimeout(r,270));assert.equal(requested,0);
  tiles.update(view);tiles.update({...view,lon:76});tiles.update({...view,lon:77});await new Promise(r=>setTimeout(r,500));
  assert(requested>0&&uploads>0&&drawn>0);assert(maxInflight<=4);const count=requested;
  tiles.update({...view,lon:77,year:751});await new Promise(r=>setTimeout(r,280));assert.equal(requested,count,'Year changes do not reload physical terrain');
- tiles.pause();tiles.update({...view,lon:77});await new Promise(r=>setTimeout(r,300));assert.equal(requested,count,'A click or resumed camera reuses cached tiles');
+ const completedUploads=uploads;
+ tiles.pause();tiles.update({...view,lon:77});await new Promise(r=>setTimeout(r,350));assert.equal(requested,count,'A click or resumed camera reuses cached tiles');assert.equal(uploads,completedUploads,'An unchanged view does not upload the same texture again');assert.equal(canvases,1,'Reuse a single bounded staging bitmap');
  tiles.destroy();assert(closed>0);assert.equal(tiles.stats().cached,0);
  let errors=0,painted=0;
  const fallback=create({fetch:async()=>{errors++;throw Error('offline');},upload(){painted++;}});fallback.update(view);await new Promise(r=>setTimeout(r,400));assert(errors>0);assert.equal(painted,0,'Unavailable imagery leaves the base texture intact');fallback.destroy();
+ const pending=[];let obsolete=0;
+ const moving=create({fetch:(url,{signal})=>new Promise((resolve,reject)=>{pending.push(url);signal.addEventListener('abort',()=>{obsolete++;reject(Error('cancelled'));},{once:true});}),upload(){throw Error('Unfinished tiles must not paint');}});
+ moving.update(view);await new Promise(r=>setTimeout(r,270));assert.equal(pending.length,4);
+ moving.update({...view,lon:-75,lat:-42});await new Promise(r=>setTimeout(r,270));assert.equal(obsolete,4,'Abandoned tiles release the four download slots');assert.equal(pending.length,8,'The new visible region starts without waiting for old timeouts');moving.destroy();
  console.log('PASS globe territory activation, drag cancellation, NASA detail bounds, concurrency, cache and offline fallback');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

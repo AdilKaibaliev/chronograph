@@ -42,7 +42,7 @@ ctx.updateAtlasPlaceLabels=()=>{};ctx.worldState.selected='';
 // campaign inventory tests and the browser interaction review.
 ctx.renderMilitaryMarkers=()=>{};
 const runtime=fs.readFileSync(require('node:path').join(__dirname,'runtime.js'),'utf8');
-vm.runInContext(runtime.slice(runtime.indexOf('function updateWorldMarkerScale(){'),runtime.indexOf('function renderWorldSources(){')),ctx);
+vm.runInContext(runtime.slice(runtime.indexOf("let worldGlobeLayoutKey='';"),runtime.indexOf('function renderWorldSources(){')),ctx);
 ctx.updateWorldMarkerScale();assert.equal(named.style.display,'','Named destination must remain visible beside an unlabelled event marker');
 for(const scale of [4.2,6,1]){
  ctx.mapState={scale,tx:0,ty:0};assert.doesNotThrow(()=>ctx.updateWorldMarkerScale());

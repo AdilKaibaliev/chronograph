@@ -352,7 +352,10 @@ function renderWorldMap(){
  }
  updateWorldMarkerScale();
 }
+let worldGlobeLayoutKey='';
+function globeLayoutKey(){return [mapState.scale,svg.clientWidth,svg.clientHeight].join('|');}
 function updateWorldMarkerScale(){
+ worldGlobeLayoutKey=globeLayoutKey();
  const metrics=worldLabelMetrics(),{ratio,scale,detail,width:mapWidth,height:mapHeight}=metrics;
  renderMilitaryMarkers(metrics);
  // The legacy city and campaign layers use SVG circles directly in the
@@ -451,7 +454,14 @@ let worldLabelFrame=0;
 function scheduleWorldLabels(){if(!worldLabelFrame)worldLabelFrame=requestAnimationFrame(()=>{worldLabelFrame=0;updateWorldMarkerScale();});}
 // A viewport transform must receive its inverse label scale before paint.
 // Scheduling a second animation frame showed oversized labels during large zooms.
-function updateWorldLabelsBeforePaint(){if(worldLabelFrame){cancelAnimationFrame(worldLabelFrame);worldLabelFrame=0;}updateWorldMarkerScale();}
+function updateWorldLabelsBeforePaint(){
+ if(worldLabelFrame){cancelAnimationFrame(worldLabelFrame);worldLabelFrame=0;}
+ // Rotation does not change marker spacing or screen-sized glyphs. The globe
+ // positions and declutters its own labels; rebuilding hidden flat-map event
+ // nodes here invalidates the entire spherical map after every drag.
+ if(svg.parentElement?.classList.contains('globe-active')&&worldGlobeLayoutKey===globeLayoutKey())return;
+ updateWorldMarkerScale();
+}
 new MutationObserver(updateWorldLabelsBeforePaint).observe(viewport,{attributes:true,attributeFilter:['transform']});
 new ResizeObserver(scheduleWorldLabels).observe(svg);
 const worldComparisonLayout=()=>{document.body.classList.toggle('world-comparison',!$('panel-compare').hidden);updateWorldCaption();};
