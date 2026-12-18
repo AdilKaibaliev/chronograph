@@ -96,7 +96,7 @@
      status=el;watch(el,{attributes:true,attributeFilter:['hidden','disabled'],childList:true},sync);sync();
    }
    function keys(e){
-     if(e.target===enter||e.target===turn||e.target===again)return;
+     if(e.target===enter||e.target===turn||e.target===again||e.target?.closest?.('#atlasClock'))return;
      if(e.target===canvas){
        const d={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,9],ArrowDown:[0,-9]}[e.key];
        if(d){lon+=d[0];lat=clamp(lat+d[1],-120,120);}

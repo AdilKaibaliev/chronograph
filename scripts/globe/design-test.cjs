@@ -165,6 +165,7 @@ const splash = manifest.assets.filter(asset => /^\/assets\/atlas-splash\.[^.]+\.
 const textures = manifest.assets.filter(asset => /^\/assets\/earth-blue-marble\.[^.]+\.jpg$/.test(asset.url));
 assert.equal(splash.length, 1, 'One interactive splash');
 require('./splash-test.cjs')(read('public' + splash[0].url));
+require('./clock-test.cjs')().catch(err=>{console.error(err);process.exitCode=1});
 const globeScript = read('scripts/globe/renderer.js');
 const lightSurvey = vm.runInNewContext(globeScript.slice(globeScript.indexOf('function lightSurvey('),globeScript.indexOf('function mount(options'))+';lightSurvey');
 for (const [year,snapshot] of [[-350000,0],[610,0],[2011,0],[2012,2012],[2015,2012],[2016,2016],[2026,2016]]) {

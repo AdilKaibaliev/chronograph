@@ -21,8 +21,10 @@ const photos={earth:earthTexture};
 for(const name of [...introTextures,'lights-2012','lights-2016'])photos[name]=asset(name,fs.readFileSync(path.join(root,'assets/globe/'+name+'.jpg')),'jpg');
 for(const name of ['earth','lights-2012','lights-2016'])html=html.replaceAll("'assets/globe/"+name+".jpg'",JSON.stringify(photos[name]));
 const introSource=name=>fs.readFileSync(path.join(root,'scripts/globe',name),'utf8').replace(/\/assets\/globe\/([\w-]+)\.jpg/g,(_,key)=>{assert(photos[key],'Unknown intro texture '+key);return photos[key];});
-const splashScript=asset('atlas-splash',introSource('splash.js'));
-const splashStyle=asset('atlas-splash',introSource('splash.css'),'css');
+const clockTrack=asset('echo-clock',fs.readFileSync(path.join(root,'assets/globe/echo-clock.mp3')),'mp3');
+const clockScript=introSource('clock.js').replace('/assets/globe/echo-clock.mp3',clockTrack);
+const splashScript=asset('atlas-splash',introSource('splash.js')+'\n'+clockScript);
+const splashStyle=asset('atlas-splash',introSource('splash.css')+'\n'+introSource('clock.css'),'css');
 write('assets/globe/sky-sources.json',fs.readFileSync(path.join(root,'assets/globe/sky-sources.json')));
 write('assets/globe/earth-source.json',fs.readFileSync(path.join(root,'assets/globe/earth-source.json')));
 for(const license of ['d3-array-LICENSE.txt','d3-geo-LICENSE.txt','d3-geo-provenance.json'])write('assets/globe/'+license,fs.readFileSync(path.join(root,'assets/globe',license)));
@@ -37,11 +39,13 @@ const verification=JSON.parse(fs.readFileSync(path.join(__dirname,'verification.
 const verificationTags=Object.entries(verification).map(([name,value])=>'<meta name="'+esc(name)+'" content="'+esc(value)+'">').join('');
 const releaseVersion=html.match(/<meta name="chronograph-version" content="(\d+\.\d+\.\d+)">/)[1];
 const c=JSON.parse(html.match(/const WORLD_HISTORY=([^\n]+);/)[1]);
+// Keep medium-sized JSON catalogues in the same lossless compressed bundle as
+// large ones. This leaves room for the optional audio within the startup budget.
 const originals={},pack=require('./geometry-pack.cjs')(asset),runtimeAssets=[];let assignments=['window.CHRONOGRAPH_DATA={};'],bytes=32,parts=[];
 function add(s){if(bytes+Buffer.byteLength(s)>900000&&assignments.length){parts.push(assignments.join('\n'));assignments=[];bytes=0;}assignments.push(s);bytes+=Buffer.byteLength(s);}
 function split(target,value){const json=JSON.stringify(value);if(Buffer.byteLength(json)<880000){add(target+'='+json+';');return;}add(target+'='+(Array.isArray(value)?'[]':'{}')+';');for(const [k,v]of Object.entries(value))split(target+'['+JSON.stringify(k)+']',v);}
 html=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/g,(_,script)=>{
- script=script.replace(/^const ([A-Z][A-Z_]+)=(.+);$/gm,(line,key,json)=>{if(Buffer.byteLength(line)<100000)return line;let value;try{value=JSON.parse(json);}catch{return line;}originals[key]=json;split('window.CHRONOGRAPH_DATA.'+key,pack.prepare(key,value));return 'const '+key+'=window.CHRONOGRAPH_DATA.'+key+';';});
+ script=script.replace(/^const ([A-Z][A-Z_]+)=(.+);$/gm,(line,key,json)=>{if(Buffer.byteLength(line)<9000)return line;let value;try{value=JSON.parse(json);}catch{return line;}originals[key]=json;split('window.CHRONOGRAPH_DATA.'+key,pack.prepare(key,value));return 'const '+key+'=window.CHRONOGRAPH_DATA.'+key+';';});
  script=script.replace('function renderYear(y){','function renderYear(y){\n if(window.CHRONOGRAPH_LOADER&&!window.CHRONOGRAPH_LOADER.show(y,renderYear))return;');
  const p=asset('atlas-script',script);runtimeAssets.push(p);return '<!--atlas-runtime-->';
 });
@@ -119,7 +123,7 @@ for(const r of c.regions){
  }
 }
 html=html.replace(/<title>[\s\S]*?<\/title>/,meta('en',copy.en.title,copy.en.description,'/',{en:'/'},'WebPage'));
-html=html.replace('<div class="brand">','<a class="brand" id="atlasGuideLink" href="/en/guide" aria-label="About Chronograph Atlas">').replace(/(<div class="brand-sub"[^>]*>[^<]*<\/div><\/div>\s*)<\/div>/,'$1</a>');
+html=html.replace('<div class="brand">','<div class="atlas-brand-group"><a class="brand" id="atlasGuideLink" href="/en/guide" aria-label="About Chronograph Atlas">').replace(/(<div class="brand-sub"[^>]*>[^<]*<\/div><\/div>\s*)<\/div>/,'$1</a></div>');
 html=html.replace('</head>','<style>.brand{text-decoration:none;color:inherit}.brand:focus-visible{outline:2px solid #c5a76c;outline-offset:4px}</style></head>');
 html=html.replace('<body>','<body><noscript><section style="padding:24px;background:#1e1c17;color:#eee"><h1>Chronograph Atlas</h1><p>Explore world history from 350,000 BCE to 2026 CE. Enable JavaScript for the interactive map or read our historical guides.</p><nav>'+nav('en')+'</nav><p><a href="/en/history/ancient">Ancient world · 350,000 BCE–610 CE</a></p></section></noscript>');
 write('index.html',html);assert(Buffer.byteLength(html)<1000000,'Atlas HTML must stay below crawler limits');
@@ -130,6 +134,6 @@ write('robots.txt','User-agent: *\nAllow: /\n\nSitemap: '+origin+'/sitemap.xml\n
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>');
 write('404.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found — Chronograph Atlas</title></head><body><h1>Page not found</h1><p><a href="/">Open the atlas</a> · <a href="/en/guide">Read the guide</a></p></body></html>');
 write('social-card.png',Buffer.from(fs.readFileSync(path.join(__dirname,'social-card.base64'),'utf8').trim(),'base64'));
-const manifest={version:releaseVersion,sourceSha256:hash(fs.readFileSync(path.join(root,'index.html'))),htmlSha256:hash(html),htmlBytes:Buffer.byteLength(html),assets,urls,indexNowKey:key,dataRoundTrip:true,geometry:geometryManifest,runtimes:runtimeAssets,startupAssets:[...startup,loader,...runtimeAssets,...atlasStyles,splashScript,splashStyle,earthTexture,...introTextures.map(n=>photos[n])]};
+const manifest={version:releaseVersion,sourceSha256:hash(fs.readFileSync(path.join(root,'index.html'))),htmlSha256:hash(html),htmlBytes:Buffer.byteLength(html),assets,urls,indexNowKey:key,dataRoundTrip:true,geometry:geometryManifest,runtimes:runtimeAssets,startupAssets:[...startup,loader,...runtimeAssets,...atlasStyles,splashScript,splashStyle,earthTexture,clockTrack,...introTextures.map(n=>photos[n])]};
 fs.writeFileSync(path.join(root,'verification-seo-build.json'),JSON.stringify(manifest,null,2));
 console.log(JSON.stringify({pass:true,htmlBytes:manifest.htmlBytes,pages:urls.length,assets:assets.length,largestAsset:Math.max(...assets.map(a=>a.bytes)),dataRoundTrip:true}));
