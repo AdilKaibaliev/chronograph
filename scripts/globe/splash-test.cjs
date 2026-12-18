@@ -7,7 +7,7 @@ const vm = require('node:vm');
 module.exports = function verifySplash(script) {
   function boot(software = false) {
     let now = 0, writes = 0, removals = 0, nextId = 0, inserted = false;
-    const observers = [], images = [], timers = new Map(), frames = new Map(), draws = [];
+    const observers = [], images = [], uploads=[], timers = new Map(), frames = new Map(), draws = [];
     function element() {
       const attrs = new Map(), listeners = new Map();
       let text = '', html = '', lang = '';
@@ -24,10 +24,10 @@ module.exports = function verifySplash(script) {
         fire(type,e={}) { listeners.get(type)?.(e); },click(){this.fire('click');},
         setPointerCapture(id) { this.captured = id; },
         getContext: type => software && type === '2d' ? {
-          setTransform(){},clearRect(){},beginPath(){},arc(){},fill(){},ellipse(){},stroke(){},
-          getImageData(){return {data:new Uint8Array(8)};},
+          setTransform(){},clearRect(){},fillRect(){},save(){},restore(){},rotate(){},translate(){},
+          getImageData(){return {data:new Uint8Array([0,0,0,255,230,130,70,255])};},
           createImageData(w,h){return {data:new Uint8Array(4*w*h)};},
-          putImageData(){},drawImage(...args){if(args.length===5)draws.push(args.slice(1));}
+          putImageData(buf){uploads.push(buf.data.slice());},drawImage(...args){if(args.length===5)draws.push(args.slice(1));}
         } : null,
         contains:()=>false,focus(){},cloneNode:element,replaceWith(fresh){nodes.set('.cs-sphere',fresh);},
         remove(){removals++;}
@@ -35,9 +35,9 @@ module.exports = function verifySplash(script) {
     }
     const root=element(), body=element(), documentElement=element(), status=element(), app=element();
     status.hidden=true; documentElement.lang='en';
-    const names=['.cs-sphere','.cs-stars','.cs-status span','.cs-retry','.cs-motion','.cs-motion path','.cs-progress','.cs-progress-fill','.cs-timer','.cs-skip'];
+    const names=['.cs-sphere','.cs-status span','.cs-retry','.cs-motion','.cs-motion path','.cs-enter'];
     const nodes=new Map(names.map(name=>[name,element()]));
-    const copies=['brand','subtitle','skip','heading','drag','retry'].map(copy=>Object.assign(element(),{dataset:{copy}}));
+    const copies=['brand','subtitle','enter','heading','drag','retry'].map(copy=>Object.assign(element(),{dataset:{copy}}));
     Object.defineProperty(root,'innerHTML',{set(content){
       assert.equal(root.dataset.localeOwned,'true','Exclude splash from automatic translation before insertion');
       for(const node of copies)assert(content.includes('data-copy="'+node.dataset.copy+'"'));
@@ -82,8 +82,9 @@ module.exports = function verifySplash(script) {
       const n=writes;observer(documentElement).callback([]);assert.equal(writes,n);
     }
     assert(inserted && app.inert && root.dataset.splash==='earth');
-    assert.equal(images.length,4);
-    return {document,documentElement,body,root,app,nodes,copies,observer,advance,images,draws,closed,status,writes:()=>writes};
+    assert.equal(images.length,5);
+    assert.equal(timers.size,0,'The intro has no automatic dismissal');
+    return {document,documentElement,body,root,app,nodes,copies,observer,advance,images,draws,uploads,closed,status,writes:()=>writes};
   }
   const one=boot();
   one.images[0].onload();
@@ -95,41 +96,65 @@ module.exports = function verifySplash(script) {
     one.documentElement.lang=lang;
     language.callback([]);
     assert.equal(one.root.lang,lang);
+    assert.equal(one.copies.find(n=>n.dataset.copy==='enter').textContent,({en:'Open atlas',ru:'Открыть атлас',ky:'Атласты ачуу'})[lang]);
     assert(heading.innerHTML.includes(title));
     const n=one.writes();
     for(let i=0;i<100;i++)language.callback([]);
     assert.equal(one.writes(),n,'Repeated language notifications must not cause DOM writes');
   }
   one.body.dataset.atlasReady='true';one.observer(one.body).callback([]);
-  one.advance(14999);assert(one.app.inert);assert.equal(one.nodes.get('.cs-timer').textContent,'0:01');
-  one.advance(15000);one.closed();
+  for(const t of [15000,60000,3600000]){one.advance(t);assert(one.app.inert,'Loading and elapsed time never open the atlas');}
+  one.nodes.get('.cs-enter').click();one.closed();
   const early=boot();
-  early.nodes.get('.cs-skip').click();early.advance(15000);early.closed();
-  assert.equal(early.body.dataset.atlasReady,undefined,'Skip must never pretend map data is ready');
+  early.nodes.get('.cs-enter').click();early.advance(15000);early.closed();
+  assert.equal(early.body.dataset.atlasReady,undefined,'Entering early must never pretend map data is ready');
   const failed=boot();
   let retries=0;failed.status.hidden=false;failed.status.addEventListener('click',()=>retries++);
   failed.observer(failed.status).callback([]);
   assert(!failed.nodes.get('.cs-retry').hidden);
   failed.nodes.get('.cs-retry').click();assert.equal(retries,1);
-  failed.document.fire('keydown',{key:'Escape',preventDefault(){},stopPropagation(){}});failed.closed();
+  failed.nodes.get('.cs-enter').click();failed.closed();
   const cpu=boot(true);
   cpu.images.forEach(img=>img.onload());
   cpu.advance(1);assert.equal(cpu.root.dataset.earthReady,'true');
   const moon=cpu.draws.find(args=>args[2]<25);
   cpu.advance(900);assert(moon&&cpu.draws.some(args=>args[2]<25&&args[0]!==moon[0]),'Moon changes position');
+  cpu.nodes.get('.cs-motion').click();cpu.advance(910);
+  const idle=cpu.uploads.length;cpu.advance(924);assert.equal(cpu.uploads.length,idle,'Pause stops painting');
   const globe=cpu.nodes.get('.cs-sphere');
   for(const pointerType of ['touch','mouse']){
-    const prev=cpu.root.dataset.longitude;
+    const prev=cpu.uploads.at(-1);
     const e={pointerType,button:0,pointerId:7,clientX:40,clientY:26};
     globe.fire('pointerdown',e);assert.equal(globe.captured,7);
     globe.fire('pointermove',{...e,clientX:67});
     cpu.advance(pointerType==='touch'?950:1000);
-    assert.notEqual(cpu.root.dataset.longitude,prev,'Rotate with '+pointerType);
+    assert.notDeepEqual(cpu.uploads.at(-1),prev,'Rotate with '+pointerType);
     globe.fire('pointerup',e);
   }
   cpu.document.hidden=true;
   cpu.document.fire('visibilitychange');
-  cpu.advance(15000);cpu.closed();
-  return {locales:3,repeatedLanguageNotifications:300,webglFallback:true,observersReleased:true,duration:15000,skip:true,escape:true,orbit:true,touch:true};
+  cpu.advance(15000);assert(cpu.app.inert);cpu.nodes.get('.cs-enter').click();cpu.closed();
+  assert(!/cs-progress|cs-timer|cs-skip|setTimeout\s*\(|\.ellipse\(|\bgraticule\b/.test(script));
+  const start=script.indexOf('const dot='),end=script.indexOf('function makeSky(');
+  const {moonAt,viewAt}=vm.runInNewContext('const rad=Math.PI/180,TAU=Math.PI*2,clamp=(x,l,h)=>Math.min(h,Math.max(l,x));'+script.slice(start,end)+';({moonAt,viewAt})');
+  // Independent DE441 control points at 02:00, 03:00 and the following 01:00 TDB.
+  for(const [h,x,y,z,tol] of [[1,-30355.658974,-351242.648894,-191958.658031,1],[2,-26851.664512,-351379.345418,-191955.737219,1],[24,50264.126373,-347090.451800,-187921.714610,100]]){
+    const p=moonAt(3600*h);
+    assert(Math.hypot(p[0]-x,p[1]-y,p[2]-z)<tol,'DE441 lunar position at +'+h+'h');
+  }
+  let last=null;
+  for(let seconds=0;seconds<=54000;seconds+=60){
+    const v=viewAt(seconds,0,0);
+    assert(Math.abs(Math.hypot(...v.sun)-1)<1e-6);
+    assert(v.mr>.12&&v.mr<.18);
+    assert(Math.hypot(v.mx,v.my)>1+v.mr,'Moon outside the limb in the automatic shot');
+    if(last)assert(Math.hypot(v.mx-last.mx,v.my-last.my)<.008);
+    last=v;
+  }
+  const init=viewAt(0,0,0),later=viewAt(5400,0,0),manual=viewAt(5400,60,20);
+  assert.notDeepEqual(init.eye,later.eye,'The sky moves with the observer');
+  assert.notDeepEqual(later.eye,manual.eye,'Manual camera parallax');
+  assert(Math.abs(init.lon-later.lon)>.35&&Math.abs(init.lon-later.lon)<.42,'Eastward Earth rotation');
+  return {locales:3,repeatedLanguageNotifications:300,webglFallback:true,observersReleased:true,manualEntryOnly:true,de441:true,orbit:true,touch:true};
 };
 if(require.main===module)console.log(JSON.stringify({pass:true,...module.exports(fs.readFileSync(path.join(__dirname,'splash.js'),'utf8'))}));

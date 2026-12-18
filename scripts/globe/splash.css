@@ -7,14 +7,8 @@
 }
 #atlasBootScreen *{box-sizing:border-box}
 #atlasBootScreen [hidden]{display:none!important}
-#atlasBootScreen .cs-sky,#atlasBootScreen .cs-stars,#atlasBootScreen .cs-sky:after{position:absolute;inset:0;pointer-events:none}
-#atlasBootScreen .cs-sky{overflow:hidden}
-#atlasBootScreen .cs-sky:before{content:"";position:absolute;left:58%;top:21%;width:max(165vw,213vh);aspect-ratio:2;
- background:url('/assets/globe/milky-way.jpg') center/100% 100%;transform:translate(-75%,-60%) rotate(-114deg);transform-origin:75% 60%;
- mix-blend-mode:screen;filter:contrast(1.3) saturate(.76);opacity:.8;
- mask-image:radial-gradient(ellipse 37% 57% at 75% 59%,#000 4%,#000a 45%,transparent 71%)}
-#atlasBootScreen .cs-stars{height:100%;width:100%}
-#atlasBootScreen .cs-sky:after{content:"";background:linear-gradient(97deg,#010409ae,#0104085c 30%,transparent 54%),linear-gradient(0deg,#010306d4,transparent 26%,transparent 86%,#0005)}
+#atlasBootScreen .cs-sky{position:absolute;inset:0;background:radial-gradient(ellipse at 63% 36%,#0c1930,transparent 65%);pointer-events:none}
+#atlasBootScreen[data-splash=earth]:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#01050bd9 0%,#01040a77 29%,transparent 53%),linear-gradient(0deg,#01040888,transparent 22%)}
 #atlasBootScreen .cs-header{position:absolute;z-index:3;top:max(var(--top),env(safe-area-inset-top));left:var(--left);right:var(--left);display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
 #atlasBootScreen .cs-brand{display:flex;gap:clamp(7px,.85vw,20px);align-items:center;color:var(--gold);font:400 clamp(18px,2vw,36px)/1.05 Georgia,serif;letter-spacing:.14em;text-shadow:0 1px 6px #000}
 #atlasBootScreen .cs-brand img{width:clamp(42px,4.9vw,88px);height:auto;margin:0}
@@ -22,24 +16,23 @@
 #atlasBootScreen button{font:500 clamp(13px,1.12vw,18px)/1.15 system-ui,sans-serif;min-height:44px;padding:10px 21px;display:inline-flex;align-items:center;justify-content:center;gap:.8em;pointer-events:auto;cursor:pointer;color:#f6e4bf;background:#080e18ab;border:1px solid #d3b67db8;border-radius:30px;transition:background .16s,color .16s;white-space:nowrap}
 #atlasBootScreen button:hover{color:#fff6df;border-color:var(--gold);background:#302a20}
 #atlasBootScreen :focus-visible{outline:2px solid #ffe1a8;outline-offset:4px}
-#atlasBootScreen .cs-skip svg{width:21px;height:15px}
-#atlasBootScreen .cs-copy{position:absolute;left:var(--left);width:38%;top:49%;transform:translateY(-40%);pointer-events:none;z-index:2}
+#atlasBootScreen .cs-copy{position:absolute;left:var(--left);width:39.5%;top:49%;transform:translateY(-43%);pointer-events:none;z-index:2}
 #atlasBootScreen h1{margin:0;padding:0;font:400 min(5.05vw,11.2vh)/1.06 Georgia,'Times New Roman',serif;color:#fcf6e9;text-shadow:0 3px 18px #010306;letter-spacing:-.03em;white-space:nowrap}
 #atlasBootScreen:lang(en) h1{font-size:min(4.12vw,10vh)}
 #atlasBootScreen:lang(ky) h1{font-size:min(4.32vw,10vh)}
-#atlasBootScreen .cs-controls{margin-top:clamp(23px,6.2vh,76px);width:95%}
-#atlasBootScreen .cs-progress{width:100%;height:3px;border-radius:2px;overflow:hidden;background:#dbc89c47}
-#atlasBootScreen .cs-progress-fill{display:block;width:100%;height:100%;background:linear-gradient(90deg,#c0944f,#ffdf9c);transform-origin:left;transform:scaleX(0)}
-#atlasBootScreen .cs-meta{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:clamp(12px,2.8vh,30px)}
-#atlasBootScreen .cs-drag{display:flex;align-items:center;gap:.72em;color:#e7e9e9;font-size:clamp(13px,1.24vw,20px)}
-#atlasBootScreen .cs-drag svg{flex:none;width:2em;height:2em}
-#atlasBootScreen .cs-timer{font-size:clamp(12px,1.04vw,16px);color:#e6cf9e;font-variant-numeric:tabular-nums;white-space:nowrap}
-#atlasBootScreen .cs-sphere{position:absolute;inset:0 0 0 auto;width:59%;height:100%;touch-action:none;cursor:grab;display:block}
+#atlasBootScreen .cs-controls{margin-top:clamp(28px,6.7vh,78px);display:flex;align-items:center;gap:clamp(18px,2.4vw,52px)}
+#atlasBootScreen .cs-enter{border-radius:6px;min-height:clamp(50px,4.3vw,69px);padding:12px clamp(20px,1.95vw,38px);gap:clamp(14px,1.55vw,36px);border:1px solid #f5db9a;background:linear-gradient(115deg,#f3ddb0,#d9b16e);color:#201a11;box-shadow:0 8px 28px #0005,inset 0 1px #fff3;font:600 clamp(14px,1.24vw,21px)/1.2 system-ui,sans-serif}
+#atlasBootScreen .cs-enter:hover{background:#ffe5ab;color:#130e07;box-shadow:0 0 26px #edd09129}
+#atlasBootScreen .cs-enter:active{background:#cfa65e}
+#atlasBootScreen .cs-enter svg{width:1.55em;height:1.1em}
+#atlasBootScreen .cs-drag{display:flex;align-items:center;gap:.56em;color:#d7dbdf;font-size:clamp(12px,1.04vw,18px);text-shadow:0 1px 4px #010205}
+#atlasBootScreen .cs-drag svg{flex:none;width:1.75em;height:1.75em}
+#atlasBootScreen .cs-sphere{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #atlasBootScreen .cs-sphere:active{cursor:grabbing}
 #atlasBootScreen .cs-sphere:focus-visible{outline-offset:-6px;border-radius:16px}
 #atlasBootScreen .cs-placeholder{position:absolute;right:29.5%;top:50%;transform:translate(50%,-50%);width:min(36vw,75vh);aspect-ratio:1;pointer-events:none;background:#061323 url('/assets/globe/earth.jpg') 72% center/auto 100%;border-radius:50%;box-shadow:inset 4vw -2vw 5vw 1vw #000b,0 0 18px #356eab96}
 #atlasBootScreen[data-earth-ready=true] .cs-placeholder{display:none}
-#atlasBootScreen .cs-foot{position:absolute;left:var(--left);right:var(--left);bottom:max(4.8vh,env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;pointer-events:none}
+#atlasBootScreen .cs-foot{position:absolute;z-index:3;left:var(--left);right:var(--left);bottom:max(4.8vh,env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;pointer-events:none}
 #atlasBootScreen .cs-motion{width:44px;padding:0;min-height:44px;border-color:#d4c29877}
 #atlasBootScreen .cs-motion svg{width:15px;height:15px}
 #atlasBootScreen .cs-credits{color:#c2c9d0;font-size:clamp(10px,.85vw,13px);text-shadow:0 1px 5px #000}
@@ -54,17 +47,16 @@
  #atlasBootScreen .cs-brand{font-size:clamp(14px,3.9vw,24px)}
  #atlasBootScreen .cs-brand img{width:clamp(32px,9vw,56px)}
  #atlasBootScreen .cs-brand small{font-size:clamp(9px,2.55vw,15px)}
- #atlasBootScreen .cs-skip{font-size:clamp(12px,3vw,15px);padding:8px 14px;gap:.5em}
  #atlasBootScreen .cs-copy{inset:15% var(--left) 10.8%;width:auto;transform:none}
  #atlasBootScreen h1{font-size:min(9.35vw,6.5dvh)}
  #atlasBootScreen:lang(en) h1,#atlasBootScreen:lang(ky) h1{font-size:min(8vw,6dvh)}
- #atlasBootScreen .cs-sphere{top:28%;width:100%;height:51.5%}
  #atlasBootScreen .cs-placeholder{top:54%;right:50%;width:min(61vw,39dvh)}
- #atlasBootScreen .cs-controls{position:absolute;left:0;bottom:0;margin:0;width:100%}
- #atlasBootScreen .cs-meta{margin-top:1.5dvh}
+ #atlasBootScreen[data-splash=earth]:after{background:linear-gradient(180deg,#0008,transparent 27%,transparent 73%,#0009)}
+ #atlasBootScreen .cs-controls{position:absolute;left:0;bottom:0;margin:0;width:100%;justify-content:center;gap:clamp(8px,4vw,26px)}
+ #atlasBootScreen .cs-enter{min-height:48px;font-size:clamp(13px,3.6vw,18px);padding:11px clamp(13px,4vw,24px);gap:12px}
+ #atlasBootScreen .cs-drag{font-size:clamp(11px,3.1vw,16px);line-height:1.25;max-width:36vw}
+ #atlasBootScreen .cs-drag svg{width:1.5em;height:1.5em}
  #atlasBootScreen .cs-foot{bottom:max(1.65dvh,env(safe-area-inset-bottom));gap:9px}
- #atlasBootScreen .cs-sky:before{top:35%;left:77%;width:246vw}
- #atlasBootScreen .cs-sky:after{background:linear-gradient(180deg,#0003,transparent 50%,#000b)}
  #atlasBootScreen .cs-credits{font-size:10px}
  #atlasBootScreen[data-state=error] .cs-foot{font-size:12px}
  #atlasBootScreen[data-state=error] .cs-motion{display:none}
@@ -74,14 +66,19 @@
  #atlasBootScreen .cs-brand img{width:36px}
  #atlasBootScreen .cs-brand{font-size:15px}
  #atlasBootScreen .cs-brand small{font-size:10px}
- #atlasBootScreen .cs-skip{min-height:36px;font-size:12px;padding:6px 14px}
- #atlasBootScreen .cs-controls{margin-top:5.5vh;width:96%}
+ #atlasBootScreen .cs-controls{margin-top:5.5vh;gap:14px}
+ #atlasBootScreen .cs-enter{font-size:13px;min-height:44px;padding:8px 16px}
  #atlasBootScreen .cs-copy{top:46%;width:39%}
  #atlasBootScreen .cs-drag{font-size:11px;gap:6px}
- #atlasBootScreen .cs-timer{font-size:11px}
- #atlasBootScreen .cs-meta{gap:5px;margin-top:8px}
  #atlasBootScreen .cs-foot{bottom:3vh;gap:8px}
  #atlasBootScreen .cs-credits{font-size:9px}
 }
-@media(max-width:360px){#atlasBootScreen .cs-skip{padding:7px 11px}#atlasBootScreen .cs-skip svg{width:16px}}
+@media (max-width:540px) and (max-aspect-ratio:1/1) {
+ #atlasBootScreen .cs-copy{top:16%;bottom:11.9%}
+ #atlasBootScreen .cs-controls{justify-content:flex-start}
+}
+@media (min-aspect-ratio:1/1) and (max-width:680px){
+ #atlasBootScreen .cs-drag{display:none}
+ #atlasBootScreen .cs-copy{width:49%}
+}
 @media(prefers-reduced-motion:reduce){#atlasBootScreen button{transition:none}}
