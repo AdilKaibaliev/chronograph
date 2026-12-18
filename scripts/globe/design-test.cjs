@@ -16,15 +16,18 @@ const html = read('index.html');
 // EMPIRES and its redundant geometry-frame index were reviewed on 2026-12-17:
 // state-card-review-test.cjs verifies dated text and unchanged annual geometry;
 // the bibliography and correction scope are in research/state-card-review-2026-12-17.md.
+// The later Kyrgyz chronology review changes just two profiles, their compiled
+// map frames and the study view. See research/kyrgyz-khaganate-phases.md and
+// scripts/world/kyrgyz-test.cjs for control points, continuity and coverage.
 // Interface translations are intentionally excluded so new controls may evolve.
 const preserved = {
   MODERN_COUNTRIES: '2e23ca6ebc8eb8229725db6b01b476e98ddfb95587fc0fdf5bd268794f0951af',
-  EMPIRES: '44c0ee18043dfacd422e8f0c0ffc243067e4f0dfc2d8ba06a697913bb02a06e1',
+  EMPIRES: '56c3515753241ea26a1d64c691aa2a9ac3c2ebfdfb2f8d15225307948db70fc4',
   KYRGYZ_STAGES: 'c18ab633dc249f9cfa0d6d0005a714ab82ba34967c4421501cc3d05f05e7f7f0',
   KYRGYZ_MIGRATION_NOTE: 'b19db9e168f645644b1c761b473dc8bd1f453577b1fb7ec7401e1491661a4d8d',
   KYRGYZ_DEVELOPMENT: '299d33c71e29dc8fdbcf9dd9a5fdf3259e3390a24c12beeb49b787e56ee7a85b',
   MONGOL_REALM: '32dbc9401791cf109f5bb33c1be4584830ab3437da922767f0eef7d488738a32',
-  LEGACY_CARTOGRAPHY: '5ec3d9eb7c594f38d80cebd73fdab89b3f798d64d859f2a325431b177f48dc44',
+  LEGACY_CARTOGRAPHY: '90a6f0819e1fd7fe268183518e83c075955969b2273db2a55005a99d132caaa2',
   EVENTS: '0f9960cf97ec3a3a9207fa8ed7c10a305fcfba47e9f841187a2752383deadd35',
   PEOPLE: '7a97625687cbce319271aeadb4b27998e2cc9bd9ac0bcd8d1aa36df36eee91a4',
   PLACES: '198366f80c66384b8fbf900349e0841f8534e825f97e55f478298e9d0de31920',
@@ -49,7 +52,7 @@ const preserved = {
   ANCIENT_PALEOGUIDE: '4e37cd1a8a7bb4d0550da07eb5b59e30791b2b8abe5abe46cc019eea39a4643a',
   KYRGYZ_STUDY: '4ddaa43a5ade7a0f174585c0079eca26c8bf5e1d0d49f345b044a62a80135b04',
   KYRGYZ_FRONTIERS: '8ce715a8bf7ca6ba1d2c03808cec7d8d9bc09819f9c5f66903d1d7cec577190f',
-  KYRGYZ_TERRITORIES: '46adefb6a1c6d5fbb087eaa51f4bca47585615f588bc6f23c540198ab70cb4bf',
+  KYRGYZ_TERRITORIES: '29bfff47dd58d1ee16fc2518cf4d7f0ecb447ed62167e25eee0073683e916f13',
   CHINA_HISTORY: 'f42335d57d6a678c17d4658390ed08723a7f6f309cedf618b19c04c8cf7ed277'
 };
 const seen = new Set();

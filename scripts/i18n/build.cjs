@@ -220,6 +220,25 @@ html=html.replace('p.dataset.empire=emp.id;', 'p.dataset.empire=emp.id;p.dataset
 // Reuse the existing drag/click distinction and keyboard support for all
 // early territories, including Mongol dependencies, not only Kyrgyz profiles.
 html=html.replace(" if(!['yeniseiKyrgyz','kyrgyzKhaganate','kyrgyzMongol'].includes(emp.id))return;",'');
+// Keep the visible card on the same political history across the two legacy
+// profile IDs. Reset on leaving the sequence instead of showing an old date.
+html=html.replace('function renderEmpires(y){',`function renderEmpires(y){
+  if(selectedEmpire==='yeniseiKyrgyz'||selectedEmpire==='kyrgyzKhaganate'){
+    if(y>=610&&y<=1206)selectedEmpire=y>=840&&y<924?'kyrgyzKhaganate':'yeniseiKyrgyz';
+    else{selectedEmpire=null;$('selectedCard').classList.add('hidden');$('selectionEmpty').hidden=false;}
+  }`);
+html=html.replace(/if\(emp.id==='kyrgyzKhaganate'&&y>=840&&y<924\)return '[^']+';/,"if(emp.id==='kyrgyzKhaganate'&&y>=840&&y<924)return frameFor(emp,y).reachTitle;")
+ .replace('function kyrgyzHistoryForYear(y){return KYRGYZ_STAGES.filter(s=>s.year<=y).at(-1)||KYRGYZ_STAGES[0];}',`function kyrgyzHistoryForYear(y){
+  const stage=KYRGYZ_STAGES.filter(s=>s.year<=y).at(-1)||KYRGYZ_STAGES[0];
+  if(y<840||y>=924)return stage;
+  const kh=EMPIRE_BY_ID.kyrgyzKhaganate,f=frameFor(kh,y);
+  if(!f||stage.year>=f.year)return stage;
+  return {year:f.year,title:f.reachTitle,text:f.body,source:f.source,view:kh.focus,focus:kh.id,facts:[],route:null};
+ }`)
+ .replace('Расцвет IX века · реконструкция</strong>','Кыргызский каганат</strong>')
+ .replaceAll('Военно-политический охват · IX век</span>',require('../world/kyrgyz-chronology.cjs').legend+'</span>')
+ .replace("  $('kyrgyzScope').hidden=y<840",`  if(y>=840&&y<924)$('kyrgyzScope').querySelector('strong').textContent=frameFor(EMPIRE_BY_ID.kyrgyzKhaganate,y).reachTitle;
+  $('kyrgyzScope').hidden=y<840`);
 html=html.replace("dep.addEventListener('click',()=>selectEmpire('mongolRealm'));","bindKyrgyzPointer(dep,emp);dep.addEventListener('click',()=>selectEmpire('mongolRealm'));");
 // 'fuzzy' describes the precision of a political outline. It must not turn
 // the Buyid emirates or the Holy Roman Empire into a population category.

@@ -40,7 +40,9 @@ const added=['jerusalemKingdom','zengidSyria','tahiridKhorasan','khorasanSuccess
 assert.deepEqual(es.filter(e=>!added.includes(e.id)).map(e=>e.id),raw.map(e=>e.id));
 assert.deepEqual(es.filter(e=>added.includes(e.id)).map(e=>e.id),added);
 for(const id of added)assert(es.find(e=>e.id===id).source.includes(id==='tahiridKhorasan'||id==='khorasanSuccessors'?'Ат-Табари':'Ибн аль-Асир'),'Missing source for '+id);
-for(const id of ['kyrgyzKhaganate','yeniseiKyrgyz','kyrgyzMongol']){const{frontierReviewVersion,...e}=es.find(e=>e.id===id);assert.deepEqual(e,raw.find(e=>e.id===id),id);}
+const kyrgyzExpected=structuredClone(raw.filter(e=>['kyrgyzKhaganate','yeniseiKyrgyz','kyrgyzMongol'].includes(e.id)));
+require('./kyrgyz-chronology.cjs').apply(kyrgyzExpected);
+for(const expected of kyrgyzExpected){const{frontierReviewVersion,...e}=es.find(e=>e.id===expected.id);assert.deepEqual(e,expected,expected.id);}
 {const old=raw.find(e=>e.id==='yuan'),{frontierReviewVersion,source,keyframes,...actual}=es.find(e=>e.id==='yuan');const {source:prior,keyframes:before,...base}=old;assert.deepEqual(actual,base);assert.equal(source,prior+' '+F.sources.mongolChronology+' '+F.sources.mongolGuangzhou);assert.deepEqual(keyframes.filter(f=>![1273,1275,1277,1278].includes(f.year)),before);for(const y of [1273,1275,1277,1278]){const f=keyframes.find(f=>f.year===y);assert(f.territories);assert.deepEqual(f.polys,before.filter(q=>q.year<=y).at(-1).polys);}}
 {const expected=structuredClone(raw.find(e=>e.id==='tang'));require('./tang-suyab-chronology.cjs').apply([expected]);const {frontierReviewVersion,...actual}=es.find(e=>e.id==='tang');assert.deepEqual(actual,expected,'Tang: only the reviewed garrison chronology and source change');}
 {const{frontierReviewVersion,source,...e}=es.find(e=>e.id==='goldenHorde');const{source:prior,...r}=raw.find(e=>e.id==='goldenHorde');assert.deepEqual(e,r);assert.equal(source,prior+' '+F.sources.semirechyeFrontier);}

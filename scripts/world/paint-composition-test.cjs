@@ -63,6 +63,10 @@ for(const [owner,year]of [['earlyIslam',631],['rashidun',632]]){
  const layer=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true');
  const tint=layer.children.find(n=>n.getAttribute('data-fill-owner')===owner);
  assert.equal(+tint.getAttribute('opacity'),.19,owner+' allegiance must stay lighter than direct control');
+ dep.setAttribute('data-dependency-kind','campaign');dep.setAttribute('data-empire','kyrgyzKhaganate');x.year=848;x.renderWorldTerritories();
+ const campaign=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true').children.find(n=>n.getAttribute('data-fill-owner')==='kyrgyzKhaganate');
+ assert(+campaign.getAttribute('opacity')>0&&+campaign.getAttribute('opacity')<x.overlayOpacity,'The campaign envelope must be lighter than the heartland');
+ dep.setAttribute('data-empire',owner);x.year=year;
  // A unified realm retains the existing one-colour presentation.
  dep.setAttribute('data-dependency-kind','');x.renderWorldTerritories();
  const normal=x.worldTerritoryLayer.children.find(n=>n.getAttribute('data-dependent-fills')==='true').children.find(n=>n.getAttribute('data-fill-owner')===owner);

@@ -13,7 +13,7 @@ module.exports=function buildKyrgyzTerritories(world,empires,frontiers,ancient,s
   keys.forEach((f,i)=>{if(f.hidden)return;const from=Math.max(e.from,f.year),to=Math.min(e.to+1,keys[i+1]?.year??e.to+1),kind=e.id==='kyrgyzKhaganate'?'core':e.id==='yeniseiKyrgyz'&&from>=820?'core':'community';
    const base={id:e.id+'-'+from,from,to,kind,title:tr(f.name||f.short||e.name),text:tr(f.body||e.body),coord:f.label||e.label,sources:[f.source||e.source],approx:true,origin:e.id};
    add({...base,polygons:f.polys});
-   if(f.dependentPolys?.length)add({...base,id:base.id+'-reach',kind:'influence',title:tr('Военно-политический охват · IX век'),polygons:f.dependentPolys});
+   if(f.dependentPolys?.length)add({...base,id:base.id+'-reach',kind:'influence',title:tr(f.reachTitle||require('./kyrgyz-chronology.cjs').legend),polygons:f.dependentPolys});
   });
  }
  const late=world.entries.find(e=>e.id==='late-kyrgyz'),tian=world.entries.find(e=>e.id==='late-kyrgyz-tianshan');

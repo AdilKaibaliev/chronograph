@@ -392,6 +392,16 @@
     const territory = original.closest('.world-territory');
     const empire = original.classList.contains('empire-path');
     const ancient = original.hasAttribute('data-ancient-territory');
+    // The flat map uses the ochre of the land fill as its campaign outline.
+    // Over satellite terrain keep the dashes legible without raising the fill.
+    if (original.dataset?.dependencyKind === 'campaign' && original.classList.contains('empire-dependency')) {
+      if (cs.stroke && cs.stroke !== 'none' && parseFloat(cs.strokeOpacity) > 0) {
+        clone.style.stroke = '#ffdb92';
+        clone.style.strokeWidth = '1.35px';
+        clone.style.strokeDasharray = '5 3';
+      }
+      return;
+    }
     const composite = original.classList.contains('world-province-remainder') || original.hasAttribute('data-fill-owner');
     if (composite) {
       // These disjoint province/dependency fills use group opacity instead of
@@ -578,7 +588,9 @@
     function cameraKey(c) { return [c.scale, c.tx, c.ty].join('|'); }
     function baseRadius() { return Math.min(width * .46, height * .435); }
     function readCamera(force = false) {
-      if (ownCamera) return;
+      // A year can change during a gesture. Let the gesture finish and write
+      // its camera before following automatic event focus again.
+      if (ownCamera || pointer || wheeling) return;
       const c = getCamera(), key = cameraKey(c); if (!force && key === lastCamera) return;
       clearHover();
       lastCamera = key;
@@ -1111,13 +1123,15 @@
       }
     }
     function activate(original, event) {
-      if (!original) return;
+      // A timeline tick can replace the pressed feature before pointerup.
+      if (!original || original.isConnected === false) return;
+      options.onActivate?.();
       const interactive = original.closest('[role="button"], [tabindex]') || original;
       if (interactive.onkeydown) interactive.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       else original.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0, clientX: event.clientX || 0, clientY: event.clientY || 0 }));
     }
     function pointerDown(e) {
-      if (e.button !== 0 || pointer) return; options.onInteraction?.();
+      if (e.button !== 0 || pointer) return;
       clearHover(); terrain?.pause();
       pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat, moved: false, original: originalTarget(e.target) };
       overlay.setPointerCapture(e.pointerId); overlay.style.cursor = 'grabbing'; e.preventDefault();
@@ -1149,7 +1163,7 @@
       if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); state.zoom = clamp(state.zoom * (e.key === '-' ? .85 : 1.15), .7, 18); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); }
     });
     let wheelTimer;
-    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); options.onInteraction?.(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;

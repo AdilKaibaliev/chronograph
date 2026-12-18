@@ -35,6 +35,7 @@ const sources={
  mongol:'Michal Biran and Hodong Kim (eds.). The Cambridge History of the Mongol Empire; Peter Jackson. The Mongols and the Islamic World.',
  ...regionalReview.sources,...mediterraneanReview.sources,...anatolianReview.sources,...europeCentralReview.sources,...arabiaKhitaiReview.sources,...altaiJochiReview.sources,...taurusChinaReview.sources,...frankishPartitions.sources,...outerFrontiers.sources
 };
+const kyrgyzChronology=require('./kyrgyz-chronology.cjs');
 const messages=[
  ['Айюбидские владения Сирии','Ayyubid domains in Syria','Сириядагы Айюбийлердин ээликтери'],
  ['В 1250 году мамлюки установили власть в Египте. Айюбидские княжества Сирии сохранились до монгольского вторжения 1260 года.','In 1250 the Mamluks took power in Egypt. The Ayyubid principalities of Syria survived until the Mongol invasion of 1260.','1250-жылы мамлюктар Египетте бийликке келген. Сириядагы Айюбий княздыктары 1260-жылкы монгол чабуулуна чейин сакталган.'],
@@ -44,6 +45,7 @@ const messages=[
  ['Местные владения западнотюркской политической системы.','Local domains within the Western Turkic political system.','Батыш Түрк саясий системасындагы жергиликтүү ээликтер.'],
  ['Формирование Каракитайского государства; продвижение Елюй Даши на запад.','Formation of the Qara Khitai state; Yelü Dashi’s movement westward.','Каракытай мамлекетинин калыптанышы; Елюй Дашинин батышка жылышы.']
  ,...regionalReview.messages,...mediterraneanReview.messages,...anatolianReview.messages,...europeCentralReview.messages,...arabiaKhitaiReview.messages,...altaiJochiReview.messages,...taurusChinaReview.messages,...frankishPartitions.messages,...outerFrontiers.messages,...Object.values(iberianConquest.texts),...caliphateReview.messages,...caliphateTransitions.messages,...mongolReview.messages];
+messages.push(...kyrgyzChronology.messages);
 function prepare(input){
  const es=structuredClone(input);if(es[0]?.frontierReviewVersion===16)return es;
  const by=new Map(es.map(e=>[e.id,e])),at=(id,y)=>by.get(id)?.keyframes.filter(f=>f.year<=y).at(-1);
@@ -153,6 +155,7 @@ function prepare(input){
  caliphateReview.apply(es,{frame,at,by,cite,I,D,B});
  caliphateTransitions.apply(es,{frame,at,by,cite,I,D,B});
  mongolReview.legacy(es,{frame,at,by,cite,I,D,B});
+ kyrgyzChronology.apply(es);
  for(const id of ['abbasidIraq','ayyubid','mongol','ilkhanate'])cite(id,'iraqJazira');
  for(const e of es)e.frontierReviewVersion=16;
  return es;

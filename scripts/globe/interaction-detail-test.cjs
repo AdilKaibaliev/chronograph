@@ -20,6 +20,13 @@ assert(!maskContains(cutCenter),'The actual disputed patch remains subtracted');
 const territory={matches:s=>s.includes('[role="button"]'),parentElement:root},child={matches:()=>false,parentElement:territory};
 assert.equal(actionOwner(child,root),territory);assert.equal(actionOwner(root,root),null);
 assert.equal(actionOwner({matches:()=>false,parentElement:root},root),null,'Decorative geography cannot steal a country click');
+for(const opacity of ['0','0.95']){
+ const original={localName:'path',closest:()=>null,hasAttribute:()=>false,dataset:{dependencyKind:'campaign'},classList:{contains:n=>n==='empire-dependency'}};
+ const clone={style:{}};
+ c.ChronographGlobe._geometry.styleTerritoryPaint(original,clone,{stroke:'#997844',strokeOpacity:opacity});
+ assert.equal(Boolean(clone.style.strokeDasharray),opacity!=='0','Show the campaign dashes only when the underlying layer is visible');
+ assert.equal(clone.style.fillOpacity,undefined);
+}
 // Execute real style transfer: hidden-source pointer-events must not disable
 // the visible territory, or the referenced geometry of an SVG use instance.
 const styleCode=renderer.slice(renderer.indexOf('function sourceStyle('),renderer.indexOf('function cloneTree('));
@@ -32,11 +39,37 @@ const activateCode=renderer.slice(renderer.indexOf('function activate('),rendere
 for(const keyboard of [true,false]){
  const received=[],node={onkeydown:keyboard?()=>{}:null,closest(){return this;},dispatchEvent:e=>received.push(e)};
  const Event=class{constructor(type,init){this.type=type;Object.assign(this,init);}};
- vm.runInNewContext(activateCode+'\nactivate(node,{clientX:100,clientY:200});',{node,MouseEvent:Event,KeyboardEvent:Event});
+ let pauses=0;
+ vm.runInNewContext(activateCode+'\nactivate(node,{clientX:100,clientY:200});activate(null,{});activate({isConnected:false},{});',{node,MouseEvent:Event,KeyboardEvent:Event,options:{onActivate(){pauses++;}}});
+ assert.equal(pauses,1,'Only a current interactive feature pauses playback');
  assert.equal(received.length,1);assert.equal(received[0].type,keyboard?'keydown':'click');
  assert.equal(received[0][keyboard?'key':'detail'],keyboard?'Enter':0,'Reuse keyboard activation for pan-aware source controls; plain country click handlers still work');
 }
 const upCode=renderer.slice(renderer.indexOf('function pointerUp('),renderer.indexOf("overlay.addEventListener('pointerdown'"));
+// Run the actual gesture listeners with the adapter supplied by the build.
+// A stop/restart on release would lose a tick and reset the playback interval.
+{
+ const mount=fs.readFileSync(path.join(__dirname,'integrate.cjs'),'utf8').match(/const globeAdapter=.*;/)[0];
+ const gestures=renderer.slice(renderer.indexOf('function activate('),renderer.indexOf('const observer = new MutationObserver(mutations',renderer.indexOf('function pointerDown(')));
+ const events={},timers=[],overlay={style:{},addEventListener:(name,cb)=>{events[name]=cb;},setPointerCapture(){},hasPointerCapture:()=>false};
+ let pauses=0,saves=0;
+ const ctx={overlay,window:{ChronographGlobe:{mount:options=>options}},svg:{},viewport:{},SVG_W:1440,SVG_H:720,LAT_MIN:-90,LAT_MAX:85,playing:true,year:839,
+  stopPlay(){pauses++;ctx.playing=false;},queueLocationSave(){saves++;},state:{lon:92,lat:50,zoom:2},pointer:null,terrain:null,wheeling:false,radius:300,baseRadius:()=>150,
+  originalTarget:()=>territory,clearHover(){},showHover(){},writeCamera(){},requestDraw(){},norm:v=>v,clamp:(v,min,max)=>Math.max(min,Math.min(max,v)),
+  setTimeout:f=>timers.push(f),clearTimeout(){},suppressClick:false};
+ vm.runInNewContext(mount+'\nconst options=globeAdapter;\n'+gestures,ctx);
+ const point=(x,id)=>({button:0,pointerId:id,pointerType:id===1?'mouse':'touch',clientX:x,clientY:42,preventDefault(){}});
+ for(const id of [1,2]){
+  const start=ctx.state.lon;
+  events.pointerdown(point(10,id));assert(ctx.playing);
+  events.pointermove(point(55,id));assert(ctx.playing);ctx.year++;
+  events.pointermove(point(94,id));events.pointerup(point(94,id));assert(ctx.playing);
+  assert.notEqual(start,ctx.state.lon);
+ }
+ events.wheel({deltaY:-150,preventDefault(){}});assert(ctx.playing);assert(ctx.state.zoom>2);
+ timers.forEach(f=>f());assert.equal(pauses,0);assert.equal(saves,3);assert.equal(ctx.year,841);
+ ctx.playing=false;events.pointerdown(point(10,1));events.pointermove(point(55,1));events.pointercancel(point(55,1));assert(!ctx.playing);
+}
 for(const [moved,type,expected] of [[false,'pointerup',1],[true,'pointerup',0],[false,'pointercancel',0]]){
  let opened=0;
  vm.runInNewContext(upCode+'\npointerUp({pointerId:1,type});',{pointer:{id:1,moved,original:territory},overlay:{style:{},hasPointerCapture:()=>false},suppressClick:false,setTimeout:fn=>fn(),activate(){opened++;},writeCamera(){},scheduleRebuild(){},options:{},requestDraw(){},type});

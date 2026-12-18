@@ -40,10 +40,17 @@ for(const y of [610,618,624,627,629]){
  assert(area(clip.intersection(G.multi(east),G.multi(c.shape('yeniseiKyrgyz',y))).flatMap(p=>p.map(r=>r.slice(0,-1))))>0,'Population context removed sovereign land');
 }
 for(const y of [648,650,656])assert(area(clip.intersection(G.multi(c.shape('westernTurkic',y)),G.multi(c.shape('yeniseiKyrgyz',y))).flatMap(p=>p.map(r=>r.slice(0,-1))))<1e-7,'Dated Kyrgyz political fill overlaps Western Turks');
-// The source comparison must not silently shrink the previously reviewed
-// Kyrgyz core/influence or alter the Mongol conquests.
+// Keep the reviewed high point; the earlier Minusinsk heartland does not
+// include the ninth-century Tuva extension. Preserve all Mongol conquests.
 for(const id of ['kyrgyzKhaganate','yeniseiKyrgyz','mongol','yuan','goldenHorde']){
  const before=raw.find(e=>e.id===id),after=c.empires.find(e=>e.id===id);
- for(const f of before.keyframes){const a=after.keyframes.find(x=>x.year===f.year);assert.deepEqual(a.polys,f.polys,id+' extent unexpectedly changed');}
+ for(const f of before.keyframes){
+  const a=after.keyframes.find(x=>x.year===f.year);
+  if(id==='yeniseiKyrgyz'&&[758,820].includes(f.year)){
+   assert(G.covers(a.polys,[91.69,53.71])&&!G.covers(a.polys,[94.45,51.72]));
+   assert(Math.abs(area(G.difference(a.polys,f.polys)))<1e-7);
+  }else assert.deepEqual(a.polys,f.polys,id+' extent unexpectedly changed');
+ }
+ if(id==='kyrgyzKhaganate')assert.deepEqual(after.keyframes.find(x=>x.year===860).dependentPolys,before.keyframes[0].dependentPolys);
 }
 console.log(JSON.stringify({pass:true,datedControls:points.length,sharedFrontiers:5,preserved:['Kyrgyz core and reach','Mongol conquest geometry'],method:'regional outlines, dated acquisitions, no Bézier border interpolation'}));

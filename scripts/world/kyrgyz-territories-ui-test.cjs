@@ -27,8 +27,15 @@ assert(layer.querySelectorAll('[data-kyrgyz-territory-hit]').indexOf(core)>layer
 core.onpointerenter(event());assert(tip.includes('Кыргызский каганат')&&tip.includes('841'));core.onpointerleave();assert.equal(tip,'');core.onpointerenter(event({pointerType:'touch'}));assert.equal(tip,'');
 const stopsBefore=stops;core.onpointerdown(event());core.onpointerup(event());core.onclick(event());assert.equal(stops,stopsBefore+1,'Tap opened card twice');assert.equal(c.year,841);assert.equal(focus,1,'Map selection unexpectedly moved camera');assert.equal(opened,'compare');assert(panel.open);assert.equal(core.getAttribute('aria-pressed'),'true');assert(panel.querySelector('.kyrgyz-territory-card').scrolled);assert(panel.querySelector('h3').focused);
 reach.onpointerdown(event());reach.onpointermove(event({clientX:40,clientY:30}));reach.onpointerup(event({clientX:40,clientY:30}));reach.onclick(event());assert.equal(pans,1);assert.equal(c.mapState.tx,30);assert.equal(stops,stopsBefore+1,'Drag opened card');
-reach.onpointerdown(event());reach.onpointercancel();reach.onpointerup(event());assert.equal(stops,stopsBefore+1,'Canceled touch opened card');reach.onkeydown(event({key:'Enter'}));assert.equal(reach.getAttribute('aria-pressed'),'true');assert(panel.querySelector('h3').textContent.includes('IX'));core.onclick(event({detail:0}));assert.equal(core.getAttribute('aria-pressed'),'true','Assistive activation failed');
-const next=panel.querySelectorAll('[data-territory-direction]').find(b=>b.dataset.territoryDirection==='1');next.onclick();assert.equal(c.year,924);assert.equal(paint.children.length,1);assert(!target('kyrgyzKhaganate-840-reach'));assert.equal(tip,'');
+reach.onpointerdown(event());reach.onpointercancel();reach.onpointerup(event());assert.equal(stops,stopsBefore+1,'Canceled touch opened card');reach.onkeydown(event({key:'Enter'}));assert.equal(reach.getAttribute('aria-pressed'),'true');assert(panel.querySelector('h3').textContent.includes('Орхон'));core.onclick(event({detail:0}));assert.equal(core.getAttribute('aria-pressed'),'true','Assistive activation failed');
+for(const y of [843,848,860,875,900,916,924]){
+ const next=panel.querySelectorAll('[data-territory-direction]').find(b=>b.dataset.territoryDirection==='1');
+ next.onclick();assert.equal(c.year,y);assert.equal(paint.children.length,y<924?2:1);assert(!target('kyrgyzKhaganate-840-reach'));assert.equal(tip,'');
+ if(y<924){
+  const area=target('kyrgyzKhaganate-'+y+'-reach');assert(area);area.onkeydown(event({key:'Enter'}));
+  assert.equal(panel.querySelector('h3').textContent,data.records.find(r=>r.id==='kyrgyzKhaganate-'+y+'-reach').title[0]);
+ }
+}
 for(const lang of ['ru','en','ky']){c.language=lang;c.localeSelect.change();flush();assert(panel.querySelector('summary').textContent);assert(!panel.querySelector('summary').textContent.includes('undefined'));const n=layer.querySelector('[data-kyrgyz-territory-hit]');assert(n.getAttribute('aria-label').includes('924'));assert.equal(n.querySelector('title').textContent,n.getAttribute('aria-label'));}
 c.layerState.empires=false;change(c.empireLayer);assert.equal(paint.children.length,0);assert(panel.hidden);c.layerState.empires=true;change(c.empireLayer);assert(paint.children.length);
 c.document.body.classList.add('future-mode');change(c.document.body);assert.equal(paint.children.length,0);c.document.body.classList.toggle('future-mode',false);change(c.document.body);

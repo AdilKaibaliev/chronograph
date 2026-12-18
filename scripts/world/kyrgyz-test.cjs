@@ -4,7 +4,13 @@ const src=fs.readFileSync('src/atlas.html','utf8'),html=fs.readFileSync('index.h
 const data=vm.runInNewContext(src.slice(src.indexOf('const S ='),src.indexOf('function resampleRing'))+';({EMPIRES,KYRGYZ_STAGES})');
 const E=Object.fromEntries(JSON.parse(JSON.stringify(data.EMPIRES)).map(e=>[e.id,e])),stages=JSON.parse(JSON.stringify(data.KYRGYZ_STAGES));
 const frame=(id,y)=>{const e=E[id];return y<e.from||y>e.to?null:e.keyframes.filter(f=>f.year<=y).at(-1);};
-const core=frame('kyrgyzKhaganate',840).polys,fringe=frame('kyrgyzKhaganate',840).dependentPolys;
+// The legacy input stores the maximum synthesis. Verify the chronological
+// frames actually delivered, including the shared geography of study mode.
+const published=JSON.parse(html.match(/const EMPIRES=([^\n]+);/)[1]);
+const kh=published.find(e=>e.id==='kyrgyzKhaganate');
+const core=kh.keyframes[0].polys,fringe=kh.keyframes.find(f=>f.year===860).dependentPolys;
+assert.deepEqual(fringe,frame('kyrgyzKhaganate',840).dependentPolys);
+assert.deepEqual(kh.keyframes.map(f=>f.year),[840,843,848,860,875,900,916]);
 assert.equal(core.length,1,'Principal domain must form a single connected outline');
 assert.deepEqual(G.union(core),core,'Self intersections or unmerged internal seams');
 assert.deepEqual(G.merge([fringe]),fringe,'Influence hole must not fill the heartland');
@@ -32,10 +38,53 @@ const c=require('./catalog.cjs'),continuation=c.areas.find(a=>a.entry==='late-ky
 assert.deepEqual(continuation.polygons,frame('kyrgyzMongol',1299).polys);
 const compiled=JSON.parse(html.match(/const LEGACY_CARTOGRAPHY=([\s\S]*?);\n/)[1]);
 for(const [id,rings] of [['kyrgyzKhaganate',core],['kyrgyzKhaganateDependencies',fringe]]){
- const shape=compiled.shapes[compiled.frames[id][0][1]];
+ const shape=compiled.shapes[compiled.frames[id].filter(x=>x[0]<=860).at(-1)[1]];
  for(const p of [[91.43,53.72],[94.45,51.72],[102.66,47.43],[113,50],[34.1,44.95]])assert.equal(G.covers(shape,p),G.covers(rings,p),'Compiled mismatch '+id+' '+p);
 }
 const rows=require('../i18n/compiled-messages.json'),tr=require('../i18n/core.js').createChronographTranslator(rows);
+const kg=JSON.parse(html.match(/const KYRGYZ_TERRITORIES=([^\n]+);/)[1]);
+const model=require('./kyrgyz-territories-core.js').createKyrgyzTerritories(kg);
+const area=p=>p.reduce((a,r)=>a+G.signed(r),0);
+const clip=require('../vendor/polygon-clipping.cjs');
+const excess=(p,q)=>Math.abs(area(clip.difference(G.multi(p),G.multi(q)).flat()));
+const shapeAt=(id,y)=>compiled.shapes[compiled.frames[id].filter(x=>x[0]<=y).at(-1)[1]];
+let previous=null;
+for(const f of kh.keyframes){
+ const y=f.year,p=f.dependentPolys;
+ assert.equal(kh.dependencyKind,'campaign');assert.deepEqual(f.polys,core);
+ assert(f.source&&f.reachTitle&&f.body);
+ assert(G.covers(core,kh.label),'Label detached from the heartland');
+ assert(Math.abs(area(clip.intersection(G.multi(p),G.multi(core)).flat()))<1e-6);
+ assert(excess(p,fringe)<1e-6,'Expanded beyond the reviewed reconstruction '+y);
+ if(previous){
+  const [small,large]=y<=860?[previous,p]:[p,previous];
+  assert(area(small)<area(large)&&excess(small,large)<1e-6,'Wrong regional sequence '+y);
+ }
+ previous=p;
+ for(const [point,want]of [[[102.66,47.43],y<900],[[88,46],y>=843&&y<900],[[114,49],y>=848&&y<900],[[91.69,53.71],false],[[74.6,42.87],false]]){
+  assert.equal(G.covers(p,point),want,'Campaign geography '+y+' '+point);
+  assert.equal(G.covers(shapeAt('kyrgyzKhaganateDependencies',y),point),want,'Compiled campaign '+y+' '+point);
+ }
+ for(const lang of ['ky','en'])for(const field of [kh.territories,f.reachTitle,f.body])assert.notEqual(tr(field,lang),field,'Missing '+lang+' '+field);
+}
+for(let y=820;y<=982;y++){
+ const active=published.filter(e=>['yeniseiKyrgyz','kyrgyzKhaganate'].includes(e.id)&&e.from<=y&&y<=e.to&&!e.keyframes.filter(f=>f.year<=y).at(-1).hidden);
+ assert.equal(active.length,1,'Duplicate or lost core in '+y);
+ const c=shapeAt(active[0].id,y);
+ assert(G.covers(c,[91.69,53.71]));assert.equal(G.covers(c,[94.45,51.72]),y>=840);
+ const themed=model.at(y),influence=themed.layers.find(l=>l.kind==='influence');
+ assert.equal(!!influence,y>=840&&y<924,'Wrong influence interval '+y);
+ assert(themed.layers.some(l=>l.kind==='core'&&G.covers(l.polygons,[91.69,53.71])));
+ if(influence)assert.deepEqual(influence.polygons,kh.keyframes.filter(f=>f.year<=y).at(-1).dependentPolys,'Different school map '+y);
+}
+assert.deepEqual(shapeAt('kyrgyzKhaganate',923),shapeAt('yeniseiKyrgyz',924));
+assert(html.includes('Походы и влияние · реконструкция</span>'),'Outdated key in the Kyrgyz panel');
+assert(!html.includes("return 'Внешний контур: обобщённый"),'The card must date its own stage');
+const captionCode=html.slice(html.indexOf('function kyrgyzHistoryForYear('),html.indexOf('function renderKyrgyzHistory('));
+const captionContext={KYRGYZ_STAGES:stages,EMPIRE_BY_ID:{kyrgyzKhaganate:kh},frameFor:(e,y)=>e.keyframes.filter(f=>f.year<=y).at(-1)};
+const phaseAt=vm.runInNewContext(captionCode+';kyrgyzHistoryForYear',captionContext);
+for(const y of [840,843,847,848,860,875,900,916,924])assert.equal(phaseAt(y).year,y,'Incorrect active history '+y);
+assert(phaseAt(840).route&&phaseAt(860).route&&!phaseAt(916).route);
 const fields=[E.kyrgyzKhaganate.body,E.kyrgyzKhaganate.territories,frame('yeniseiKyrgyz',924).body,...stages.flatMap(s=>[s.title,s.text])];
 for(const t of fields)for(const lang of ['en','ky']){assert.notEqual(tr(t,lang),t,'Missing '+lang+' '+t);if(lang==='en')assert(!/[А-Яа-я]/.test(tr(t,lang)));}
 const events=vm.runInNewContext(src.slice(src.indexOf('const EVENTS = {'),src.indexOf('function ceToAHApprox'))+';EVENTS');
