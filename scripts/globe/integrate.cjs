@@ -15,7 +15,7 @@ module.exports=function integrateGlobe(html){
 const atlasDesign=window.ChronographDesign.mount();
 const measuredRenderYear=renderYear;
 renderYear=function(...args){const began=performance.now();const result=measuredRenderYear(...args);document.body.dataset.atlasYearRenderMs=(performance.now()-began).toFixed(1);document.body.dataset.atlasRenderedYear=String(year);return result;};
-const globeAdapter=window.ChronographGlobe.mount({source:svg,viewport,sourceProjection:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN},textureUrl:'assets/globe/earth.jpg',getCamera:()=>({...mapState}),setCamera:next=>{mapState={...next};setViewport();},onInteraction:()=>stopPlay(),onSave:()=>queueLocationSave(),language:()=>language});
+const globeAdapter=window.ChronographGlobe.mount({source:svg,viewport,sourceProjection:{width:SVG_W,height:SVG_H,latMax:LAT_MAX,latMin:LAT_MIN},textureUrl:'assets/globe/earth.jpg',getYear:()=>year,getCamera:()=>({...mapState}),setCamera:next=>{mapState={...next};setViewport();},onInteraction:()=>stopPlay(),onSave:()=>queueLocationSave(),language:()=>language});
 document.body.dataset.atlasDesign='earth-close-up';
 `;
  html=html.slice(0,end)+'\n'+runtime+'\n'+mount+html.slice(end);

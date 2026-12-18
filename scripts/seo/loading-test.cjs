@@ -33,7 +33,8 @@ const sizes=allChecks.map(y=>({year:y,bytes:size([...m.startupAssets,...m.geomet
 const publicHtml=fs.readFileSync('public/index.html','utf8');for(const src of m.runtimes)assert(publicHtml.includes('<link rel="preload" as="script" href="'+src+'">'),'Runtime discovered only after all geometry downloads');
 for(const src of m.geometry.startup)assert(publicHtml.includes('<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">'),'Metadata discovery must start with the document');
 assert(publicHtml.includes('body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}'),'Never flash the embedded 624 snapshot before the requested date');
-assert(publicHtml.includes('body[data-atlas-ready="true"] #atlasBootScreen{display:none}'));
+assert(publicHtml.includes('body[data-atlas-ready="true"] #atlasBootScreen:not([data-splash]){display:none}'),'Hide only the static fallback on readiness, leaving the skippable intro in control');
+assert(!publicHtml.includes('body[data-atlas-ready="true"] #atlasBootScreen{display:none}'),'Fast loading must not cut the intro short');
 async function loaderTest(legacy=false,bootFailure='',initialYear=610){
  const timers=new Set(),nodes=[],calls=[],failures=new Map(),errors=[];let activeRequests=0,maxRequests=0,runtimeFails=bootFailure==='runtime'?1:0;
  if(bootFailure==='startup')failures.set(m.geometry.startup[0],2);

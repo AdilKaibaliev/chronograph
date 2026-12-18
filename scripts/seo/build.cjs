@@ -13,11 +13,17 @@ const landscapeRoot=path.join(root,'research/paleogeography-older'),gunzip=requi
 const landscapeManifest=JSON.parse(gunzip(fs.readFileSync(path.join(landscapeRoot,'manifest.json.gz'))));
 for(const f of landscapeManifest.frames){assert(/^\d+\.json\.gz$/.test(f.file));const raw=gunzip(fs.readFileSync(path.join(landscapeRoot,f.file)));assert.equal(hash(raw),f.sha256);const value=JSON.parse(raw);assert.equal(value.bp,f.bp);assert.equal(value.year,f.year);assert.equal(value.source,'krapp2021');asset('landscape-'+f.bp,raw.toString(),'json');}
 let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-// One small, self-hosted NASA texture is shared by the splash and atlas globe.
+// Short intro textures are part of the startup budget. The full resolution
+// VIIRS composites are requested only for the corresponding modern years.
 const earthTexture=asset('earth-blue-marble',fs.readFileSync(path.join(root,'assets/globe/earth.jpg')),'jpg');
-html=html.replaceAll("'assets/globe/earth.jpg'",JSON.stringify(earthTexture));
-const splashScript=asset('atlas-splash',fs.readFileSync(path.join(root,'scripts/globe/splash.js'),'utf8').replaceAll('assets/globe/earth.jpg',earthTexture.replace(/^\//,'')));
-const splashStyle=asset('atlas-splash',fs.readFileSync(path.join(root,'scripts/globe/splash.css'),'utf8').replaceAll('/assets/globe/earth.jpg',earthTexture),'css');
+const introTextures=['moon-orbit','clouds-orbit','lights-orbit','milky-way'];
+const photos={earth:earthTexture};
+for(const name of [...introTextures,'lights-2012','lights-2016'])photos[name]=asset(name,fs.readFileSync(path.join(root,'assets/globe/'+name+'.jpg')),'jpg');
+for(const name of ['earth','lights-2012','lights-2016'])html=html.replaceAll("'assets/globe/"+name+".jpg'",JSON.stringify(photos[name]));
+const introSource=name=>fs.readFileSync(path.join(root,'scripts/globe',name),'utf8').replace(/\/assets\/globe\/([\w-]+)\.jpg/g,(_,key)=>{assert(photos[key],'Unknown intro texture '+key);return photos[key];});
+const splashScript=asset('atlas-splash',introSource('splash.js'));
+const splashStyle=asset('atlas-splash',introSource('splash.css'),'css');
+write('assets/globe/sky-sources.json',fs.readFileSync(path.join(root,'assets/globe/sky-sources.json')));
 write('assets/globe/earth-source.json',fs.readFileSync(path.join(root,'assets/globe/earth-source.json')));
 for(const license of ['d3-array-LICENSE.txt','d3-geo-LICENSE.txt','d3-geo-provenance.json'])write('assets/globe/'+license,fs.readFileSync(path.join(root,'assets/globe',license)));
 // Fetch community outlines only on the present-day map, outside startup data.
@@ -65,7 +71,7 @@ const atlasStyles=[];
 html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset('atlas',css,'css');atlasStyles.push(url);return '<link rel="stylesheet" href="'+url+'">';});
 // Keep the statically embedded 624 snapshot out of view until the requested
 // date is hydrated. Visibility preserves layout measurements during startup.
-html=html.replace('</head>','<style id="atlas-boot-style">html{background:#15130e}body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}#atlasBootScreen{position:fixed;inset:16% 20px auto;text-align:center;color:#ddbd7d;font:24px Georgia,serif;letter-spacing:.12em}#atlasBootScreen img{display:block;width:52px;height:52px;margin:0 auto 16px}body[data-atlas-ready="true"] #atlasBootScreen{display:none}</style></head>');
+html=html.replace('</head>','<style id="atlas-boot-style">html{background:#050810}body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}#atlasBootScreen{position:fixed;inset:16% 20px auto;text-align:center;color:#ddbd7d;font:24px Georgia,serif;letter-spacing:.12em}#atlasBootScreen img{display:block;width:52px;height:52px;margin:0 auto 16px}body[data-atlas-ready="true"] #atlasBootScreen:not([data-splash]){display:none}</style></head>');
 html=html.replace('<body>','<body><div id="atlasBootScreen" aria-hidden="true"><img src="/logo.svg" alt="">CHRONOGRAPH</div>');
 html=html.replace('</head>','<link rel="stylesheet" href="'+splashStyle+'"><link rel="preload" as="image" href="'+earthTexture+'"></head>');
 const style=`:root{color-scheme:dark;font-family:Georgia,serif;background:#1e1c17;color:#ece3d0}*{box-sizing:border-box}body{margin:0}a{color:#ddbd7d;text-underline-offset:4px}a:hover{color:#fff}a:focus-visible{outline:2px solid #ddbd7d;outline-offset:5px}header,main,footer{max-width:1080px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid #62543a;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:24px}.brand img{width:52px;height:52px}nav{display:flex;gap:16px;flex-wrap:wrap;font:15px system-ui}h1{font-size:clamp(30px,5vw,54px);line-height:1.12;max-width:850px}h2{font-size:27px;margin-top:42px}h3{font-size:22px}p,li{font-size:18px;line-height:1.65;max-width:900px}.eyebrow{font:13px system-ui;letter-spacing:.1em;color:#c5a76c}.cta{display:inline-block;background:#c5a76c;color:#1e1c17;padding:13px 20px;text-decoration:none;border-radius:8px;font:600 16px system-ui}.cta:hover{background:#dfc58c;color:#1e1c17}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.tile,article{padding:22px;border:1px solid #514833;border-radius:12px;background:#25221b}.tile h3{margin:0 0 10px}.tile p{font-size:16px}article{margin:18px 0}article p{margin:12px 0}.source{font:14px/1.6 system-ui;color:#bdb299}.back{font:15px system-ui}footer{font:14px/1.6 system-ui;border-top:1px solid #514833;margin-top:30px}.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:#1e1c17;padding:10px}@media(max-width:500px){header,main,footer{padding:18px}header nav{gap:12px}p,li{font-size:17px}}`;
@@ -124,6 +130,6 @@ write('robots.txt','User-agent: *\nAllow: /\n\nSitemap: '+origin+'/sitemap.xml\n
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>');
 write('404.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found — Chronograph Atlas</title></head><body><h1>Page not found</h1><p><a href="/">Open the atlas</a> · <a href="/en/guide">Read the guide</a></p></body></html>');
 write('social-card.png',Buffer.from(fs.readFileSync(path.join(__dirname,'social-card.base64'),'utf8').trim(),'base64'));
-const manifest={version:releaseVersion,sourceSha256:hash(fs.readFileSync(path.join(root,'index.html'))),htmlSha256:hash(html),htmlBytes:Buffer.byteLength(html),assets,urls,indexNowKey:key,dataRoundTrip:true,geometry:geometryManifest,runtimes:runtimeAssets,startupAssets:[...startup,loader,...runtimeAssets,...atlasStyles,splashScript,splashStyle,earthTexture]};
+const manifest={version:releaseVersion,sourceSha256:hash(fs.readFileSync(path.join(root,'index.html'))),htmlSha256:hash(html),htmlBytes:Buffer.byteLength(html),assets,urls,indexNowKey:key,dataRoundTrip:true,geometry:geometryManifest,runtimes:runtimeAssets,startupAssets:[...startup,loader,...runtimeAssets,...atlasStyles,splashScript,splashStyle,earthTexture,...introTextures.map(n=>photos[n])]};
 fs.writeFileSync(path.join(root,'verification-seo-build.json'),JSON.stringify(manifest,null,2));
 console.log(JSON.stringify({pass:true,htmlBytes:manifest.htmlBytes,pages:urls.length,assets:assets.length,largestAsset:Math.max(...assets.map(a=>a.bytes)),dataRoundTrip:true}));

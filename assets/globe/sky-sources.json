@@ -1,0 +1,28 @@
+{
+  "day": "See earth-source.json for the Blue Marble land and bathymetry texture.",
+  "night": {
+    "title": "Earth at Night / Black Marble, 0.1 degree grayscale composites",
+    "credit": "NASA Earth Observatory, Suomi NPP VIIRS",
+    "source": "https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/",
+    "2012": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144896/BlackMarble_2012_01deg_gray.jpg",
+    "2016": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144897/BlackMarble_2016_01deg_gray.jpg",
+    "processing": "The 3600 by 1800 maps retain the original pixel registration. Warm colours and brightness are illustrative. The introduction uses a 1280 by 640 copy of the 2016 image.",
+    "timeline": "2012 through 2015 use the 2012 composite. From 2016 the 2016 composite is shown. The button gives the observation year. Night lights include sources other than cities. No extrapolation before 2012."
+  },
+  "moon": {
+    "credit": "NASA Goddard Scientific Visualization Studio, Ernie Wright, LRO / LROC",
+    "source": "https://science.nasa.gov/svs/cgi-moon-kit/",
+    "processing": "Reduced equirectangular colour map. Distance, orbital speed and illumination are illustrative."
+  },
+  "milkyWay": {
+    "credit": "NASA Goddard Scientific Visualization Studio, Ernie Wright, Gaia / ESA",
+    "source": "https://science.nasa.gov/svs/deep-star-maps-2020/",
+    "image": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004851/milkyway_2020_4k_print.jpg",
+    "processing": "Reduced sky background, supplemented with decorative stars."
+  },
+  "clouds": {
+    "source": "https://threejs.org/examples/textures/planets/earth_clouds_1024.png",
+    "credit": "three.js example texture",
+    "processing": "Reduced cloud cover for the opening scene only."
+  }
+}

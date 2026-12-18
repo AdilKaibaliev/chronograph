@@ -165,6 +165,18 @@ const splash = manifest.assets.filter(asset => /^\/assets\/atlas-splash\.[^.]+\.
 const textures = manifest.assets.filter(asset => /^\/assets\/earth-blue-marble\.[^.]+\.jpg$/.test(asset.url));
 assert.equal(splash.length, 1, 'One interactive splash');
 require('./splash-test.cjs')(read('public' + splash[0].url));
+const globeScript = read('scripts/globe/renderer.js');
+const lightSurvey = vm.runInNewContext(globeScript.slice(globeScript.indexOf('function lightSurvey('),globeScript.indexOf('function mount(options'))+';lightSurvey');
+for (const [year,snapshot] of [[-350000,0],[610,0],[2011,0],[2012,2012],[2015,2012],[2016,2016],[2026,2016]]) {
+  assert.equal(lightSurvey(year,false),snapshot);
+  assert.equal(lightSurvey(year,true),0,'No satellite observation in prophecy mode');
+}
+for (const texture of ['lights-orbit','moon-orbit','clouds-orbit','milky-way','lights-2012','lights-2016']) {
+  const files=manifest.assets.filter(asset=>asset.url.startsWith('/assets/'+texture+'.')&&asset.url.endsWith('.jpg'));
+  assert.equal(files.length,1,texture);
+  assert.equal(manifest.startupAssets.includes(files[0].url),!/^lights-20/.test(texture),'Full surveys must be lazy: '+texture);
+  assert(fs.existsSync(path.join(__dirname,'../../public'+files[0].url)));
+}
 assert.equal(textures.length, 1, 'One shared Earth texture');
 assert(manifest.startupAssets.includes(splash[0].url) && manifest.startupAssets.includes(textures[0].url), 'First-paint graphics must count towards the startup budget');
 const cssAssets = manifest.assets.filter(asset => asset.url.endsWith('.css') && production.includes(asset.url));
