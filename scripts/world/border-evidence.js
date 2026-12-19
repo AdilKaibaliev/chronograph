@@ -62,6 +62,6 @@ function renderBoundaryAreas(sn,y){
   p.onpointerup=e=>{if(!down||down.id!==e.pointerId)return;e.stopPropagation();const wasDrag=down.moved;down=null;if(p.hasPointerCapture(e.pointerId))p.releasePointerCapture(e.pointerId);if(wasDrag){queueLocationSave();return;}const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;activate(point.matrixTransform(p.getScreenCTM().inverse()));};
   group.append(p);
  }
- worldTerritoryLayer.append(group);
+ return group;
 }
 

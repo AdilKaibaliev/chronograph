@@ -314,16 +314,22 @@ function renderMilitaryMarkers(metrics){
  }
 }
 function renderWorldMap(){
- worldLayer.replaceChildren();worldLayer.classList.toggle('hidden-layer',!layerState.places);
+ const previous=new Map(Array.from(worldLayer.children).filter(n=>n.dataset.worldPlace).map(n=>[n.dataset.worldPlace,n]));
+ worldLayer.classList.toggle('hidden-layer',!layerState.places);
  const kyrgyzTheme=document.body.classList.contains('kyrgyz-study-mode');
  const sn=(name,attrs)=>{const n=document.createElementNS(svg.namespaceURI,name);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,v);return n;};
  const defs=sn('defs'),pattern=sn('pattern',{id:'worldCoreHatch',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(30)'});pattern.append(sn('path',{d:'M0 0V6',stroke:'#765629','stroke-width':1,'stroke-opacity':.38}));defs.append(pattern);
- const arrow=sn('marker',{id:'worldRouteArrow',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:'#9a351e'}));defs.append(arrow);worldLayer.append(defs);
+ const arrow=sn('marker',{id:'worldRouteArrow',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});arrow.append(sn('path',{d:'M0 0L10 5L0 10Z',fill:'#9a351e'}));defs.append(arrow);
+ const markers=[defs];
  renderWorldTerritories();
  // The region selector scopes the reading panel, never the world's geography.
  for(const {entry,phase,coord} of worldHistory.at(year)){
   if(!ChronographKyrgyzTheme.markerVisible(entry,kyrgyzTheme))continue;
-  const g=document.createElementNS(svg.namespaceURI,'g'),[x,y]=project(coord),inner=document.createElementNS(svg.namespaceURI,'g');
+  const [x,y]=project(coord),key=JSON.stringify([x,y,entry.kind,wl(entry.name),wl(phase.period),wl(phase.title),worldState.selected===entry.id]);
+  const existing=previous.get(entry.id);
+  if(existing?.chronographMarkerKey===key){markers.push(existing);continue;}
+  const g=document.createElementNS(svg.namespaceURI,'g'),inner=document.createElementNS(svg.namespaceURI,'g');
+  g.chronographMarkerKey=key;
   g.setAttribute('class','world-marker'+(worldState.selected===entry.id?' selected':''));g.dataset.worldPlace=entry.id;g.dataset.px=x;g.dataset.py=y;
   g.setAttribute('transform',`translate(${x} ${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',wl(entry.name)+' · '+wl(phase.period));
   inner.setAttribute('class','world-marker-inner');
@@ -335,8 +341,9 @@ function renderWorldMap(){
   const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=wl(entry.name)+' · '+wl(phase.title);g.append(title);
   g.addEventListener('pointerdown',e=>e.stopPropagation());g.onclick=()=>worldChoosePlace(entry.id,true);
   g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();worldChoosePlace(entry.id,true);}};
-  worldLayer.append(g);
+  markers.push(g);
  }
+ syncWorldChildren(worldLayer,markers);
  const selectedEvent=worldHistory.record(worldState.event),event=ChronographKyrgyzTheme.eventVisible(selectedEvent,kyrgyzTheme)?selectedEvent:null;
  const lesson=event&&WORLD_HISTORY.mapComparisons?.[event.id];
  for(const [coord,name] of lesson?.places||event?.routeStops||event?.mapPlaces||[]){
@@ -351,6 +358,18 @@ function renderWorldMap(){
   inner.append(sn('circle',{r:12,class:'world-event-ring'}),sn('circle',{r:4,class:'world-event-dot'}));if(!event.mapPlaces?.length){const label=sn('text');label.textContent=wl(event.title);inner.append(label);}g.append(inner);g.onclick=()=>{switchPanel('compare');$('panel-compare').scrollTop=0;};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick();}};g.addEventListener('pointerdown',e=>e.stopPropagation());worldLayer.append(g);
  }
  updateWorldMarkerScale();
+}
+// Keep live nodes in paint order. Reattaching an unchanged SVG subtree
+// invalidates the globe's projected copy, its styles and its hit targets.
+function syncWorldChildren(parent,nodes){
+ if(!parent.firstChild||!parent.insertBefore){parent.replaceChildren(...nodes);return;}
+ const keep=new Set(nodes);
+ for(const child of Array.from(parent.children))if(!keep.has(child))parent.removeChild(child);
+ let cursor=parent.firstChild;
+ for(const node of nodes){
+  if(node===cursor)cursor=cursor.nextSibling;
+  else parent.insertBefore(node,cursor);
+ }
 }
 let worldGlobeLayoutKey='';
 function globeLayoutKey(){return [mapState.scale,svg.clientWidth,svg.clientHeight].join('|');}

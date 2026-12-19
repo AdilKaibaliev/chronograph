@@ -29,8 +29,18 @@ class SvgNode {
   if(name.startsWith('data-'))this.dataset[name.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=String(value);
  }
  getAttribute(name){return this.attributes[name]??null;}
- append(...nodes){this.children.push(...nodes);}
- replaceChildren(...nodes){this.children=[...nodes];}
+ append(...nodes){for(const n of nodes){n.parentNode=this;this.children.push(n);}}
+ replaceChildren(...nodes){for(const n of this.children)n.parentNode=null;this.children=[];this.append(...nodes);}
+ removeChild(n){
+  const i=this.children.indexOf(n);assert(i>=0);
+  this.children.splice(i,1);n.parentNode=null;return n;
+ }
+ insertBefore(n,ref){
+  if(n.parentNode)n.parentNode.removeChild(n);
+  const i=ref?this.children.indexOf(ref):this.children.length;assert(i>=0);
+  this.children.splice(i,0,n);n.parentNode=this;return n;
+ }
+ get nextSibling(){return this.parentNode?.children[this.parentNode.children.indexOf(this)+1]||null;}
  addEventListener(){}
  get firstChild(){return this.children[0]||null;}
 }
@@ -58,6 +68,39 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'territory-runtime.js'),'utf
 vm.runInContext(runtime.slice(start,end),context,{filename:'runtime.js:renderWorldMap'});
 
 const expectedAreas=year=>context.worldHistory.mapAreasAt(year);
+// The live globe observes reattachment, even of identical SVG nodes. Verify
+// that a year change retains stable children and paints in cold-render order.
+{
+ const roots=[context.worldTerritoryLayer,context.worldTerritoryLabels,context.worldLayer];
+ const signature=node=>[node.nodeName,node.attributes,node.textContent,node.children.map(signature)];
+ const snapshot=()=>JSON.stringify([...roots,context.worldDefs].map(signature));
+ context.year=1880;context.renderWorldMap();
+ const coverage=context.worldDefs.children.find(n=>n.attributes.id==='worldPoliticalCoverage');
+ for(const y of [1881,1882,1880]){
+  const layers=[...roots,coverage],old=layers.map(n=>new Set(n.children));
+  const mutations=layers.map(()=>new Set());
+  for(const [i,layer] of layers.entries()){
+   for(const op of ['append','replaceChildren','removeChild','insertBefore']){
+    layer[op]=function(...args){
+     if(op==='replaceChildren')this.children.forEach(n=>mutations[i].add(n));
+     if(op==='append')args.forEach(n=>mutations[i].add(n));
+     else mutations[i].add(args[0]);
+     return SvgNode.prototype[op].apply(this,args);
+    };
+   }
+  }
+  context.year=y;context.renderWorldMap();
+  for(const [i,layer] of layers.entries()){
+   const stable=layer.children.filter(n=>old[i].has(n)&&!mutations[i].has(n));
+   assert(stable.length>layer.children.length*.6,'Excessive replacements '+y+' layer '+i+' '+stable.length+'/'+layer.children.length);
+   for(const op of ['append','replaceChildren','removeChild','insertBefore'])delete layer[op];
+  }
+  const warm=snapshot();
+  layers.forEach(n=>n.replaceChildren());vm.runInContext('worldTerritoryNodes.clear()',context);
+  context.renderWorldMap();
+  assert(warm===snapshot(),'Changed SVG paint order or stale data for '+y);
+ }
+}
 context.year=1950;context.renderWorldTerritories();let pathCompilations=0;const originalPath=context.polygonPath;context.polygonPath=p=>{pathCompilations++;return originalPath(p);};context.renderWorldTerritories();
 assert(pathCompilations<=context.boundaryFrame(1950).zones.length+1,'A warm redraw recalculates political/provincial mask paths');context.polygonPath=originalPath;
 // The same cached selected province must receive the CURRENT parent outline.

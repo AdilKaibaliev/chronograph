@@ -117,7 +117,7 @@ function renderProvinceRemainders(sn,areas){
   p.onpointerup=e=>{if(!down||down.id!==e.pointerId)return;e.stopPropagation();const moved=down.moved;down=null;if(p.hasPointerCapture(e.pointerId))p.releasePointerCapture(e.pointerId);if(moved)queueLocationSave();else open({...e,detail:1,clientX:e.clientX,clientY:e.clientY});};p.onpointercancel=()=>{down=null;};
   p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open();}};layer.append(p);
  }
- worldTerritoryLayer.append(layer);
+ return layer;
 }
 function worldFillOwner(id,byEntry){
  const seen=new Set();while(!seen.has(id)){seen.add(id);const a=byEntry.get(id),parent=a?.sovereign||(a?.relationship!=='occupation'&&a?.overlord);if(!parent)break;id=parent;}return id;
@@ -155,17 +155,19 @@ function renderWorldSupplementFills(sn,areas){
   conflicts.append(sn('use',{href:'#'+id,fill:'black',mask:'url(#'+id+'-mask)'}));
   layer.append(sn('use',{href:'#'+id,fill:r.color,opacity:r.opacity,mask:'url(#'+id+'-mask)','data-fill-owner':r.owner}));
  }
- worldTerritoryLayer.append(layer);
+ const layers=[layer];
  // Cultural/settlement regions are context, not competing sovereign colours.
  // One shared surface and hatch prevent arbitrary dark patches at their overlaps.
- if(context.length){const d=context.join(' '),g=sn('g',{'data-context-fills':'true',mask:'url(#worldContextFill)',opacity:worldAreaOpacity()*.55,'pointer-events':'none'});g.append(sn('path',{d,fill:'#b6b195','fill-rule':'nonzero'}),sn('path',{d,fill:'url(#worldRegionHatch)','fill-rule':'nonzero'}));worldTerritoryLayer.append(g);}
+ if(context.length){const d=context.join(' '),g=sn('g',{'data-context-fills':'true',mask:'url(#worldContextFill)',opacity:worldAreaOpacity()*.55,'pointer-events':'none'});g.append(sn('path',{d,fill:'#b6b195','fill-rule':'nonzero'}),sn('path',{d,fill:'url(#worldRegionHatch)','fill-rule':'nonzero'}));layers.push(g);}
+ return layers;
 }
 function renderWorldTerritories(){
- worldTerritoryLayer.replaceChildren();worldTerritoryLabels.replaceChildren();
+ const layers=[],labels=[];
  worldTerritoryLayer.classList.toggle('hidden-layer',!layerState.empires);worldTerritoryLabels.classList.toggle('hidden-layer',!layerState.empires);
  worldTerritoryLayer.style.setProperty('--area-opacity',worldAreaOpacity());
  const sn=(name,attrs)=>{const n=document.createElementNS(svg.namespaceURI,name);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,v);return n;};
- renderBoundaryAreas(sn,year);
+ const frontier=renderBoundaryAreas(sn,year);
+ if(frontier)layers.push(frontier);
  const rank={uninhabited:0,cultural:1,landscape:2,influence:3,settlement:4,polity:5};
  // Like the original Eurasian layer, every active territory remains on the map.
  // A selected region filters the cards and chronology only.
@@ -178,14 +180,25 @@ function renderWorldTerritories(){
  // not paint a second country colour on top. Their hatching and outlines stay
  // visible; their area tint appears only on land without a political fill.
  if(!worldContextMask){worldContextMask=sn('mask',{id:'worldContextFill',maskUnits:'userSpaceOnUse',x:0,y:0,width:SVG_W,height:SVG_H,'mask-type':'luminance'});worldDefs.append(worldContextMask);}
- if(!worldPoliticalCoverage){worldPoliticalCoverage=sn('g',{id:'worldPoliticalCoverage'});worldDefs.append(worldPoliticalCoverage);}worldPoliticalCoverage.replaceChildren();
+ if(!worldPoliticalCoverage){worldPoliticalCoverage=sn('g',{id:'worldPoliticalCoverage'});worldDefs.append(worldPoliticalCoverage);}
  worldContextMask.replaceChildren(sn('rect',{x:0,y:0,width:SVG_W,height:SVG_H,fill:'white'}),sn('use',{href:'#worldPoliticalCoverage',fill:'black'}));
  const covered=areas.filter(a=>(!a.sovereign||a.detachedProvince)&&!a.overlord&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind));
- for(const a of covered)worldPoliticalCoverage.append(sn('path',{d:worldPolygonPath(a.polygons),fill:'black','fill-rule':'nonzero'}));
- for(const [, ,i]of boundaryFrame(year).zones)worldPoliticalCoverage.append(sn('path',{d:worldPolygonPath(WORLD_HISTORY.boundaryEvidence.shapes[i]),fill:'black','fill-rule':'nonzero'}));
- if(year<1300)for(const p of empireLayer.querySelectorAll('.empire-path[data-empire-type=empire],.empire-path[data-empire-type=local],.empire-path[data-empire-type=fuzzy]'))worldPoliticalCoverage.append(sn('path',{d:p.getAttribute('d'),fill:'black','fill-rule':'nonzero'}));
- renderProvinceRemainders(sn,areas);
- renderWorldSupplementFills(sn,areas);
+ // Coverage paths contain no selection or period metadata. Share them only
+ // when their geometry is identical, consuming duplicates one at a time.
+ const prior=new Map(),coverage=[];
+ for(const p of worldPoliticalCoverage.children){
+  const d=p.getAttribute('d');
+  if(!prior.has(d))prior.set(d,[]);
+  prior.get(d).push(p);
+ }
+ const cover=d=>coverage.push(prior.get(d)?.pop()||sn('path',{d,fill:'black','fill-rule':'nonzero'}));
+ for(const a of covered)cover(worldPolygonPath(a.polygons));
+ for(const [, ,i]of boundaryFrame(year).zones)cover(worldPolygonPath(WORLD_HISTORY.boundaryEvidence.shapes[i]));
+ if(year<1300)for(const p of empireLayer.querySelectorAll('.empire-path[data-empire-type=empire],.empire-path[data-empire-type=local],.empire-path[data-empire-type=fuzzy]'))cover(p.getAttribute('d'));
+ syncWorldChildren(worldPoliticalCoverage,coverage);
+ const remainders=renderProvinceRemainders(sn,areas);
+ if(remainders)layers.push(remainders);
+ layers.push(...renderWorldSupplementFills(sn,areas));
  if(!worldProvinceClips){worldProvinceClips=sn('g',{'data-province-clips':'true'});worldDefs.append(worldProvinceClips);}
  worldProvinceClips.replaceChildren();
  for(const id of new Set(areas.filter(a=>a.sovereign&&!a.detachedProvince&&a.entry===worldState.area).map(a=>a.sovereign))){
@@ -201,7 +214,7 @@ function renderWorldTerritories(){
   const effective=worldState.controlView!=='recognised'&&worldEffectiveArea(a),colour=effective?worldControllerColour(a,parents):a.color;
   const cacheKey=[a.id,wl(['ru','en','ky']),selected,Boolean(grouped),a.overlord===worldState.area,grouped?a.mongolUnionId:null,a.cartographicOverlay,overlayOpacity,boundaryFrame(year).paint[paintId],worldState.controlView||'effective',colour].join('|');
   const saved=worldTerritoryNodes.get(cacheKey);
-  if(saved){worldTerritoryNodes.delete(cacheKey);worldTerritoryNodes.set(cacheKey,saved);const baseMask=saved.g.getAttribute('data-control-base-mask');if(baseMask)saved.g.setAttribute('mask',baseMask);worldTerritoryLayer.append(saved.g);worldTerritoryLabels.append(saved.guide,saved.text);continue;}
+  if(saved){worldTerritoryNodes.delete(cacheKey);worldTerritoryNodes.set(cacheKey,saved);const baseMask=saved.g.getAttribute('data-control-base-mask');if(baseMask)saved.g.setAttribute('mask',baseMask);layers.push(saved.g);labels.push(saved.guide,saved.text);continue;}
   const g=sn('g',{'data-world-area':a.entry,'data-territory-frame':a.id,'data-territory-kind':a.kind,class:'world-territory '+a.kind+(selected?' selected':'')});
   if(a.politicalOutline)g.classList.toggle('political-outline',true);
   if(a.dependencyOutline){g.classList.toggle('imperial-dependency',true);g.setAttribute('data-overlord',a.overlord);}
@@ -235,18 +248,20 @@ function renderWorldTerritories(){
   path.onpointerup=e=>{if(!pointer||pointer.id!==e.pointerId)return;e.stopPropagation();const moved=pointer.moved;pointer=null;try{path.releasePointerCapture(e.pointerId);}catch{}if(!moved)worldChooseTerritory(a.entry);else queueLocationSave();};
   path.onpointercancel=()=>{pointer=null;};
   path.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();worldChooseTerritory(a.entry);}};
-  worldTerritoryLayer.append(g);
+  layers.push(g);
   const ring=(a.polygons.length?a.polygons:[[[entry.coord[0]-.01,entry.coord[1]-.01],[entry.coord[0]+.01,entry.coord[1]+.01],[entry.coord[0]-.01,entry.coord[1]+.01]]]).reduce((best,r)=>{const bounds=p=>{const xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);return (Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys));};return bounds(r)>bounds(best)?r:best;});
   const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),lon=(Math.min(...xs)+Math.max(...xs))/2,lat=(Math.min(...ys)+Math.max(...ys))/2,[x,y]=project(grouped&&a.entry==='late-yuan'?[89,49]:a.label||[lon,lat]);
-  const guide=sn('line',{class:'world-territory-guide','data-guide':a.entry,x1:x,y1:y,x2:x,y2:y});worldTerritoryLabels.append(guide);
+  const guide=sn('line',{class:'world-territory-guide','data-guide':a.entry,x1:x,y1:y,x2:x,y2:y});
   const text=sn('text',{x,y,class:'world-territory-label'+(selected?' selected':''),'text-anchor':'middle','data-entry':a.entry,'data-kind':a.overviewLabel?'polity':a.kind,'data-width':a.labelWidth||(Math.max(...xs)-Math.min(...xs))/360*SVG_W});
   text.textContent=grouped&&a.entry==='late-yuan'?wl(['Монгольская империя и улусы','Mongol Empire and uluses','Монгол империясы жана улустар']):wl(a.short||a.name).split(' · ')[0];
   if(grouped&&a.entry!=='late-yuan'&&!selected)text.dataset.groupHidden='true';
   if(a.sovereign&&!a.overviewLabel)text.dataset.sovereign=a.sovereign;
-  worldTerritoryLabels.append(text);
+  labels.push(guide,text);
   if(worldTerritoryNodes.size>=768)worldTerritoryNodes.delete(worldTerritoryNodes.keys().next().value);
   worldTerritoryNodes.set(cacheKey,{g,guide,text});
  }
+ syncWorldChildren(worldTerritoryLayer,layers);
+ syncWorldChildren(worldTerritoryLabels,labels);
  // Occupation records can overlap (a theatre and one of its provinces).
  // Paint their common hatch once rather than stacking semi-transparent strokes.
  const occupation=areas.filter(a=>a.relationship==='occupation'||a.cartographicOverlay==='resistance'||a.controlStatus==='effective');
