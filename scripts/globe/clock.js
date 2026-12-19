@@ -5,14 +5,9 @@
  const Audio=window.AudioContext||window.webkitAudioContext;
  if((!Audio&&!window.Audio)||window.self!==window.top)return;
  const words={
-  en:['Enable clock sound','Mute clock','Volume','Clock volume','Retry clock sound','Clock sound unavailable','Clock sound'],
-  ru:['Включить звук часов','Выключить звук часов','Громкость','Громкость часов','Повторить загрузку звука','Звук часов недоступен','Звук часов'],
-  ky:['Сааттын үнүн күйгүзүү','Сааттын үнүн өчүрүү','Үн деңгээли','Сааттын үнүнүн деңгээли','Үндү кайра жүктөө','Сааттын үнү жеткиликсиз','Сааттын үнү']
- };
- const prompts={
-  en:['Tap for sound','Tap anywhere to hear the clock','Loading sound…'],
-  ru:['Нажмите для звука','Нажмите в любом месте, чтобы услышать часы','Загрузка звука…'],
-  ky:['Үн үчүн басыңыз','Сааттын үнүн угуу үчүн экрандын каалаган жерин басыңыз','Үн жүктөлүүдө…']
+  en:['Unmute sound','Mute sound','Volume','Clock volume','Retry clock sound','Clock sound unavailable','Sound starts on your first interaction.'],
+  ru:['Включить звук','Отключить звук','Громкость','Громкость часов','Повторить загрузку звука','Звук часов недоступен','Звук начнётся при первом действии на странице.'],
+  ky:['Үндү күйгүзүү','Үндү өчүрүү','Үн деңгээли','Сааттын үнүнүн деңгээли','Үндү кайра жүктөө','Сааттын үнү жеткиликсиз','Экранды биринчи басканда үн чыгат.']
  };
  const byId=id=>document.getElementById(id);
  const storageKey='chronograph.clock.v1';
@@ -32,24 +27,27 @@
   box.id='atlasClock';box.dataset.localeOwned='true';
   box.innerHTML='<button type="button" class="echo-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="echo-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"/><path class="echo-off" d="m16 10 5 5m0-5-5 5"/></svg><span></span></button>'
    +'<button type="button" class="echo-expand" aria-expanded="false" aria-controls="echoLevel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>'
-   +'<div id="echoLevel" hidden><label><span></span><output aria-hidden="true"></output><input id="echoVolume" type="range" min="0" max="100" step="1"></label></div><span class="echo-status" role="status"></span>';
+   +'<div id="echoLevel" hidden><label><span></span><output aria-hidden="true"></output><input id="echoVolume" type="range" min="0" max="100" step="1"></label></div><span class="echo-status" id="echoStatus" role="status"></span>';
   const get=s=>box.querySelector(s),toggle=get('.echo-toggle'),expand=get('.echo-expand'),level=get('#echoLevel'),slider=get('#echoVolume');
+  toggle.setAttribute('aria-describedby','echoStatus');
   let context,source,master,tone,filter,prepared,loading=false,failed=false,mode='',inside=false,ready=false,leaving=false;
   let media=null,mediaURL='',mediaLive=false,mediaPending=false,mediaGain=1,attempt=0;
   const audible=()=>enabled&&!offscreen()&&(mediaLive||Boolean(source&&context?.state==='running'));
   function label(){
    const lang=words[splash?.lang]?splash.lang:words[document.documentElement.lang]?document.documentElement.lang:'en';
-   const copy=words[lang],prompt=prompts[lang],active=audible();
+   const copy=words[lang],active=audible();
    const waiting=enabled&&!failed&&!active&&!loading;
-   const action=failed?copy[4]:active||loading&&enabled?copy[1]:waiting?prompt[0]:copy[0];
+   // The button changes the visitor's preference, even before the browser
+   // grants playback. Only a running player gets the sound waves.
+   const action=failed?copy[4]:enabled?copy[1]:copy[0];
    box.dataset.state=failed?'error':!enabled?'muted':active?'playing':loading?'loading':'waiting';
-   toggle.title=waiting?prompt[1]:action;toggle.setAttribute('aria-label',action);toggle.setAttribute('aria-pressed',String(active));
-   get('.echo-toggle span').textContent=active?copy[6]:loading&&enabled?prompt[2]:action;
+   toggle.title=waiting?action+' · '+copy[6]:action;toggle.setAttribute('aria-label',action);
+   get('.echo-toggle span').textContent=action;
    expand.title=copy[2];expand.setAttribute('aria-label',copy[2]);
    get('label span').textContent=copy[3];slider.setAttribute('aria-label',copy[3]);
    slider.value=String(enabled?volume:0);
    get('output').textContent=slider.value+'%';
-   get('.echo-status').textContent=failed?copy[5]:waiting?prompt[1]:'';
+   get('.echo-status').textContent=failed?copy[5]:waiting?copy[6]:'';
   }
   function fold(open){level.hidden=!open;expand.setAttribute('aria-expanded',String(open))}
   function mix(){
@@ -193,8 +191,8 @@
    if(e.type==='keydown'&&(e.repeat||e.metaKey||e.ctrlKey||e.altKey||['Tab','Shift','Escape','Control','Alt','Meta'].includes(e.key)))return;
    start(true);
   }
-  toggle.addEventListener('click',()=>change(!enabled||failed||!audible()&&!loading));
-  expand.addEventListener('click',()=>{fold(level.hidden);if(!level.hidden)slider.focus({preventScroll:true})});
+  toggle.addEventListener('click',()=>change(failed||!enabled));
+  expand.addEventListener('click',()=>{fold(level.hidden);if(!level.hidden){slider.focus({preventScroll:true});if(enabled&&!audible())start(true)}});
   slider.addEventListener('input',()=>{const v=Number(slider.value);if(v)volume=v;change(v>0)});
   box.addEventListener('keydown',e=>{if(e.key==='Escape'&&!level.hidden){e.preventDefault();fold(false);expand.focus()}});
   box.addEventListener('focusout',e=>{if(e.relatedTarget&&!box.contains(e.relatedTarget))fold(false)});
@@ -204,6 +202,7 @@
    if(offscreen()){
     pauseMedia();levelChange();if(context?.state==='running')context.suspend().catch(()=>{});
    }else {start(false);playMedia();}
+   label();
   }
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pagehide',()=>{leaving=true;visibility()});

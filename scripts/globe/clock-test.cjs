@@ -21,6 +21,7 @@ function simulation({permission=true,saved,fail=false,embedded=false,nativeAllow
    querySelectorAll:()=>[node('sidebar')]
  });
  node('html').lang='ru';node('atlasBootScreen').lang='ru';document.body.dataset.atlasReady='true';
+ node('#echoLevel').hidden=true; // The mock has no HTML parser for the initial hidden attribute.
  for(const id of ['panel-selection','panel-compare','panel-sources','worldEventDetail','worldAreaDetail'])node(id).hidden=true;
  class Observer{
   constructor(cb){this.cb=cb}
@@ -58,8 +59,14 @@ function simulation({permission=true,saved,fail=false,embedded=false,nativeAllow
   get suspended(){return suspended},get contexts(){return contexts},get mode(){return node('box').dataset.mode},get state(){return node('box').dataset.state}};
 }
 async function check(){
+ const action=(s,expected)=>{
+  assert.equal(s.node('.echo-toggle').getAttribute('aria-label'),expected);
+  assert.equal(s.node('.echo-toggle span').textContent,expected);
+ };
  const sim=simulation();
+ action(sim,'Отключить звук');
  await later();assert.equal(sim.mode,'intro');assert.equal(sim.state,'playing');
+ action(sim,'Отключить звук');assert.equal(sim.node('.echo-status').textContent,'');
  assert.equal(sim.contexts,1);assert.equal(sim.requests.length,1);assert.equal(sim.sources.length,1);
  const [src]=sim.sources;assert(src.loop);assert.equal(src.loopEnd-src.loopStart,12);
  const checkMode=(mode,vol)=>{assert.equal(sim.mode,mode);assert.equal(sim.levels[1].value,vol)};
@@ -74,12 +81,12 @@ async function check(){
  sim.node('modal').classes.clear();sim.bind('modal');checkMode('atlas',.18);
  sim.node('sidebar').emit('pointerenter',{pointerType:'mouse'});checkMode('reading',.038);
  sim.node('sidebar').emit('pointerleave');checkMode('atlas',.18);
- sim.node('html').lang='ky';sim.bind('html');assert.match(sim.node('.echo-toggle').title,/Сааттын/);
- sim.node('html').lang='en';sim.bind('html');assert.match(sim.node('.echo-toggle').title,/Mute/);
+ sim.node('html').lang='ky';sim.bind('html');action(sim,'Үндү өчүрүү');
+ sim.node('html').lang='en';sim.bind('html');action(sim,'Mute sound');
  const range=sim.node('#echoVolume');range.value='32';range.emit('input');assert.equal(sim.levels[0].value,.32);
  sim.document.hidden=true;sim.document.emit('visibilitychange');assert(sim.suspended>0);assert.equal(sim.levels[0].value,0);
  sim.document.hidden=false;sim.document.emit('visibilitychange');await later();assert.equal(sim.levels[0].value,.32);
- sim.node('.echo-toggle').emit('click');assert.equal(sim.state,'muted');
+ sim.node('.echo-toggle').emit('click');assert.equal(sim.state,'muted');action(sim,'Unmute sound');
  sim.document.emit('click');await later();assert.equal(sim.levels[0].value,0);
  sim.document.hidden=true;sim.document.emit('visibilitychange');sim.document.hidden=false;sim.document.emit('visibilitychange');
  await later();assert.equal(sim.state,'muted','Mute survives focus changes in this visit');
@@ -99,10 +106,28 @@ async function check(){
  const blocked=simulation({permission:false,nativeAllowed:false});await later();
  assert.equal(blocked.requests.length,1,'Prepare sound during the splash before a gesture');
  assert.equal(blocked.state,'waiting');assert.equal(blocked.sources.length,0,'Respect the browser activation policy');
- assert.equal(blocked.node('.echo-toggle').getAttribute('aria-pressed'),'false');assert.equal(blocked.players[0].calls,1);
- blocked.node('atlasBootScreen').lang='ky';blocked.bind('html');assert.equal(blocked.node('.echo-toggle span').textContent,'Үн үчүн басыңыз');
+ action(blocked,'Отключить звук');assert.equal(blocked.players[0].calls,1);
+ assert.match(blocked.node('.echo-status').textContent,/первом действии/);
+ blocked.node('atlasBootScreen').lang='ky';blocked.bind('html');action(blocked,'Үндү өчүрүү');
  blocked.permission(true);for(const event of ['pointerdown','pointerup','click'])blocked.document.emit(event);
  await later();assert.equal(blocked.state,'playing');assert.equal(blocked.requests.length,1);assert.equal(blocked.sources.length,1);
+ action(blocked,'Үндү өчүрүү');assert.equal(blocked.node('.echo-status').textContent,'');
+ // The first click can opt out of pending playback, without ever starting a player.
+ const silent=simulation({permission:false,nativeAllowed:false});await later();
+ const button=silent.node('.echo-toggle');
+ silent.permission(true);
+ for(const type of ['pointerdown','pointerup','click'])silent.document.emit(type,{target:button});
+ button.emit('click');await later();
+ assert.equal(silent.state,'muted');action(silent,'Включить звук');
+ silent.document.emit('pointerdown');silent.node('.cs-enter').emit('click');silent.document.emit('keydown',{key:'ArrowRight'});
+ await later();assert.equal(silent.sources.length,0);assert(silent.players[0].paused);
+ button.emit('click');await later();assert.equal(silent.state,'playing');action(silent,'Отключить звук');
+ assert.equal(silent.sources.length,1);assert.equal(silent.requests.length,1);
+ const early=simulation();early.node('.echo-toggle').emit('click');await later();
+ assert.equal(early.state,'muted');assert.equal(early.sources.length,0,'Respect mute during decode');
+ const volume=simulation({permission:false,nativeAllowed:false});await later();volume.permission(true);
+ volume.node('.echo-expand').emit('click');await later();assert.equal(volume.state,'playing');
+ assert.equal(volume.sources.length,1);assert.equal(volume.requests.length,1);
  const quick=simulation({permission:false});quick.node('.cs-enter').emit('click');quick.permission(true);quick.document.emit('touchend');
  await later();assert.equal(quick.mode,'atlas');assert.equal(quick.levels[1].value,.18);
  const failed=simulation({fail:true});await later();assert.equal(failed.state,'error');failed.node('.cs-enter').emit('click');
@@ -112,7 +137,11 @@ async function check(){
  assert.equal(track.length,1);assert(track[0].bytes<=150000&&m.startupAssets.includes(track[0].url));
  const built=read('public'+m.assets.find(a=>/\/atlas-splash\.[^.]+\.js$/.test(a.url)).url);
  assert(built.includes(read('scripts/globe/clock.js').replace('/assets/globe/echo-clock.mp3',track[0].url)));
- assert(!read('public/index.html').includes(track[0].url),'Muted visitors must not preload sound');
+ const page=read('public/index.html'),preload='<link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+track[0].url+'">';
+ assert(page.includes(preload)&&page.indexOf(preload)<page.indexOf('</head>'),'Discover the clock before the atlas loads');
+ assert.equal(page.split(track[0].url).length,2,'Only one fetch preload');
+ assert(!read('scripts/globe/clock.css').includes('.echo-toggle::before'),'No play button on the intro');
+ assert(!/Tap for sound|Нажмите для звука|Үн үчүн басыңыз/.test(built));
  console.log(JSON.stringify({pass:true,clock:'automatic on entry, native playback, gesture fallback, session mute, play, reading, volume, hidden tab, embed, retry',bytes:track[0].bytes}));
 }
 module.exports=check;

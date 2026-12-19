@@ -17,12 +17,8 @@
 #atlasClock svg{height:20px;width:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 #atlasClock .echo-expand svg{width:14px;height:14px}
 #atlasClock button[aria-expanded=true] svg{transform:rotate(180deg)}
-#atlasClock [aria-pressed=true] .echo-off,#atlasClock [aria-pressed=false] .echo-on{display:none}
+#atlasClock:not([data-state=playing]) .echo-on,#atlasClock:not([data-state=muted]) .echo-off{display:none}
 #atlasClock[data-state=muted]{color:#bbc7d0;border-color:#52636d}
-#atlasClock:is([data-state=waiting],[data-state=loading]) .echo-toggle svg{display:none}
-#atlasClock[data-state=waiting] .echo-toggle::before{content:"";width:0;height:0;border:6px solid transparent;border-left:9px solid currentColor;margin-right:-5px}
-#atlasClock[data-state=loading] .echo-toggle::before{content:"…";font-size:18px}
-#atlasBootScreen #atlasClock[data-state=waiting]{color:#ffe2a0;border-color:#c8a364;background:#171e25eb}
 #atlasClock[data-state=error]{color:#ffc19f}
 #atlasClock .echo-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #echoLevel{

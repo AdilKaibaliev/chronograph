@@ -54,7 +54,8 @@ const dataAssets=parts.map((s,i)=>asset('atlas-data-'+String(i).padStart(3,'0'),
 const geometryManifest=pack.finish();
 // Discover the intro before the larger map downloads. Sound is requested by
 // the intro itself so the saved mute setting is known before any audio fetch.
-html=html.replace('<head>','<head><link rel="preload" as="script" fetchpriority="high" href="'+splashScript+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'"><link rel="stylesheet" href="'+splashStyle+'">');
+// The same-origin fetch in clock.js consumes this preload before atlas hydration.
+html=html.replace('<head>','<head><link rel="preload" as="script" fetchpriority="high" href="'+splashScript+'"><link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+clockTrack+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'"><link rel="stylesheet" href="'+splashStyle+'">');
 // Regional lookup must not block the loader behind a slow serverless request.
 // The loader waits briefly for it only when no explicit language was chosen.
 html=html.replace('</head>','<script async id="atlasLocale" src="/api/atlas-locale"></script></head>');
