@@ -9,6 +9,7 @@ function fixture(initialYear=610){
  const chunks=[
   {url:'base0',urls:parts('base',[[0,[[1,2]]]]),ids:[0],fallback:[],ranges:[[610,611]]},
   {url:'old0',urls:parts('old',[[1,Array.from({length:100},(_,i)=>[i,i+1])]],6),ids:[1],fallback:[],ranges:[[1000,1100]]},
+  {url:'next0',urls:parts('next',[[1,[[6,7]]]]),ids:[1],fallback:[],ranges:[[1100,1200]]},
   {url:'new0',urls:parts('new',[[2,[[3,4]]]]),ids:[2],fallback:[],ranges:[[2000,2100]]},
   {url:'shared0',urls:parts('shared',[[3,[[5,6]]]]),ids:[3],fallback:[],ranges:[[1000,1100],[2000,2100]]}
  ];
@@ -29,6 +30,28 @@ module.exports=async function testScheduling(){
  assert.notEqual(boot.body.dataset.atlasReady,'true','Never announce ready before selected geometry exists');
  for(let i=0;i<100&&boot.body.dataset.atlasReady!=='true';i++){boot.complete(()=>true);await tick();}
  await boot.api.ready;assert.equal(boot.body.dataset.atlasReady,'true');assert.equal(boot.timers.size,0);
+
+ // A playing timeline can warm an adjacent band. Merely previewing, a
+ // paused timeline, and a mobile data-saver preference must not fetch it.
+ const warm=fixture(1000);
+ for(let i=0;i<100&&warm.body.dataset.atlasReady!=='true';i++){warm.complete(()=>true);await tick();}
+ await warm.api.ready;
+ const {context}=warm;
+ warm.api.show(1099,()=>{});await tick();
+ assert(!warm.calls.some(c=>c.url==='next0'));
+ context.document.getElementById=id=>id==='playBtn'?{getAttribute:()=> 'true'}:null;
+ warm.api.preview(1099);await tick();
+ assert(!warm.calls.some(c=>c.url==='next0'));
+ context.window.navigator={connection:{saveData:true}};
+ warm.api.preview(1099);warm.api.show(1099,()=>{});await tick();
+ assert(!warm.calls.some(c=>c.url==='next0'));
+ context.window.navigator.connection.saveData=false;
+ warm.api.show(1099,()=>{});await until(()=>warm.calls.some(c=>c.url==='next0'),'Prefetch next band during playback');
+ warm.complete(()=>true);await tick();
+ const visible=[];warm.api.show(1100,y=>visible.push(y));
+ await until(()=>visible.length===1,'Previously prefetched geometry is applied at its date');
+ assert.deepEqual(visible,[1100]);assert.equal(warm.calls.filter(c=>c.url==='next0').length,1);
+ assert.equal(warm.timers.size,0);
 
  // A selection abandons both active and queued requests of the previous year.
  const f=fixture();for(let i=0;i<100&&f.body.dataset.atlasReady!=='true';i++){f.complete(()=>true);await tick();}await f.api.ready;

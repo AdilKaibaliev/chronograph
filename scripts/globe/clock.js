@@ -28,7 +28,7 @@
    +'<button type="button" class="echo-expand" aria-expanded="false" aria-controls="echoLevel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>'
    +'<div id="echoLevel" hidden><label><span></span><output aria-hidden="true"></output><input id="echoVolume" type="range" min="0" max="100" step="1"></label></div><span class="echo-status" role="status"></span>';
   const get=s=>box.querySelector(s),toggle=get('.echo-toggle'),expand=get('.echo-expand'),level=get('#echoLevel'),slider=get('#echoVolume');
-  let context,source,master,tone,filter,loading=false,failed=false,mode='',inside=false,ready=false,leaving=false;
+  let context,source,master,tone,filter,prepared,loading=false,failed=false,mode='',inside=false,ready=false,leaving=false;
   function label(){
    const copy=words[splash?.lang]||words[document.documentElement.lang]||words.en;
    const waiting=enabled&&!failed&&!source&&!loading;
@@ -84,18 +84,28 @@
    master.gain.setTargetAtTime(enabled&&!offscreen()?volume/100:0,context.currentTime,.019);
   }
   function error(){
-   loading=false;failed=true;label();
+   prepared=null;loading=false;failed=true;label();
    if(context?.state==='running')context.suspend().catch(()=>{});
+  }
+  // Download and decode while the intro is visible, including when the
+  // browser holds resume() until activation. No request for a saved mute.
+  function prepare(){
+   if(!prepared)prepared=(async()=>{
+    const signal=window.AbortSignal?.timeout?.(18000);
+    const res=await fetch(url,{signal,priority:'high'});
+    if(!res.ok)throw Error('Clock audio');
+    return context.decodeAudioData(await res.arrayBuffer());
+   })().catch(()=>null);
+   return prepared;
   }
   async function load(){
    if(!context||context.state!=='running'||loading||failed||!enabled||offscreen())return;
    if(source){levelChange();return}
    loading=true;label();
-   const signal=window.AbortSignal?.timeout?.(18000);
    try{
-    const res=await fetch(url,{signal,priority:'low'});
-    if(!res.ok)throw Error('Clock audio');
-    const buffer=await context.decodeAudioData(await res.arrayBuffer());
+    const buffer=await prepare();
+    if(!buffer)throw Error('Clock audio');
+    if(!enabled||offscreen()||context.state!=='running'){loading=false;label();return}
     // Guard samples preserve the reverb at both ends. The loop spans exactly
     // twelve seconds regardless of MP3 priming and the device sample rate.
     const sr=buffer.sampleRate,at=Math.round(sr*.13),end=at+12*sr,blend=Math.round(sr*.052);
@@ -113,19 +123,19 @@
     tone=context.createGain();tone.gain.value=0;
     filter=context.createBiquadFilter();filter.type='lowpass';filter.Q.value=-2;
     player.connect(filter);filter.connect(tone);tone.connect(master);master.connect(context.destination);
-    mode='';mix();levelChange();player.start(0,player.loopStart);source=player;loading=false;label();
+    mode='';mix();levelChange();player.start(0,player.loopStart);source=player;prepared=null;loading=false;label();
    }catch{error()}
   }
   function start(gesture){
    if(!enabled||offscreen()||failed)return;
    try{
     if(!context){
-     if(!gesture&&window.navigator?.getAutoplayPolicy?.('audiocontext')==='disallowed')return;
      context=new Audio();
      context.onstatechange=()=>{if(context.state==='running'){
        if(offscreen()||!enabled||failed)context.suspend().catch(()=>{});else load();
-     }};
+     }else if(enabled&&!failed&&!offscreen())label();};
     }
+    if(!source)prepare();
     if(context.state==='running'){load();return}
     // A blocked resume can stay pending until a trusted input. It must never
     // delay the intro, the main loader, or the visitor's first interaction.
@@ -163,7 +173,7 @@
   const boot=new MutationObserver(watchAtlas);
   boot.observe(document.body,{attributes:true,attributeFilter:['data-atlas-ready']});
   new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  header.append(box);label();watchAtlas();mix();start(false);
+  header.append(box);label();start(false);watchAtlas();mix();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

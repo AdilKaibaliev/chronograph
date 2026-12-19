@@ -52,6 +52,9 @@ html=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/g,(_,script)=>{
 if(assignments.length)parts.push(assignments.join('\n'));
 const dataAssets=parts.map((s,i)=>asset('atlas-data-'+String(i).padStart(3,'0'),s));
 const geometryManifest=pack.finish();
+// Discover the intro before the larger map downloads. Sound is requested by
+// the intro itself so the saved mute setting is known before any audio fetch.
+html=html.replace('<head>','<head><link rel="preload" as="script" fetchpriority="high" href="'+splashScript+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'"><link rel="stylesheet" href="'+splashStyle+'">');
 // Regional lookup must not block the loader behind a slow serverless request.
 // The loader waits briefly for it only when no explicit language was chosen.
 html=html.replace('</head>','<script async id="atlasLocale" src="/api/atlas-locale"></script></head>');
@@ -69,7 +72,7 @@ geometryManifest.startup=startup;geometryManifest.fallback=dataAssets;
 // Discover immutable metadata with the document, before the loader executes.
 // Matching fetch/CORS mode lets the loader consume the same HTTP-cache entries.
 html=html.replace('</head>',startup.map(src=>'<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">').join('')+'</head>');
-const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+');');
+const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+','+require('./ring-codec.cjs').expand.toString()+');');
 let inserted=false;html=html.replaceAll('<!--atlas-runtime-->',()=>{if(inserted)return '';inserted=true;return '<script defer src="'+splashScript+'"></script><script defer src="'+loader+'"></script>';});
 const atlasStyles=[];
 html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset('atlas',css,'css');atlasStyles.push(url);return '<link rel="stylesheet" href="'+url+'">';});
@@ -77,7 +80,6 @@ html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset
 // date is hydrated. Visibility preserves layout measurements during startup.
 html=html.replace('</head>','<style id="atlas-boot-style">html{background:#050810}body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}#atlasBootScreen{position:fixed;inset:16% 20px auto;text-align:center;color:#ddbd7d;font:24px Georgia,serif;letter-spacing:.12em}#atlasBootScreen img{display:block;width:52px;height:52px;margin:0 auto 16px}body[data-atlas-ready="true"] #atlasBootScreen:not([data-splash]){display:none}</style></head>');
 html=html.replace('<body>','<body><div id="atlasBootScreen" aria-hidden="true"><img src="/logo.svg" alt="">CHRONOGRAPH</div>');
-html=html.replace('</head>','<link rel="stylesheet" href="'+splashStyle+'"><link rel="preload" as="image" href="'+earthTexture+'"></head>');
 const style=`:root{color-scheme:dark;font-family:Georgia,serif;background:#1e1c17;color:#ece3d0}*{box-sizing:border-box}body{margin:0}a{color:#ddbd7d;text-underline-offset:4px}a:hover{color:#fff}a:focus-visible{outline:2px solid #ddbd7d;outline-offset:5px}header,main,footer{max-width:1080px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid #62543a;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:24px}.brand img{width:52px;height:52px}nav{display:flex;gap:16px;flex-wrap:wrap;font:15px system-ui}h1{font-size:clamp(30px,5vw,54px);line-height:1.12;max-width:850px}h2{font-size:27px;margin-top:42px}h3{font-size:22px}p,li{font-size:18px;line-height:1.65;max-width:900px}.eyebrow{font:13px system-ui;letter-spacing:.1em;color:#c5a76c}.cta{display:inline-block;background:#c5a76c;color:#1e1c17;padding:13px 20px;text-decoration:none;border-radius:8px;font:600 16px system-ui}.cta:hover{background:#dfc58c;color:#1e1c17}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.tile,article{padding:22px;border:1px solid #514833;border-radius:12px;background:#25221b}.tile h3{margin:0 0 10px}.tile p{font-size:16px}article{margin:18px 0}article p{margin:12px 0}.source{font:14px/1.6 system-ui;color:#bdb299}.back{font:15px system-ui}footer{font:14px/1.6 system-ui;border-top:1px solid #514833;margin-top:30px}.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:#1e1c17;padding:10px}@media(max-width:500px){header,main,footer{padding:18px}header nav{gap:12px}p,li{font-size:17px}}`;
 const css=asset('guide',style,'css');
 const guide=l=>'/'+l+'/guide',region=(l,id)=>'/'+l+'/history/'+id;

@@ -1,5 +1,5 @@
 // Date-aware geometry loading. Metadata stays available to searches and lessons.
-(function startAtlas(manifest,runtimes){
+(function startAtlas(manifest,runtimes,expand){
  const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
  function hydrate(v,strings){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasString)){const s=strings?.[v.$atlasString];if(typeof s!=='string')throw Error('Invalid atlas text');return s;}if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k],strings);return v;}
  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;
@@ -7,7 +7,8 @@
  const status=document.createElement('button');status.id='atlasLoadStatus';status.type='button';status.setAttribute('role','status');status.style.cssText='position:fixed;z-index:10000;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100vw - 40px);padding:14px 22px;border:1px solid #c5a76c;border-radius:8px;background:#25221b;color:#f2dfaf;font:16px system-ui';status.hidden=true;document.body.append(status);
  const needed=y=>manifest.chunks.filter(c=>c.ranges.some(r=>r[0]<=y&&y<r[1]));
  function load(c){if(loaded.has(c.url))return Promise.resolve();if(pending.has(c.url))return pending.get(c.url);
-  const p=readBundle(c.urls,c.fallback).then(rows=>{
+  const p=readBundle(c.urls,c.fallback).then(bundle=>{
+   const rows=Array.isArray(bundle)?bundle:expand(bundle);
    if(rows.length!==c.ids.length||rows.some(([id,value],i)=>id!==c.ids[i]||!Array.isArray(value)))throw Error('Unexpected map data');
    for(const [id,value]of rows){const target=arrays[id];target.length=0;for(const item of value)target.push(item);}loaded.add(c.url);
   }).finally(()=>{if(pending.get(c.url)===p)pending.delete(c.url);});pending.set(c.url,p);return p;
@@ -16,7 +17,21 @@
  function busy(){status.hidden=false;status.disabled=true;status.textContent=labels[0];document.body.setAttribute('aria-busy','true');}
  function done(){status.hidden=true;document.body.removeAttribute('aria-busy');}
  function fail(retry){status.disabled=false;status.textContent=labels[1];status.onclick=retry;document.body.removeAttribute('aria-busy');}
- const api={get pendingYear(){return pendingYear;},preview(y){++intent;pendingYear=Number(y);if(!booting)prioritize(pendingYear);done();},show(y,render){const token=++intent;y=Number(y);if(!booting)prioritize(y);if(needed(y).every(c=>loaded.has(c.url))){pendingYear=null;done();return true;}pendingYear=y;busy();ensure(y).then(()=>{if(token!==intent)return;pendingYear=null;done();render(y);}).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});return false;}};
+ const api={
+  get pendingYear(){return pendingYear;},
+  preview(y){++intent;pendingYear=Number(y);if(!booting)prioritize(pendingYear);done();},
+  show(y,render){
+   const token=++intent;y=Number(y);
+   const selected=needed(y),ready=selected.every(c=>loaded.has(c.url));
+   if(!booting)prioritize(y,selected,ready);
+   if(ready){pendingYear=null;done();return true;}
+   pendingYear=y;busy();ensure(y).then(()=>{
+    if(token!==intent)return;
+    pendingYear=null;done();render(y);
+   }).catch(()=>{if(token===intent)fail(()=>api.show(y,render));});
+   return false;
+  }
+ };
  window.CHRONOGRAPH_LOADER=api;
  const scripts=new Map();
  function script(src){if(scripts.has(src))return scripts.get(src);const p=new Promise((resolve,reject)=>{const s=document.createElement('script');let settled=false;const timer=setTimeout(()=>finish(Error('Map script timed out')),45000);function finish(error){if(settled)return;settled=true;clearTimeout(timer);s.onload=s.onerror=null;if(error){scripts.delete(src);s.remove();reject(error);}else resolve();}s.src=src;s.onload=()=>finish();s.onerror=()=>finish(Error('Map script unavailable'));document.body.append(s);});scripts.set(src,p);return p;}
@@ -26,20 +41,37 @@
  const obsolete=()=>Object.assign(Error('Superseded map request'),{name:'AbortError'});
  function slot(entry){return new Promise((resolve,reject)=>{entry.resolve=resolve;entry.reject=reject;if(inflight<4){inflight++;entry.active=true;resolve();}else queue.push(entry);});}
  function release(){while(queue.length){const entry=queue.shift();if(entry.obsolete)continue;entry.active=true;entry.resolve();return;}inflight--;}
- function prioritize(year){
-  const selected=needed(year),chunkUrls=new Set(selected.map(c=>c.url)),urls=new Set(selected.flatMap(c=>typeof DecompressionStream==='function'?c.urls:c.fallback));
+ // At the end of a period, fetch just the next compressed file during play.
+ // Never hydrate future shapes into the current map or fetch on slider previews.
+ let warmUrl='';
+ function nextFile(year,selected){
+  const net=window.navigator?.connection;
+  if(document.hidden||net?.saveData||/2g/.test(net?.effectiveType)||typeof DecompressionStream!=='function')return '';
+  if(document.getElementById('playBtn')?.getAttribute('aria-pressed')!=='true')return '';
+  const end=selected.flatMap(c=>c.ranges).find(([from,to])=>from<=year&&year<to&&to-year<=3)?.[1];
+  if(!end||end>2026)return '';
+  const next=needed(end).find(c=>!loaded.has(c.url)&&!pending.has(c.url)&&c.urls.length===1);
+  return next?.url||'';
+ }
+ function prioritize(year,selected=needed(year),ready=false){
+  const chunkUrls=new Set(selected.map(c=>c.url)),urls=new Set(selected.flatMap(c=>typeof DecompressionStream==='function'?c.urls:c.fallback));
+  const warm=ready?nextFile(year,selected):'';
+  if(warm)urls.add(warm);
+  if(warmUrl&&!urls.has(warmUrl))received.delete(warmUrl);
+  warmUrl=warm;
   // A new date must not wait behind downloads for abandoned slider positions.
   // Keep shared chunks and completed parts; cancel only no-longer-needed work.
   for(const [url,entry]of requests)if(!urls.has(url)){entry.obsolete=true;entry.controller?.abort();if(!entry.active)entry.reject(obsolete());if(requests.get(url)===entry)requests.delete(url);}
   for(const url of pending.keys())if(!chunkUrls.has(url))pending.delete(url);
+  if(warm&&!received.has(warm)&&!requests.has(warm))read(warm,'arrayBuffer','low').catch(()=>{});
  }
- function read(url,format){
+ function read(url,format,priority='auto'){
   if(received.has(url))return Promise.resolve(received.get(url));if(requests.has(url))return requests.get(url).promise;
   const entry={obsolete:false,active:false};
   const p=(async()=>{await slot(entry);try{for(let attempt=0;attempt<2;attempt++){
    if(entry.obsolete)throw obsolete();
    const controller=entry.controller=new AbortController(),timer=setTimeout(()=>controller.abort(),attempt?60000:45000);
-   try{const r=await fetch(url,{signal:controller.signal});if(!r.ok){const error=Error('Map data '+r.status);error.retryable=r.status===408||r.status===429||r.status>=500;throw error;}const value=await r[format]();if(entry.obsolete)throw obsolete();received.set(url,value);return value;}
+   try{const r=await fetch(url,{signal:controller.signal,priority});if(!r.ok){const error=Error('Map data '+r.status);error.retryable=r.status===408||r.status===429||r.status>=500;throw error;}const value=await r[format]();if(entry.obsolete)throw obsolete();received.set(url,value);return value;}
    catch(error){if(entry.obsolete||attempt||error.retryable===false)throw error;}
    finally{clearTimeout(timer);}
   }}finally{release();if(requests.get(url)===entry)requests.delete(url);}})();entry.promise=p;requests.set(url,entry);return p;
@@ -64,7 +96,12 @@
   // The required 610 base map still downloads in parallel with both.
   const base=ensure(610).then(()=>null,error=>error);
   const metadata=(async()=>{if(!dataReady){
-   if(typeof DecompressionStream==='function'){const bundle=await readBundle(manifest.startup,[]);window.CHRONOGRAPH_DATA=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings):hydrate(bundle);}
+   if(typeof DecompressionStream==='function'){
+    const bundle=await readBundle(manifest.startup,[]);
+    const data=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings):hydrate(bundle);
+    if(bundle.coast)data.WORLD_HISTORY.displayCartography.land=expand(bundle.coast);
+    window.CHRONOGRAPH_DATA=data;
+   }
    else for(const src of manifest.fallback)await script(src);
    if(typeof DecompressionStream!=='function')hydrate(window.CHRONOGRAPH_DATA);dataReady=true;
   }})();

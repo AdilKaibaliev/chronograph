@@ -1042,7 +1042,7 @@
       stage.setAttribute('aria-busy', 'true');
       if (!rebuildRequestedAt) rebuildRequestedAt = performance.now();
       clearTimeout(rebuildTimer);
-      rebuildTimer = setTimeout(() => { rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = true; requestDraw(); }, Math.max(0, Math.min(85, 240 - (performance.now() - rebuildRequestedAt))));
+      rebuildTimer = setTimeout(() => { rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = true; requestDraw(); }, Math.max(0, Math.min(16, 48 - (performance.now() - rebuildRequestedAt))));
     }
     function compile(type, code) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error('Globe shader compilation failed'); return s; }
     function initEarth() {

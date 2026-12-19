@@ -39,7 +39,7 @@ function simulation({permission=true,saved,fail=false,embedded=false}={}){
   createBufferSource(){const src={starts:0,connect(){},start(){src.starts++}};sources.push(src);return src}
  }
  const scope=Object.assign(node('window'),{document,MutationObserver:Observer,AudioContext:Sound,queueMicrotask,
-  fetch:async url=>{requests.push(url);return {ok:!fail,arrayBuffer:async()=>new ArrayBuffer(1)}},
+  fetch:async (url,options)=>{requests.push(url);assert.equal(options.priority,'high');return {ok:!fail,arrayBuffer:async()=>new ArrayBuffer(1)}},
   localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});
  scope.window=scope;scope.self=scope;scope.top=embedded?{}:scope;
  vm.runInNewContext(read('scripts/globe/clock.js'),scope);
@@ -75,7 +75,8 @@ async function check(){
  muted.node('.echo-toggle').emit('click');await later();assert.equal(muted.levels[0].value,.32);
  assert.equal(src.starts,1);assert.equal(sim.requests.length,1);assert.equal(sim.sources.length,1);
  const blocked=simulation({permission:false});await later();
- assert.equal(blocked.requests.length,0);assert.equal(blocked.state,'waiting');
+ assert.equal(blocked.requests.length,1,'Prepare sound during the splash before a gesture');
+ assert.equal(blocked.state,'waiting');assert.equal(blocked.sources.length,0,'Respect the browser activation policy');
  blocked.permission(true);for(const event of ['pointerdown','pointerup','click'])blocked.document.emit(event);
  await later();assert.equal(blocked.state,'playing');assert.equal(blocked.requests.length,1);assert.equal(blocked.sources.length,1);
  const quick=simulation({permission:false});quick.node('.cs-enter').emit('click');quick.permission(true);quick.document.emit('touchend');

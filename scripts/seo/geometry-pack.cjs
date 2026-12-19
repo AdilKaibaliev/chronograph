@@ -1,6 +1,7 @@
 'use strict';
 // Coordinates are shared losslessly and loaded by their dated use, not rounded.
 const assert=require('node:assert/strict');
+const rings=require('./ring-codec.cjs');
 function ranges(list){const out=[];for(const r of list.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])){const last=out.at(-1);if(last&&r[0]<=last[1])last[1]=Math.max(last[1],r[1]);else out.push(r.slice());}return out;}
 module.exports=function geometryPack(asset){
  const geometries=[],ids=new Map(),landscapes=new Map();let empires=[];
@@ -44,8 +45,10 @@ module.exports=function geometryPack(asset){
   // base period separate instead of downloading seven centuries for every visit.
   const chunks=[],bands=[-350000,-7000,-3400,-2000,-1000,-500,-1,1,200,400,610,632,661,750,900,1000,1100,1200,1260,1300,1454,1601,1700,1800,1850,1880,1900,1919,1939,1946,1961,1992,2011,2027],zlib=require('node:zlib');
   for(let i=0;i<bands.length-1;i++){
-   const from=bands[i],to=bands[i+1],rows=geometries.flatMap((g,id)=>g.dates.some(r=>r[0]<to&&r[1]>from)?[[id,g.value]]:[]),json=JSON.stringify(rows),compressed=zlib.gzipSync(json,{level:9}),urls=[],fallback=[];
-   assert.equal(zlib.gunzipSync(compressed).toString(),json);
+   const from=bands[i],to=bands[i+1],rows=geometries.flatMap((g,id)=>g.dates.some(r=>r[0]<to&&r[1]>from)?[[id,g.value]]:[]),json=JSON.stringify(rows),urls=[],fallback=[];
+   const packed=json.length<30000?json:JSON.stringify(rings.pack(rows));
+   const compressed=zlib.gzipSync(packed.length<json.length?packed:json,{level:9});
+   assert.equal(JSON.stringify(rings.expand(JSON.parse(zlib.gunzipSync(compressed)))),json,'Lossless dated map '+from);
    for(let offset=0;offset<compressed.length;offset+=850000)urls.push(asset('map-'+from+'-'+urls.length,compressed.subarray(offset,offset+850000),'bin'));
    let group=[],size=2;const flush=()=>{if(group.length){fallback.push(asset('map-json-'+from+'-'+fallback.length,JSON.stringify(group),'json'));group=[];size=2;}};
    for(const row of rows){const n=Buffer.byteLength(JSON.stringify(row))+1;if(size+n>850000)flush();group.push(row);size+=n;}flush();
