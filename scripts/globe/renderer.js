@@ -309,7 +309,48 @@
     };
   }
   function changedMutations(mutations) {
-    return mutations.filter(m => m.type !== 'attributes' || m.oldValue !== m.target.getAttribute(m.attributeName));
+    // Flat-map collision checks temporarily hide and restore labels in the
+    // same task. Compare the first style with the final value in this batch.
+    const styles = new Set();
+    return mutations.filter(m => {
+      if (m.type !== 'attributes') return true;
+      if (m.attributeName === 'style') {
+        if (styles.has(m.target)) return false;
+        styles.add(m.target);
+      }
+      return m.oldValue !== m.target.getAttribute(m.attributeName);
+    });
+  }
+  function patchProjectedChildren(parent, children, retained) {
+    const desired = Array.from(children, child => retained.get(child) || child);
+    const keep = new Set(desired);
+    for (const child of Array.from(parent.childNodes)) if (!keep.has(child)) parent.removeChild(child);
+    let cursor = parent.firstChild;
+    for (const node of desired) {
+      if (cursor === node) cursor = cursor.nextSibling;
+      else parent.insertBefore(node, cursor);
+    }
+  }
+  // Only structural SVG wrappers are reconciled. A changed fill, mask,
+  // transform, language, or interaction target still gets its new clone.
+  function commitProjectedLayers(containers, slots, mounted, root, children) {
+    const retained = new Map(slots.map(({slot,node}) => [slot,node]));
+    for (const {original,entry} of containers) {
+      const fresh = entry.node, old = mounted.get(original);
+      if (old && old.localName === fresh.localName && old.attributes.length === fresh.attributes.length &&
+          Array.from(fresh.attributes).every(attr => old.getAttributeNS(attr.namespaceURI, attr.localName) === attr.value)) {
+        patchProjectedChildren(old, fresh.childNodes, retained);
+        retained.set(fresh, old);
+        entry.node = old;
+      } else mounted.set(original, fresh);
+    }
+    // Slots in already reconciled wrappers have been consumed. Resolve the
+    // rest inside new branches, then commit the top-level defs and viewport.
+    const top = new Set(children);
+    for (const [slot, node] of retained) {
+      if (slot.parentNode && !top.has(slot) && !retained.has(slot.parentNode)) slot.replaceWith(node);
+    }
+    patchProjectedChildren(root, children, retained);
   }
   function createSubtreeCache() {
     let entries = new WeakMap(), context = '';
@@ -512,9 +553,13 @@
     const textureProjection = d3.geoProjection((lambda, phi) => [lambda, phi * coordinates.height * 360 / (coordinates.latSpan * coordinates.width)]).scale(coordinates.longitudeRadius).translate([coordinates.width / 2, coordinates.latMax * coordinates.height / coordinates.latSpan]).precision(.12);
     const texturePath = d3.geoPath(textureProjection);
     const parsed = new WeakMap(), geographicShapes = new WeakMap(), mapped = new WeakMap(), simplified = new WeakMap(), canonicalShapes = createBoundedCache(), projectedPaths = createProjectionCache(), texturePaths = new WeakMap(), sphereShape = { type: 'Sphere' }, subtreeCache = createSubtreeCache();
-    let reusedSubtrees = [];
+    let reusedSubtrees = [], stagedContainers = [];
+    const mountedContainers = new WeakMap();
+    const horizonDefs = svgNode('defs'), horizon = svgNode('clipPath', { id: 'atlasGlobeHorizon' }), horizonCircle = svgNode('circle');
+    horizon.append(horizonCircle); horizonDefs.append(horizon);
+    let lastProjection = '';
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
-    let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', rebuildTimer = 0, rebuildRequestedAt = 0, wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
+    let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }, projectionDirty = true;
     let geographicTextureWidth = 2048, rasterDecoding = false;
     const geographicBounds = new WeakMap();
@@ -623,7 +668,7 @@
       syncLights();
       if (sourceHadFocus && state.mode === 'globe') overlay.focus({ preventScroll: true });
       if (state.mode === 'globe') { scheduleRebuild(); requestDraw(); }
-      else { terrain?.pause(); cancelRaster(); clearTimeout(rebuildTimer); rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = false; stage.removeAttribute('aria-busy'); }
+      else { terrain?.pause(); cancelRaster(); rebuilding = false; stage.removeAttribute('aria-busy'); }
     }
     switcher.onclick = () => { setMode(state.mode === 'globe' ? 'flat' : 'globe'); options.onSave?.(); };
     function localMatrix(node) {
@@ -684,7 +729,12 @@
       }
       const recordStart = records.length, cloneStart = buildMetrics.clones, reuseStart = buildMetrics.reused;
       const node = cloneBranch(original, parent, local, inDefinition);
-      if (node) subtreeCache.set(original, { key, node, records: records.slice(recordStart), nodes: buildMetrics.clones - cloneStart + buildMetrics.reused - reuseStart });
+      if (node) {
+        const entry = { key, node, records: records.slice(recordStart), nodes: buildMetrics.clones - cloneStart + buildMetrics.reused - reuseStart };
+        subtreeCache.set(original, entry);
+        if (['g','defs','mask','clipPath'].includes(node.localName) && entry.records[0]?.node !== node &&
+            !node.hasAttribute('role') && !node.hasAttribute('tabindex')) stagedContainers.push({original,entry});
+      }
     }
     function cloneBranch(original, parent, local = false, inDefinition = false) {
       if (original.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(original.textContent)); return; }
@@ -764,8 +814,13 @@
         styleGeometry(clone, entry.shape);
         records.push({ kind: 'path', node: clone, shape: entry.shape, original, definition: isDefinition });
       } else if (!local && !anchored && tag === 'line') {
-        styleGeometry(clone, { type: 'LineString' });
-        records.push({ kind: 'line', node: clone, points: [[+original.getAttribute('x1'), +original.getAttribute('y1')], [+original.getAttribute('x2'), +original.getAttribute('y2')]].map(inverse), definition: isDefinition });
+        // Cache the actual path, never a detached pre-projection line.
+        const shape = { type: 'LineString', coordinates: [[+original.getAttribute('x1'), +original.getAttribute('y1')], [+original.getAttribute('x2'), +original.getAttribute('y2')]].map(inverse) };
+        const segment = svgNode('path');
+        for (const a of clone.attributes) segment.setAttribute(a.name, a.value);
+        clone.replaceWith(segment); clone = segment; mapped.set(clone, original);
+        styleGeometry(clone, shape);
+        records.push({ kind: 'path', node: clone, shape, original, definition: isDefinition });
       } else if (!local && !anchored && tag === 'use' && !isDefinition) {
         // Reused territory templates paint geography too. Hide their visible
         // instances together with paths while the camera uses its raster cache.
@@ -788,18 +843,17 @@
       syncLights();
       const began = performance.now(), previousRecords = records; rebuilding = false; records = []; reusedSubtrees = []; buildMetrics = { clones: 0, reused: 0, hidden: 0, parsed: 0, cacheHits: 0 }; stage.dataset.phase = 'build';
       subtreeCache.use([language(), nightPaint, width, height, screenScale, getCamera().scale, source.getAttribute('class'), viewport.getAttribute('class'), document.body.className, host.className].join('|'));
-      clearTimeout(rebuildTimer); rebuildTimer = 0; rebuildRequestedAt = 0;
       // Never append nodes to the live SVG while reading original computed
       // styles. Each append would invalidate CSS/layout before the next read,
       // turning a large historical map into thousands of synchronous reflows.
       const fragment = document.createDocumentFragment();
-      const defs = svgNode('defs'), clip = svgNode('clipPath', { id: 'atlasGlobeHorizon' }), circle = svgNode('circle'); clip.append(circle); defs.append(clip); fragment.append(defs);
       for (const child of source.children) if (child.localName === 'defs') cloneTree(child, fragment);
       const content = svgNode('g', { 'clip-path': 'url(#atlasGlobeHorizon)' }); fragment.append(content); cloneTree(viewport, content);
-      for (const { slot, node } of reusedSubtrees) slot.replaceWith(node);
-      reusedSubtrees = [];
-      overlay.replaceChildren(fragment);
-      overlay.className.baseVal = source.className.baseVal + ' atlas-globe-map';
+      stagedContainers.push({original:overlay,entry:{node:content}});
+      commitProjectedLayers(stagedContainers, reusedSubtrees, mountedContainers, overlay, [horizonDefs, ...fragment.childNodes]);
+      reusedSubtrees = []; stagedContainers = [];
+      const className = source.className.baseVal + ' atlas-globe-map';
+      if (overlay.className.baseVal !== className) overlay.className.baseVal = className;
       overlay.setAttribute('aria-label', text()[2]);
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       totals.rebuilds++;
@@ -819,7 +873,7 @@
     function cacheGeographicTexture() {
       rasterTimer = 0;
       if (!gl || contextLost || destroyed) return;
-      if (pointer || wheeling || rebuilding || rebuildTimer || rasterDecoding) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
+      if (pointer || wheeling || rebuilding || rasterDecoding) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
       const began = performance.now(), version = ++rasterVersion, sourceRecords = records.slice(), snapshotRecords = new WeakMap();
       rasterReady = false; stage.dataset.motionCache = 'building';
       const snapshot = overlay.cloneNode(true);
@@ -911,10 +965,7 @@
         while (cursor < nodes.length && performance.now() - start < 8) {
           const node = nodes[cursor++], record = sourceRecords[+node.getAttribute('data-globe-raster-record')]; node.removeAttribute('data-globe-raster-record');
           if (!record || record.kind === 'anchor' || record.kind === 'point') { node.remove(); continue; }
-          if (record.kind === 'line') {
-            const replacement = svgNode('path'); for (const attribute of node.attributes) replacement.setAttribute(attribute.name, attribute.value);
-            replacement.setAttribute('d', textureD({ type: 'LineString', coordinates: record.points })); node.replaceWith(replacement);
-          } else if (record.shape) node.setAttribute('d', textureD(record.shape));
+          if (record.shape) node.setAttribute('d', textureD(record.shape));
         }
         const elapsed = performance.now() - start; workMs += elapsed; maxSliceMs = Math.max(maxSliceMs, elapsed);
         if (cursor < nodes.length) rasterTask = setTimeout(pump, 0); else finish();
@@ -955,9 +1006,12 @@
         const outside = !labelFitsGlobe(box, width, height, radius);
         const overlaps = !outside && occupied.some(({ box: b, owner }) => owner !== label.owner && box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
         const hidden = outside || overlaps;
-        node.setAttribute('data-globe-label-hidden', String(hidden));
-        node.style.setProperty('opacity', hidden ? '0' : node.__globeBaseOpacity || '1', 'important');
-        node.style.setProperty('pointer-events', hidden ? 'none' : node.__globeBasePointerEvents || 'auto', 'important');
+        if (node.__globeLabelHidden !== hidden) {
+          node.__globeLabelHidden = hidden;
+          node.setAttribute('data-globe-label-hidden', String(hidden));
+          node.style.setProperty('opacity', hidden ? '0' : node.__globeBaseOpacity || '1', 'important');
+          node.style.setProperty('pointer-events', hidden ? 'none' : node.__globeBasePointerEvents || 'auto', 'important');
+        }
         if (!hidden) occupied.push({ box, owner: node });
       }
     }
@@ -979,16 +1033,21 @@
       screenScale = Math.max(.01, Math.min(width / coordinates.width, height / coordinates.height));
       if (resizeCameraPending && !pointer && !wheeling) { readCamera(true); resizeCameraPending = false; }
       radius = baseRadius() * state.zoom;
-      overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      projection.translate([width / 2, height / 2]).scale(radius).rotate([-state.lon, -state.lat]).precision(pointer ? .85 : .4);
+      const view = [width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|');
+      if (lastProjection !== view) {
+        lastProjection = view;
+        overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        projection.translate([width / 2, height / 2]).scale(radius).rotate([-state.lon, -state.lat]).precision(pointer ? .85 : .4);
+        horizonCircle.setAttribute('cx', width / 2); horizonCircle.setAttribute('cy', height / 2); horizonCircle.setAttribute('r', radius);
+      }
       if (rebuilding) rebuild();
       stage.dataset.phase = 'project';
       const projectBegan = performance.now();
-      const circle = overlay.querySelector('#atlasGlobeHorizon circle'); if (circle) { circle.setAttribute('cx', width / 2); circle.setAttribute('cy', height / 2); circle.setAttribute('r', radius); }
-      projectedPaths.use([width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|'));
+      projectedPaths.use(view);
       let projectedCount = 0, culledCount = 0;
       const focusVisibility = new Map();
       const trackFocus = (record, shown) => {
+        record.inFrame = shown;
         if (record.definition) return;
         const target = record.node.closest('[role="button"]');
         if (target && target !== overlay) focusVisibility.set(target, !!focusVisibility.get(target) || shown);
@@ -997,6 +1056,12 @@
       for (const record of records) {
         const n = record.node;
         if (setMotionVisibility(record, motionTexture)) continue;
+        // A retained record already has valid screen coordinates at this
+        // camera. A use element can reference a newly replaced definition.
+        if (record.view === view && record.kind !== 'use') {
+          trackFocus(record, record.inFrame); continue;
+        }
+        record.view = view;
         if (record.kind === 'path') {
           let bounds = geographicBounds.get(record.shape);
           if (!bounds) { bounds = d3.geoBounds(record.shape); geographicBounds.set(record.shape, bounds); }
@@ -1011,9 +1076,7 @@
           if (n.getAttribute('d') !== d) n.setAttribute('d', d);
           trackFocus(record, !!d);
         }
-        else if (record.kind === 'line') {
-          const replacement = svgNode('path'); for (const a of n.attributes) replacement.setAttribute(a.name, a.value); replacement.setAttribute('d', path({ type: 'LineString', coordinates: record.points }) || ''); n.replaceWith(replacement); record.node = replacement; record.kind = 'path'; record.shape = { type: 'LineString', coordinates: record.points };
-        } else if (record.kind === 'use') {
+        else if (record.kind === 'use') {
           const reference = document.getElementById((n.getAttribute('href') || n.getAttribute('xlink:href') || '').slice(1));
           const paths = reference?.localName === 'path' ? [reference] : Array.from(reference?.querySelectorAll('path') || []);
           trackFocus(record, !!reference && (!paths.length || paths.some(node => !!node.getAttribute('d'))));
@@ -1040,9 +1103,9 @@
       clearHover();
       cancelRaster(); if (state.mode !== 'globe' || destroyed) return;
       stage.setAttribute('aria-busy', 'true');
-      if (!rebuildRequestedAt) rebuildRequestedAt = performance.now();
-      clearTimeout(rebuildTimer);
-      rebuildTimer = setTimeout(() => { rebuildTimer = 0; rebuildRequestedAt = 0; rebuilding = true; requestDraw(); }, Math.max(0, Math.min(16, 48 - (performance.now() - rebuildRequestedAt))));
+      // requestDraw already coalesces changes. Commit on the very next frame,
+      // without painting the previous year's complete map before that frame.
+      rebuilding = true; requestDraw();
     }
     function compile(type, code) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error('Globe shader compilation failed'); return s; }
     function initEarth() {
@@ -1085,7 +1148,7 @@
       if (!gl || contextLost) return;
       const dpr = Math.min(global.devicePixelRatio || 1, 2, Math.sqrt(3000000 / Math.max(1,width*height))), w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      if(state.ready && !pointer && !wheeling && !rebuilding && !rebuildTimer) terrain?.update({width,height,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
+      if(state.ready && !pointer && !wheeling && !rebuilding) terrain?.update({width,height,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
       gl.uniform1f(uniforms.detailEnabled,state.zoom>=2.5?1:0);
       gl.uniform1f(uniforms.lit,enabled && survey && survey === uploaded ? 1 : 0);
       gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -1203,7 +1266,7 @@
       syncCamera() { readCamera(true); requestDraw(); },
       setMode,
       getState() { return { ...state, ...totals, records: records.length }; },
-      destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); clearTimeout(rebuildTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+      destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
   global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };

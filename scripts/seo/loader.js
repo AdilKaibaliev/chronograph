@@ -41,17 +41,27 @@
  const obsolete=()=>Object.assign(Error('Superseded map request'),{name:'AbortError'});
  function slot(entry){return new Promise((resolve,reject)=>{entry.resolve=resolve;entry.reject=reject;if(inflight<4){inflight++;entry.active=true;resolve();}else queue.push(entry);});}
  function release(){while(queue.length){const entry=queue.shift();if(entry.obsolete)continue;entry.active=true;entry.resolve();return;}inflight--;}
- // At the end of a period, fetch just the next compressed file during play.
+ // Warm one adjacent period in the direction of playback or manual steps.
  // Never hydrate future shapes into the current map or fetch on slider previews.
- let warmUrl='';
+ let warmUrl='',lastReadyYear=null,step=0;
  function nextFile(year,selected){
+  if(year!==lastReadyYear){
+   const delta=year-lastReadyYear;
+   step=lastReadyYear!==null&&Math.abs(delta)===1?delta:0;
+   lastReadyYear=year;
+  }
   const net=window.navigator?.connection;
   if(document.hidden||net?.saveData||/2g/.test(net?.effectiveType)||typeof DecompressionStream!=='function')return '';
-  if(document.getElementById('playBtn')?.getAttribute('aria-pressed')!=='true')return '';
-  const end=selected.flatMap(c=>c.ranges).find(([from,to])=>from<=year&&year<to&&to-year<=3)?.[1];
-  if(!end||end>2026)return '';
-  const next=needed(end).find(c=>!loaded.has(c.url)&&!pending.has(c.url)&&c.urls.length===1);
-  return next?.url||'';
+  const direction=document.getElementById('playBtn')?.getAttribute('aria-pressed')==='true'?1:step;
+  if(!direction)return '';
+  for(const [from,to] of selected.flatMap(c=>c.ranges)){
+   if(year<from||year>=to)continue;
+   const edge=direction===1?to:from-1;
+   if(Math.abs(year-edge)>3||edge>2026||edge< -350000)continue;
+   const next=needed(edge).find(c=>!loaded.has(c.url)&&!pending.has(c.url)&&c.urls.length===1);
+   if(next)return next.url;
+  }
+  return '';
  }
  function prioritize(year,selected=needed(year),ready=false){
   const chunkUrls=new Set(selected.map(c=>c.url)),urls=new Set(selected.flatMap(c=>typeof DecompressionStream==='function'?c.urls:c.fallback));
@@ -79,7 +89,7 @@
  async function readBundle(urls,fallback){
   const compressed=typeof DecompressionStream==='function',parts=compressed?urls:fallback;
   // Keep successful parts after a network failure, so Retry requests only missing parts.
-  const values=await Promise.all(parts.map(url=>read(url,compressed?'arrayBuffer':'json')));
+  const values=await Promise.all(parts.map(url=>read(url,compressed?'arrayBuffer':'json',booting?'auto':'high')));
   try{return compressed?await new Response(new Blob(values).stream().pipeThrough(new DecompressionStream('gzip'))).json():values.flat();}
   finally{for(const url of parts)received.delete(url);}
  }
@@ -110,7 +120,7 @@
   // The base atlas initializes 610 before installing the shared ancient timeline.
   const baseError=await base,geometryError=await geometry;if(baseError||geometryError)throw baseError||geometryError;
   await regional;
-  for(const src of runtimes)await script(src);booting=false;done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
+  for(const src of runtimes)await script(src);lastReadyYear=year;booting=false;done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
  }catch(error){console.error('Atlas initialization',error);fail(boot);}}
  api.ready=boot();
 })

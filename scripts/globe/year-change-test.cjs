@@ -33,6 +33,51 @@ vm.runInNewContext(source.slice(source.indexOf('function cloneTree('),source.ind
 reuse.cloneTree(original,{append:n=>{appended=n;}});
 assert.equal(appended,slot);assert.equal(cloned,0);assert.equal(reuse.records[0],record);assert.equal(reuse.reusedSubtrees[0].node,retained);assert.equal(reuse.buildMetrics.reused,900);
 console.log('PASS incremental year layers, inherited paint invalidation, camera/locale changes, stable motion texture and deferred DOM commit');
+// Test the actual projected DOM commit. A stable contour must stay mounted
+// through a date change, including replacement of adjacent labels and masks.
+{
+ const view={};
+ vm.runInNewContext(source.slice(source.indexOf('function changedMutations('),source.indexOf('function createSubtreeCache(')),view);
+ const styled={getAttribute:()=> 'visible'};
+ const change=oldValue=>({type:'attributes',attributeName:'style',target:styled,oldValue});
+ assert.equal(view.changedMutations([change('visible'),change('hidden')]).length,0);
+ assert.equal(view.changedMutations([change('hidden'),change('visible')]).length,1);
+ class Element {
+  constructor(name,paint='green'){
+   this.localName=name;this.attributes=[{namespaceURI:null,localName:'fill',value:paint}];
+   this.childNodes=[];this.moves=0;
+  }
+  getAttributeNS(){return this.attributes[0].value;}
+  get firstChild(){return this.childNodes[0]||null}
+  get nextSibling(){const list=this.parentNode.childNodes;return list[list.indexOf(this)+1]||null;}
+  insertBefore(n,ref){
+   if(n.parentNode)n.parentNode.removeChild(n);
+   n.parentNode=this;this.childNodes.splice(ref?this.childNodes.indexOf(ref):this.childNodes.length,0,n);
+  }
+  removeChild(n){const i=this.childNodes.indexOf(n);assert(i>=0);this.childNodes.splice(i,1);n.moves++;n.parentNode=null;}
+  replaceWith(n){const p=this.parentNode;p.insertBefore(n,this);p.removeChild(this);}
+  append(...nodes){for(const n of nodes)this.insertBefore(n,null);return this;}
+ }
+ const mounted=new WeakMap(),globe=new Element('svg'),original={},wrap={};
+ const stable=new Element('path'),oldLabel=new Element('text'),newLabel=new Element('text');
+ const layer=new Element('g').append(stable,oldLabel),content=new Element('g').append(layer);
+ const commit=(g,holder,slots)=>{
+  const entry={node:g},container={node:holder};
+  view.commitProjectedLayers([{original,entry},{original:wrap,entry:container}],slots,mounted,globe,[holder]);
+  assert.equal(container.node,globe.firstChild);assert.equal(entry.node,container.node.firstChild);
+ };
+ commit(layer,content,[]);
+ const place=new Element('slot'),next=new Element('g').append(newLabel,place);
+ commit(next,new Element('g').append(next),[{slot:place,node:stable}]);
+ assert.equal(globe.firstChild,content);assert.equal(content.firstChild,layer);
+ assert.deepEqual(layer.childNodes,[newLabel,stable]);assert.equal(oldLabel.parentNode,null);
+ assert.equal(stable.moves+content.moves+layer.moves,0);
+ const nextPlace=new Element('slot'),blue=new Element('g','blue').append(nextPlace);
+ commit(blue,new Element('g').append(blue),[{slot:nextPlace,node:stable}]);
+ assert.equal(content.firstChild,blue);assert.equal(blue.firstChild,stable);
+ assert.equal(layer.parentNode,null);assert.equal(stable.moves,1);
+ console.log('PASS stable projected borders, paint changes, live layer order and transient label styles');
+}
 const sphere={x:0,y:-20,width:1440,height:740};
 assert.deepEqual(JSON.parse(JSON.stringify(maskSurfaceBounds([[800,200],[850,250]],sphere))),{x:798,y:198,width:54,height:54});
 assert.deepEqual(JSON.parse(JSON.stringify(maskSurfaceBounds([[-100,-100],[1500,900]],sphere))),sphere,'Global and seam-spanning consumers retain the full world');

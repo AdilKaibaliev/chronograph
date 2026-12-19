@@ -8,6 +8,7 @@ function fixture(initialYear=610){
  const startup=parts('metadata',{format:'atlas-strings-v1',strings:[],data:{marker:'metadata-ready'}},5);
  const chunks=[
   {url:'base0',urls:parts('base',[[0,[[1,2]]]]),ids:[0],fallback:[],ranges:[[610,611]]},
+  {url:'prev0',urls:parts('prev',[[1,[[4,5]]]]),ids:[1],fallback:[],ranges:[[900,1000]]},
   {url:'old0',urls:parts('old',[[1,Array.from({length:100},(_,i)=>[i,i+1])]],6),ids:[1],fallback:[],ranges:[[1000,1100]]},
   {url:'next0',urls:parts('next',[[1,[[6,7]]]]),ids:[1],fallback:[],ranges:[[1100,1200]]},
   {url:'new0',urls:parts('new',[[2,[[3,4]]]]),ids:[2],fallback:[],ranges:[[2000,2100]]},
@@ -31,8 +32,17 @@ module.exports=async function testScheduling(){
  for(let i=0;i<100&&boot.body.dataset.atlasReady!=='true';i++){boot.complete(()=>true);await tick();}
  await boot.api.ready;assert.equal(boot.body.dataset.atlasReady,'true');assert.equal(boot.timers.size,0);
 
- // A playing timeline can warm an adjacent band. Merely previewing, a
- // paused timeline, and a mobile data-saver preference must not fetch it.
+ // Adjacent, confirmed steps should work in either direction. A single
+ // jump, slider preview, or data-saving connection must not fetch extra maps.
+ const steps=fixture(1004);
+ for(let i=0;i<100&&steps.body.dataset.atlasReady!=='true';i++){steps.complete(()=>true);await tick();}
+ await steps.api.ready;
+ steps.api.preview(1001);steps.api.show(1003,()=>{});await tick();
+ assert(!steps.calls.some(c=>c.url==='prev0'));
+ steps.api.show(1002,()=>{});await until(()=>steps.calls.some(c=>c.url==='prev0'),'Reverse step near period edge');
+ steps.complete(()=>true);await tick();
+ steps.api.show(1097,()=>{});steps.api.show(1098,()=>{});await until(()=>steps.calls.some(c=>c.url==='next0'),'Forward manual step near period edge');
+ steps.complete(()=>true);await tick();assert.equal(steps.timers.size,0);
  const warm=fixture(1000);
  for(let i=0;i<100&&warm.body.dataset.atlasReady!=='true';i++){warm.complete(()=>true);await tick();}
  await warm.api.ready;
