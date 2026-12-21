@@ -53,14 +53,16 @@
      if(retry)query('.cs-status span').textContent=copy.error;
      motionLabel();
    }
-   function finish(){
+   function finish(event){
      if(done)return;
      done=true;cancelAnimationFrame(frame);
      for(const item of observers)item.disconnect();
      document.removeEventListener('keydown',keys,true);
      document.removeEventListener('visibilitychange',visibility);
      reduced?.removeEventListener?.('change',motionPreference);
-     const focus=root.contains(document.activeElement);
+     // Keyboard users need the focus handoff. A pointer click need not
+     // synchronously lay out a newly revealed globe just to focus it.
+     const focus=!event?.detail&&root.contains(document.activeElement);
      for(const img of maps)img.onload=img.onerror=null;
      if(app)app.inert=oldInert;
      root.remove();
@@ -118,6 +120,7 @@
    document.addEventListener('visibilitychange',visibility);
    reduced?.addEventListener?.('change',motionPreference);
    watch(document.documentElement,{attributes:true,attributeFilter:['lang']},localize);
+   document.getElementById('atlasLocale')?.addEventListener('load',localize,{once:true});
    watch(document.body,{attributes:true,attributeFilter:['data-atlas-ready']},sync);
    discover();
    if(!status){const observer=watch(document.body,{childList:true},()=>{discover();if(status)observer.disconnect();});}
@@ -435,5 +438,5 @@
      disc(s,true);disc(s,false);
    }};
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ if(document.readyState==='loading'&&!document.getElementById('atlasBootScreen'))document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

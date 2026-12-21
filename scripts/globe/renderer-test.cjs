@@ -208,6 +208,14 @@ assert.equal(inverse(builtMap.project([0, 0]))[0], 0);
 assert(Math.abs(inverse(builtMap.project([0, 0]))[1]) < 1e-9);
 const sample = 'M720 422 L760 422 L760 372 L720 372 Z';
 const shape = geometry(readPath(sample), true, false);
+{
+  const poly = 'M0.003 -1.209 L0.003 -1.209 L32.401 234.064 L88 342.03 Z ';
+  const d = poly.repeat(40);
+  // Commas select the generic reader with identical coordinates.
+  const general = d.replaceAll('L32.401 234.064', 'L32.401,234.064');
+  assert.deepEqual(readPath(d), readPath(general));
+  assert.deepEqual(readPath(d+'M0 1 2 3 4 5Z'), readPath(general+'M0 1 2 3 4 5Z'));
+}
 assert.equal(shape.coordinates.length, 1);
 assert(context.d3.geoArea(shape) < .1, 'A small region must not fill the rest of the globe');
 const hole = geometry(readPath(sample + ' M730 412 L730 382 L750 382 L750 412 Z'), true, false);

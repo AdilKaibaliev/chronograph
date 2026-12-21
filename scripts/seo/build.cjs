@@ -23,8 +23,9 @@ for(const name of ['earth','lights-2012','lights-2016'])html=html.replaceAll("'a
 const introSource=name=>fs.readFileSync(path.join(root,'scripts/globe',name),'utf8').replace(/\/assets\/globe\/([\w-]+)\.jpg/g,(_,key)=>{assert(photos[key],'Unknown intro texture '+key);return photos[key];});
 const clockTrack=asset('echo-clock',fs.readFileSync(path.join(root,'assets/globe/echo-clock.mp3')),'mp3');
 const clockScript=introSource('clock.js').replace('/assets/globe/echo-clock.mp3',clockTrack);
-const splashScript=asset('atlas-splash',introSource('splash.js')+'\n'+clockScript);
-const splashStyle=asset('atlas-splash',introSource('splash.css')+'\n'+introSource('clock.css'),'css');
+const introJS=introSource('splash.js')+'\n'+clockScript,introCSS=introSource('splash.css')+'\n'+introSource('clock.css');
+assert(!/<\/script/i.test(introJS)&&!/<\/style/i.test(introCSS),'Unsafe inline intro');
+const splashScript=asset('atlas-splash',introJS),splashStyle=asset('atlas-splash',introCSS,'css');
 write('assets/globe/sky-sources.json',fs.readFileSync(path.join(root,'assets/globe/sky-sources.json')));
 write('assets/globe/earth-source.json',fs.readFileSync(path.join(root,'assets/globe/earth-source.json')));
 for(const license of ['d3-array-LICENSE.txt','d3-geo-LICENSE.txt','d3-geo-provenance.json'])write('assets/globe/'+license,fs.readFileSync(path.join(root,'assets/globe',license)));
@@ -47,19 +48,22 @@ function split(target,value){const json=JSON.stringify(value);if(Buffer.byteLeng
 html=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/g,(_,script)=>{
  script=script.replace(/^const ([A-Z][A-Z_]+)=(.+);$/gm,(line,key,json)=>{if(Buffer.byteLength(line)<9000)return line;let value;try{value=JSON.parse(json);}catch{return line;}originals[key]=json;split('window.CHRONOGRAPH_DATA.'+key,pack.prepare(key,value));return 'const '+key+'=window.CHRONOGRAPH_DATA.'+key+';';});
  script=script.replace('function renderYear(y){','function renderYear(y){\n if(window.CHRONOGRAPH_LOADER&&!window.CHRONOGRAPH_LOADER.show(y,renderYear))return;');
+ // renderYear already draws both overlays. The fully initialized atlas
+ // renders the selected year after installing the world and timeline hooks.
+ script=script.replace('setViewport();renderTradeRoutes(624);renderCampaigns(624);renderYear(624);','setViewport();')
+  .replace('&&+initialYear<=TIMELINE_MAX)renderYear(+initialYear);','&&+initialYear<=TIMELINE_MAX)year=+initialYear;');
  const p=asset('atlas-script',script);runtimeAssets.push(p);return '<!--atlas-runtime-->';
 });
 if(assignments.length)parts.push(assignments.join('\n'));
 const dataAssets=parts.map((s,i)=>asset('atlas-data-'+String(i).padStart(3,'0'),s));
 const geometryManifest=pack.finish();
-// Discover the intro before the larger map downloads. Sound is requested by
-// the intro itself so the saved mute setting is known before any audio fetch.
-// The same-origin fetch in clock.js consumes this preload before atlas hydration.
-html=html.replace('<head>','<head><link rel="preload" as="script" fetchpriority="high" href="'+splashScript+'"><link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+clockTrack+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'"><link rel="stylesheet" href="'+splashStyle+'">');
+// Start the clock and the shared Earth texture before the map data. The
+// splash code and its small stylesheet travel inside this same document.
+html=html.replace('<head>','<head><link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+clockTrack+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'">');
 // Regional lookup must not block the loader behind a slow serverless request.
 // The loader waits briefly for it only when no explicit language was chosen.
 html=html.replace('</head>','<script async id="atlasLocale" src="/api/atlas-locale"></script></head>');
-// Fetch the two runtime scripts while metadata and the first dated map load.
+// Fetch the runtime scripts while metadata and the first dated map load.
 // Execution still waits for hydration and preserves the original script order.
 html=html.replace('</head>',runtimeAssets.map(src=>'<link rel="preload" as="script" href="'+src+'">').join('')+'</head>');
 // Prove that chunking did not discard or change even one historical coordinate.
@@ -74,9 +78,14 @@ geometryManifest.startup=startup;geometryManifest.fallback=dataAssets;
 // Matching fetch/CORS mode lets the loader consume the same HTTP-cache entries.
 html=html.replace('</head>',startup.map(src=>'<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">').join('')+'</head>');
 const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+','+require('./ring-codec.cjs').expand.toString()+');');
-let inserted=false;html=html.replaceAll('<!--atlas-runtime-->',()=>{if(inserted)return '';inserted=true;return '<script defer src="'+splashScript+'"></script><script defer src="'+loader+'"></script>';});
 const atlasStyles=[];
-html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset('atlas',css,'css');atlasStyles.push(url);return '<link rel="stylesheet" href="'+url+'">';});
+html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset('atlas',css,'css');atlasStyles.push(url);return '<link rel="preload" as="style" href="'+url+'">';});
+// Register input and render the intro before waiting for map styles or the
+// deferred loader. Keep exact, separately hashed copies for package checks.
+html=html.replace('</head>',()=>'<style data-entry="'+splashStyle+'">'+introCSS+'</style><link rel="preload" as="script" href="'+loader+'"></head>');
+const entry='<script data-entry="'+splashScript+'">'+introJS+'</script>';
+const sheets=atlasStyles.map(url=>'<link rel="stylesheet" href="'+url+'">').join('');
+let inserted=false;html=html.replaceAll('<!--atlas-runtime-->',()=>{if(inserted)return '';inserted=true;return entry+sheets+'<script defer src="'+loader+'"></script>';});
 // Keep the statically embedded 624 snapshot out of view until the requested
 // date is hydrated. Visibility preserves layout measurements during startup.
 html=html.replace('</head>','<style id="atlas-boot-style">html{background:#050810}body:not([data-atlas-ready="true"]) .app{visibility:hidden;pointer-events:none}#atlasBootScreen{position:fixed;inset:16% 20px auto;text-align:center;color:#ddbd7d;font:24px Georgia,serif;letter-spacing:.12em}#atlasBootScreen img{display:block;width:52px;height:52px;margin:0 auto 16px}body[data-atlas-ready="true"] #atlasBootScreen:not([data-splash]){display:none}</style></head>');

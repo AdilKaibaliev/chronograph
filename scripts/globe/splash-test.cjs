@@ -134,7 +134,9 @@ module.exports = function verifySplash(script) {
   cpu.document.hidden=true;
   cpu.document.fire('visibilitychange');
   cpu.advance(15000);assert(cpu.app.inert);cpu.nodes.get('.cs-enter').click();cpu.closed();
-  assert(!/cs-progress|cs-timer|cs-skip|setTimeout\s*\(|\.ellipse\(|\bgraticule\b/.test(script));
+  // The clock can retry an audio player. The scene itself has no timer.
+  assert(!/cs-progress|cs-timer|cs-skip|\.ellipse\(|\bgraticule\b/.test(script));
+  assert(!/setTimeout\s*\(/.test(script.split('(function chronographClock()')[0]));
   const start=script.indexOf('const dot='),end=script.indexOf('function makeSky(');
   const {moonAt,viewAt}=vm.runInNewContext('const rad=Math.PI/180,TAU=Math.PI*2,clamp=(x,l,h)=>Math.min(h,Math.max(l,x));'+script.slice(start,end)+';({moonAt,viewAt})');
   // Independent DE441 control points at 02:00, 03:00 and the following 01:00 TDB.

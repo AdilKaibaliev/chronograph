@@ -5,6 +5,11 @@ const html=fs.readFileSync('index.html','utf8'),prefix='const WORLD_HISTORY=',i=
 const original=core.createWorldHistory(full),size=urls=>[...new Set(urls)].reduce((n,u)=>n+m.assets.find(a=>a.url===u).bytes,0),digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const readConstant=key=>{const start=html.indexOf('const '+key+'=')+('const '+key+'=').length;return JSON.parse(html.slice(start,html.indexOf(';\n',start)));};
 const originalAncient=readConstant('ANCIENT_BOUNDARIES'),originalContinuity=readConstant('ANCIENT_CONTINUITY'),originalLegacy=readConstant('LEGACY_CARTOGRAPHY'),empires=readConstant('EMPIRES');
+const text=['Общая шкала истории','Shared timeline','Жалпы убакыт шкаласы','x'.repeat(58)];
+const sample=codec.encode({a:text,b:text,c:text.slice()});
+assert.equal(sample.lists.length,1,'Store repeated translations once');
+const copy=codec.decode(JSON.parse(JSON.stringify(sample)));
+assert.deepEqual(copy.a,text);copy.a[0]='changed';assert.deepEqual(copy.b,text,'Translations must be independent after unpacking');
 function hydrate(v,arrays){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k],arrays);return v;}
 const arrays=Array.from({length:m.geometry.count},()=>[]),data=hydrate(startup,arrays),years=Array.from({length:2026-610+1},(_,i)=>610+i);
 let band='',lazy,shapeHashes=new WeakMap(),coldBands=0;const originalHashes=new WeakMap(),verifiedBundles=new Set();
@@ -46,6 +51,9 @@ async function loaderTest(legacy=false,bootFailure='',initialYear=610){
  if(bootFailure){assert.notEqual(body.dataset.atlasReady,'true');assert(!status.disabled&&!status.hidden,'Startup failure offers Retry');await status.onclick();if(!legacy)for(const u of m.geometry.startup.slice(bootFailure==='startup'?1:0))assert.equal(calls.filter(x=>x===u).length,1,'Successful startup part re-downloaded');assert.equal(nodes.filter(n=>n.src===m.runtimes[0]).length,1,'Successful runtime executed twice');assert.equal(errors.length,1);}
  assert.equal(body.dataset.atlasReady,'true');
  assert.equal(digest(context.window.CHRONOGRAPH_DATA.CHRONOGRAPH_MESSAGES),digest(readConstant('CHRONOGRAPH_MESSAGES')),'All languages restored');
+ assert.equal(digest(context.window.CHRONOGRAPH_DATA.WORLD_HISTORY.entries),digest(full.entries),'Preserve multilingual titles, dates and source lists');
+ for(const c of m.geometry.chunks.filter(c=>!c.ids.length))assert(!calls.includes(c.url),'Do not fetch empty ancient overlays');
+ assert(api.show(-350000,()=>assert.fail('No deferred work for empty overlays')),'The opening period can render immediately');
  const activeAncient=context.window.CHRONOGRAPH_DATA.ANCIENT_BOUNDARIES.records.filter(r=>r.from<=initialYear&&initialYear<=r.to);assert.equal(digest(activeAncient),digest(originalAncient.records.filter(r=>r.from<=initialYear&&initialYear<=r.to)),'Direct ancient link');
  if(!legacy)assert(calls.findIndex(u=>u.includes('/map-'))<calls.findIndex(u=>u===m.geometry.startup.at(-1)),'Map waits for the metadata waterfall');
  const transient=m.geometry.chunks.find(c=>c.ranges[0][0]===1700),transientUrl=legacy?transient.fallback[0]:transient.urls[0];failures.set(transientUrl,1);const recovered=[];api.show(1700,y=>recovered.push(y));for(let n=0;n<200&&!recovered.length;n++)await new Promise(r=>setTimeout(r,10));assert.deepEqual(recovered,[1700],'Transient failure should recover without a click');assert.equal(calls.filter(u=>u===transientUrl).length,2);

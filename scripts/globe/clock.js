@@ -11,11 +11,12 @@
  };
  const byId=id=>document.getElementById(id);
  const storageKey='chronograph.clock.v1';
+ const firstTouch={en:'Touch Earth to hear the clock',ru:'Коснитесь Земли, чтобы услышать часы',ky:'Сааттын үнүн угуу үчүн Жерге тийиңиз'};
  function mount(){
   let splash=byId('atlasBootScreen');
   const header=splash?.querySelector('.cs-header'),enter=splash?.querySelector('.cs-enter'),brand=document.querySelector('.topbar .atlas-brand-group');
   if(!header||!enter||!brand||byId('atlasClock'))return;
-  let volume=45,enabled=true;
+  let volume=65,enabled=true;
   try{
    const saved=JSON.parse(localStorage.getItem(storageKey));
    // Start each new visit with sound requested. Keep mute for the lifetime
@@ -30,8 +31,8 @@
    +'<div id="echoLevel" hidden><label><span></span><output aria-hidden="true"></output><input id="echoVolume" type="range" min="0" max="100" step="1"></label></div><span class="echo-status" id="echoStatus" role="status"></span>';
   const get=s=>box.querySelector(s),toggle=get('.echo-toggle'),expand=get('.echo-expand'),level=get('#echoLevel'),slider=get('#echoVolume');
   toggle.setAttribute('aria-describedby','echoStatus');
-  let context,source,master,tone,filter,prepared,loading=false,failed=false,mode='',inside=false,ready=false,leaving=false;
-  let media=null,mediaURL='',mediaLive=false,mediaPending=false,mediaGain=1,attempt=0;
+  let context,source,master,tone,filter,prepared,decoded,loading=false,failed=false,mode='',inside=false,ready=false,leaving=false;
+  let media=null,mediaURL='',mediaLive=false,mediaPending=false,mediaGain=1,attempt=0,nativeOnly=!Audio;
   const audible=()=>enabled&&!offscreen()&&(mediaLive||Boolean(source&&context?.state==='running'));
   function label(){
    const lang=words[splash?.lang]?splash.lang:words[document.documentElement.lang]?document.documentElement.lang:'en';
@@ -47,7 +48,7 @@
    get('label span').textContent=copy[3];slider.setAttribute('aria-label',copy[3]);
    slider.value=String(enabled?volume:0);
    get('output').textContent=slider.value+'%';
-   get('.echo-status').textContent=failed?copy[5]:waiting?copy[6]:'';
+   get('.echo-status').textContent=failed?copy[5]:waiting?(splash?firstTouch[lang]:copy[6]):'';
   }
   function fold(open){level.hidden=!open;expand.setAttribute('aria-expanded',String(open))}
   function mix(){
@@ -62,11 +63,16 @@
    const next=splash?'intro':modal?'reading':play?'playback':card||reading?'reading':'atlas';
    if(mode===next&&tone)return;
    mode=next;box.dataset.mode=mode;
-   const [gain,cut,handoff]={intro:[1,8200,.1],atlas:[.18,3350,.42],reading:[.038,1800,.23],playback:[.34,4700,.36]}[mode];
+   const [gain,cut,handoff]={intro:[1,8200,.08],atlas:[.50,5400,.45],reading:[.20,3200,.25],playback:[.64,6100,.35]}[mode];
    mediaGain=gain;if(media)levelChange();
    if(!tone)return;
-   tone.gain.setTargetAtTime(gain,context.currentTime,handoff);
-   filter.frequency.setTargetAtTime(cut,context.currentTime,handoff);
+   // Entering the atlas can be the first allowed gesture. Do not lose the
+   // opening beat in a long fade from zero when playback starts there.
+   if(!source){tone.gain.value=gain;filter.frequency.value=cut;}
+   else{
+    tone.gain.setTargetAtTime(gain,context.currentTime,handoff);
+    filter.frequency.setTargetAtTime(cut,context.currentTime,handoff);
+   }
   }
   function watchAtlas(){
    if(ready||document.body.dataset.atlasReady!=='true')return;
@@ -92,7 +98,7 @@
    master.gain.setTargetAtTime(enabled&&!offscreen()?volume/100:0,context.currentTime,.019);
   }
   function error(){
-   prepared=null;loading=false;failed=true;label();
+   prepared=decoded=null;loading=false;failed=true;label();
    if(context?.state==='running')context.suspend().catch(()=>{});
   }
   function pauseMedia(release=false){
@@ -103,7 +109,12 @@
   // HTML media can be available while a Web Audio context is suspended.
   // Both paths use one file and obey the browser's playback permissions.
   function playMedia(){
-   if(!media||source||mediaLive||mediaPending||failed||!enabled||offscreen()||context?.state==='running')return;
+   if(!media||mediaLive||mediaPending||failed||!enabled||offscreen()||context?.state==='running')return;
+   if(source){
+    // A queued loop never left the suspended context. Retire it before
+    // trying the native player so a late resume cannot play two clocks.
+    source.stop();master.disconnect();source=master=tone=filter=null;
+   }
    const seq=++attempt;mediaPending=true;levelChange();
    const denied=e=>{
     if(seq!==attempt)return;
@@ -118,29 +129,47 @@
     mediaLive=!media.paused;label();
    },denied);}catch(e){denied(e);}
   }
+  function nativePlayer(bytes){
+   if(!media&&window.Audio&&window.URL?.createObjectURL){
+    mediaURL=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+    media=new window.Audio(mediaURL);media.loop=true;
+    media.onpause=()=>{if(media?.paused&&mediaLive){mediaLive=false;label();}};
+    media.onerror=()=>{if(nativeOnly&&media){pauseMedia(true);error();}};
+   }
+   playMedia();
+  }
   function prepare(){
    if(!prepared)prepared=(async()=>{
     const signal=window.AbortSignal?.timeout?.(18000);
     const res=await fetch(url,{signal,priority:'high'});
     if(!res.ok)throw Error('Clock audio');
     const bytes=await res.arrayBuffer();
-    if(context?.state!=='running'&&window.Audio&&window.URL?.createObjectURL){
-     mediaURL=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
-     media=new window.Audio(mediaURL);media.loop=true;playMedia();
+    if(context?.state!=='running')nativePlayer(bytes);
+    if(!context)return null;
+    // A native player may be usable even when the audio-context decoder
+    // cannot read this MP3. Retain a copy until decoding has succeeded.
+    try{decoded=await context.decodeAudioData(bytes.slice(0));return decoded;}
+    catch{
+     const old=context;context=null;nativeOnly=true;
+     if(old){old.onstatechange=null;old.close?.().catch(()=>{});}
+     nativePlayer(bytes);return null;
     }
-    return context?context.decodeAudioData(bytes):null;
    })().catch(()=>null);
    return prepared;
   }
-  async function load(){
-   if(!context||context.state!=='running'||loading||failed||!enabled||offscreen())return;
+  async function load(gesture=false){
+   if(!context||context.state!=='running'&&!(gesture&&decoded)||loading||failed||!enabled||offscreen())return;
    if(mediaLive){context.suspend().catch(()=>{});return}
-   if(source){levelChange();label();return}
+   if(source){
+    if(context.state==='running'){pauseMedia(true);prepared=decoded=null;}
+    levelChange();label();return;
+   }
    loading=true;label();
    try{
-    const buffer=await prepare();
+    const buffer=decoded||await prepare();
+    if(!buffer&&nativeOnly&&media){loading=false;label();return;}
     if(!buffer)throw Error('Clock audio');
-    if(!enabled||offscreen()||context.state!=='running'){loading=false;label();return}
+    if(!enabled||offscreen()||!gesture&&context.state!=='running'){loading=false;label();return}
     // Guard samples preserve the reverb at both ends. The loop spans exactly
     // twelve seconds regardless of MP3 priming and the device sample rate.
     const sr=buffer.sampleRate,at=Math.round(sr*.13),end=at+12*sr,blend=Math.round(sr*.052);
@@ -152,22 +181,25 @@
       a[at+i]=a[end+i]*(1-k)+a[at+i]*k;
      }
     }
-    pauseMedia(true);
+    if(context.state==='running'){pauseMedia(true);prepared=decoded=null;}
     const player=context.createBufferSource();
     player.buffer=buffer;player.loop=true;player.loopStart=at/sr;player.loopEnd=end/sr;
     master=context.createGain();master.gain.value=0;
     tone=context.createGain();tone.gain.value=0;
     filter=context.createBiquadFilter();filter.type='lowpass';filter.Q.value=-2;
     player.connect(filter);filter.connect(tone);tone.connect(master);master.connect(context.destination);
-    mode='';mix();levelChange();player.start(0,player.loopStart);source=player;prepared=null;loading=false;label();
+    mode='';mix();levelChange();player.start(0,player.loopStart);source=player;loading=false;label();
    }catch{error()}
   }
   function start(gesture){
    if(!enabled||offscreen()||failed)return;
    try{
     if(mediaLive)return;
-    if(!context&&Audio){
-     context=new Audio();
+    if(!context&&!nativeOnly){
+     try{context=new Audio();}catch{nativeOnly=true;}
+     if(!context&&!window.Audio){error();return;}
+    }
+    if(context&&!context.onstatechange){
      context.onstatechange=()=>{if(context.state==='running'){
        if(offscreen()||!enabled||failed)context.suspend().catch(()=>{});else load();
      }else if(enabled&&!failed&&!offscreen())label();};
@@ -177,8 +209,16 @@
     if(context.state==='running'){load();return}
     // A blocked resume can stay pending until a trusted input. It must never
     // delay the intro, the main loader, or the visitor's first interaction.
-    context.resume().then(load,()=>{if(gesture&&!source)label()});
-    if(gesture)playMedia();
+    context.resume().then(()=>load(),()=>{if(gesture){playMedia();label();}});
+    // Queue the already decoded clip during input, before a dense atlas
+    // can occupy the UI thread. Audio waits for the browser to resume.
+    if(gesture&&decoded&&!source&&!mediaPending)load(true);
+    // When Web Audio has been prepared, let it own the first gesture.
+    // Racing play() against resume() can suspend the context just as it starts.
+    if(gesture&&media&&context.state!=='running'&&window.setTimeout){
+     const epoch=attempt;
+     window.setTimeout(()=>{if(attempt===epoch&&context?.state!=='running')playMedia();},400);
+    }
    }catch{if(gesture)error()}
   }
   function change(on){
@@ -187,7 +227,7 @@
    else {pauseMedia();if(context?.state==='running')context.suspend().catch(()=>{});}
   }
   function unlock(e){
-   if(!enabled||failed||box.contains(e.target)||mediaLive||context?.state==='running')return;
+   if(!enabled||failed||box.contains(e.target)||mediaLive||audible())return;
    if(e.type==='keydown'&&(e.repeat||e.metaKey||e.ctrlKey||e.altKey||['Tab','Shift','Escape','Control','Alt','Meta'].includes(e.key)))return;
    start(true);
   }
@@ -213,7 +253,8 @@
   const boot=new MutationObserver(watchAtlas);
   boot.observe(document.body,{attributes:true,attributeFilter:['data-atlas-ready']});
   new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  new MutationObserver(label).observe(splash,{attributes:true,attributeFilter:['lang']});
   header.append(box);label();start(false);watchAtlas();mix();
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ if(document.readyState==='loading'&&!byId('atlasBootScreen'))document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

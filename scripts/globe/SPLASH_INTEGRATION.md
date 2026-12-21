@@ -2,7 +2,7 @@
 
 ## Startup
 
-The static #atlasBootScreen logo is replaced by the deferred splash asset.
+The inline intro replaces the static #atlasBootScreen logo before loading map styles.
 The atlas boot script works concurrently. Its data-atlas-ready flag indicates
 when the map is available. Only the localized Open atlas button dismisses the
 scene. The intro makes .app inert and restores the previous state on exit.
@@ -22,10 +22,11 @@ A 2D renderer handles WebGL loss.
 
 The SEO build bundles clock.js and clock.css with the intro. A single set
 of controls moves to the atlas header beside the guide link. The first
-visit requests autoplay at 45 percent. If the browser requires activation,
-the first pointer, touch or keyboard action can resume the audio context.
-The browser remembers mute and volume locally in chronograph.clock.v1.
-The audio request starts only when the context is running. Hidden tabs
+visit requests autoplay at 65 percent. If the browser requires activation,
+the intro indicates that the first touch can start the clock. A pointer,
+touch or keyboard action can resume the audio context. Mute applies to this
+visit. The volume persists locally in chronograph.clock.v1.
+The document preloads the clip for both Web Audio and HTML audio. Hidden tabs
 suspend, and embedded comparison maps never start a second clock.
 
 assets/globe/echo-clock.mp3 is an original stereo excerpt of Echo of

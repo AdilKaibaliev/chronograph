@@ -21,6 +21,14 @@
 #atlasClock[data-state=muted]{color:#bbc7d0;border-color:#52636d}
 #atlasClock[data-state=error]{color:#ffc19f}
 #atlasClock .echo-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#atlasBootScreen #atlasClock:is([data-state=waiting],[data-state=error]) #echoLevel[hidden]+.echo-status{
+ top:calc(100% + 9px);right:0;width:max-content;height:auto;max-width:min(280px,51vw);
+ text-align:right;white-space:normal;color:#e8e2d5;font:400 12px/1.4 system-ui,sans-serif;
+ text-shadow:0 1px 3px #000,0 0 9px #050911;pointer-events:none;clip-path:none;
+}
+@media(max-width:540px){
+ #atlasBootScreen #atlasClock:is([data-state=waiting],[data-state=error]) #echoLevel[hidden]+.echo-status{font-size:11px;max-width:47vw}
+}
 #echoLevel{
  position:absolute;right:0;top:calc(100% + 10px);width:min(218px,85vw);padding:14px 16px 8px;
  box-sizing:border-box;background:#101c26;color:#f4e4c2;border:1px solid #81735b;

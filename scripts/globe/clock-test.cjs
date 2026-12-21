@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.resolve(__dirname,'../..',f),'utf8');
 const later=()=>new Promise(resolve=>setImmediate(resolve));
-function simulation({permission=true,saved,fail=false,embedded=false,nativeAllowed,nativeOnly=false}={}){
+function simulation({permission=true,saved,fail=false,embedded=false,nativeAllowed,nativeOnly=false,constructorFails=false,decodeFails=false}={}){
  const bindings=new Map(),storage=new Map(),nodes=new Map(),sources=[],levels=[],requests=[];
  let suspended=0,contexts=0;
  if(saved)storage.set('chronograph.clock.v1',JSON.stringify(saved));
@@ -29,15 +29,15 @@ function simulation({permission=true,saved,fail=false,embedded=false,nativeAllow
   disconnect(){}
  }
  class Sound{
-  constructor(){this.state='suspended';this.currentTime=0;contexts++}
-  async resume(){if(!permission)throw Error('Requires user activation');this.state='running';this.onstatechange?.()}
+  constructor(){if(constructorFails)throw Error('No audio context');this.state='suspended';this.currentTime=0;contexts++}
+  async resume(){if(!permission)throw Error('Requires user activation');if(permission==='pending')return new Promise(()=>{});this.state='running';this.onstatechange?.()}
   async suspend(){this.state='suspended';suspended++}
-  async decodeAudioData(){
+  async decodeAudioData(){if(decodeFails)throw Error('No decoder');
    const sr=4000;return {sampleRate:sr,length:sr*12.24,numberOfChannels:2,getChannelData(){return new Float32Array(sr*12.24)}}
   }
-  createGain(){const gain={setTargetAtTime:v=>gain.value=v};levels.push(gain);return {gain,connect(){}}}
+  createGain(){const gain={setTargetAtTime:v=>gain.value=v};levels.push(gain);return {gain,connect(){},disconnect(){}}}
   createBiquadFilter(){return {Q:{},frequency:{setTargetAtTime(){}},connect(){}}}
-  createBufferSource(){const src={starts:0,connect(){},start(){src.starts++}};sources.push(src);return src}
+  createBufferSource(){const src={starts:0,connect(){},start(){src.starts++},stop(){src.stopped=true}};sources.push(src);return src}
  }
  const scope=Object.assign(node('window'),{document,MutationObserver:Observer,AudioContext:Sound,queueMicrotask,
   fetch:async (url,options)=>{requests.push(url);assert.equal(options.priority,'high');return {ok:!fail,arrayBuffer:async()=>new ArrayBuffer(1)}},
@@ -67,20 +67,20 @@ async function check(){
  action(sim,'Отключить звук');
  await later();assert.equal(sim.mode,'intro');assert.equal(sim.state,'playing');
  action(sim,'Отключить звук');assert.equal(sim.node('.echo-status').textContent,'');
- assert.equal(sim.contexts,1);assert.equal(sim.requests.length,1);assert.equal(sim.sources.length,1);
+ assert.equal(sim.levels[0].value,.65);assert.equal(sim.contexts,1);assert.equal(sim.requests.length,1);assert.equal(sim.sources.length,1);
  const [src]=sim.sources;assert(src.loop);assert.equal(src.loopEnd-src.loopStart,12);
  const checkMode=(mode,vol)=>{assert.equal(sim.mode,mode);assert.equal(sim.levels[1].value,vol)};
- sim.node('.cs-enter').emit('click');checkMode('atlas',.18);
+ sim.node('.cs-enter').emit('click');checkMode('atlas',.50);
  assert.equal(sim.node('box').parent.name,'.topbar .atlas-brand-group');
  assert(/<div class="atlas-brand-group"><a class="brand"[^>]*>[\s\S]*?<\/a><\/div>/.test(read('public/index.html')),'Clock controls must sit beside the guide link');
  const press=on=>{sim.node('playBtn').setAttribute('aria-pressed',String(on));sim.bind('playBtn')};
- for(let n=0;n<40;n++){press(true);checkMode('playback',.34);press(false);checkMode('atlas',.18)}
- sim.node('panel-selection').hidden=false;sim.bind('panel-selection');checkMode('reading',.038);
- sim.node('panel-selection').hidden=true;sim.bind('panel-selection');checkMode('atlas',.18);
- sim.node('modal').classes.add('show');sim.bind('modal');checkMode('reading',.038);
- sim.node('modal').classes.clear();sim.bind('modal');checkMode('atlas',.18);
- sim.node('sidebar').emit('pointerenter',{pointerType:'mouse'});checkMode('reading',.038);
- sim.node('sidebar').emit('pointerleave');checkMode('atlas',.18);
+ for(let n=0;n<40;n++){press(true);checkMode('playback',.64);press(false);checkMode('atlas',.50)}
+ sim.node('panel-selection').hidden=false;sim.bind('panel-selection');checkMode('reading',.20);
+ sim.node('panel-selection').hidden=true;sim.bind('panel-selection');checkMode('atlas',.50);
+ sim.node('modal').classes.add('show');sim.bind('modal');checkMode('reading',.20);
+ sim.node('modal').classes.clear();sim.bind('modal');checkMode('atlas',.50);
+ sim.node('sidebar').emit('pointerenter',{pointerType:'mouse'});checkMode('reading',.20);
+ sim.node('sidebar').emit('pointerleave');checkMode('atlas',.50);
  sim.node('html').lang='ky';sim.bind('html');action(sim,'Үндү өчүрүү');
  sim.node('html').lang='en';sim.bind('html');action(sim,'Mute sound');
  const range=sim.node('#echoVolume');range.value='32';range.emit('input');assert.equal(sim.levels[0].value,.32);
@@ -95,23 +95,37 @@ async function check(){
  assert.equal(reopened.levels[0].value,.32);assert.equal(reopened.requests.length,1);
  assert.equal(src.starts,1);assert.equal(sim.requests.length,1);assert.equal(sim.sources.length,1);
  const fallback=simulation({permission:false,nativeAllowed:true});await later();
- assert.equal(fallback.state,'playing');assert.equal(fallback.players[0].volume,.45);assert.equal(fallback.requests.length,1);
- fallback.node('.cs-enter').emit('click');assert.equal(fallback.players[0].volume,.18*.45);
+ assert.equal(fallback.state,'playing');assert.equal(fallback.players[0].volume,.65);assert.equal(fallback.requests.length,1);
+ fallback.node('.cs-enter').emit('click');assert.equal(fallback.players[0].volume,.50*.65);
  fallback.permission(true);fallback.document.emit('pointerdown');await later();assert.equal(fallback.sources.length,0,'Only one player can own the clock');
  fallback.document.hidden=true;fallback.document.emit('visibilitychange');assert(fallback.players[0].paused);
  fallback.document.hidden=false;fallback.document.emit('visibilitychange');await later();assert.equal(fallback.sources.length,1);
  assert.deepEqual(fallback.revoked,['blob:clock']);assert.equal(fallback.requests.length,1);
  const standalone=simulation({nativeOnly:true,nativeAllowed:true});await later();assert.equal(standalone.state,'playing');
  standalone.node('.echo-toggle').emit('click');assert.equal(standalone.state,'muted');assert(standalone.players[0].paused);
+ for(const option of ['constructorFails','decodeFails']){
+  const native=simulation({[option]:true,nativeAllowed:true});await later();
+  assert.equal(native.state,'playing',option);assert.equal(native.players[0].volume,.65);
+  assert.equal(native.requests.length,1);assert.equal(native.sources.length,0);
+  native.node('.echo-toggle').emit('click');assert(native.players[0].paused);
+ }
  const blocked=simulation({permission:false,nativeAllowed:false});await later();
+ const pending=simulation({permission:'pending',nativeAllowed:false});await later();
+ assert.equal(pending.sources.length,0);pending.document.emit('pointerdown');
+ assert.equal(pending.sources[0].starts,1,'Schedule on the very first input before awaiting resume');
+ assert.equal(pending.state,'waiting','Only a running audio context is audible');
+ pending.permission(true);pending.document.emit('pointerup');await later();assert.equal(pending.state,'playing');assert.equal(pending.sources.length,1);
+ const denied=simulation({permission:false,nativeAllowed:false});await later();denied.document.emit('pointerdown');await later();
+ assert(denied.sources[0].stopped);assert.equal(denied.state,'waiting');
+ denied.permission(true);denied.document.emit('touchend');await later();assert.equal(denied.state,'playing');
  assert.equal(blocked.requests.length,1,'Prepare sound during the splash before a gesture');
  assert.equal(blocked.state,'waiting');assert.equal(blocked.sources.length,0,'Respect the browser activation policy');
  action(blocked,'Отключить звук');assert.equal(blocked.players[0].calls,1);
- assert.match(blocked.node('.echo-status').textContent,/первом действии/);
- blocked.node('atlasBootScreen').lang='ky';blocked.bind('html');action(blocked,'Үндү өчүрүү');
+ assert.match(blocked.node('.echo-status').textContent,/Коснитесь Земли/);
+ blocked.node('atlasBootScreen').lang='ky';blocked.bind('atlasBootScreen');action(blocked,'Үндү өчүрүү');assert.match(blocked.node('.echo-status').textContent,/Жерге/);
  blocked.permission(true);for(const event of ['pointerdown','pointerup','click'])blocked.document.emit(event);
  await later();assert.equal(blocked.state,'playing');assert.equal(blocked.requests.length,1);assert.equal(blocked.sources.length,1);
- action(blocked,'Үндү өчүрүү');assert.equal(blocked.node('.echo-status').textContent,'');
+ action(blocked,'Үндү өчүрүү');assert.equal(blocked.node('.echo-status').textContent,'');assert.equal(blocked.players[0].calls,1,'No native race on first touch');
  // The first click can opt out of pending playback, without ever starting a player.
  const silent=simulation({permission:false,nativeAllowed:false});await later();
  const button=silent.node('.echo-toggle');
@@ -129,7 +143,7 @@ async function check(){
  volume.node('.echo-expand').emit('click');await later();assert.equal(volume.state,'playing');
  assert.equal(volume.sources.length,1);assert.equal(volume.requests.length,1);
  const quick=simulation({permission:false});quick.node('.cs-enter').emit('click');quick.permission(true);quick.document.emit('touchend');
- await later();assert.equal(quick.mode,'atlas');assert.equal(quick.levels[1].value,.18);
+ await later();assert.equal(quick.mode,'atlas');assert.equal(quick.state,'playing','Direct entry starts the clock');assert.equal(quick.levels[1].value,.50);
  const failed=simulation({fail:true});await later();assert.equal(failed.state,'error');failed.node('.cs-enter').emit('click');
  failed.fail(false);failed.node('.echo-toggle').emit('click');await later();assert.equal(failed.state,'playing');
  const child=simulation({embedded:true});await later();assert.equal(child.contexts,0);
@@ -139,7 +153,8 @@ async function check(){
  assert(built.includes(read('scripts/globe/clock.js').replace('/assets/globe/echo-clock.mp3',track[0].url)));
  const page=read('public/index.html'),preload='<link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+track[0].url+'">';
  assert(page.includes(preload)&&page.indexOf(preload)<page.indexOf('</head>'),'Discover the clock before the atlas loads');
- assert.equal(page.split(track[0].url).length,2,'Only one fetch preload');
+ assert.equal(page.split(preload).length,2,'Only one fetch preload');
+ assert(page.includes(built),'Start clock code from the document');
  assert(!read('scripts/globe/clock.css').includes('.echo-toggle::before'),'No play button on the intro');
  assert(!/Tap for sound|Нажмите для звука|Үн үчүн басыңыз/.test(built));
  console.log(JSON.stringify({pass:true,clock:'automatic on entry, native playback, gesture fallback, session mute, play, reading, volume, hidden tab, embed, retry',bytes:track[0].bytes}));

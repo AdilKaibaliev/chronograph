@@ -15,9 +15,14 @@ assert(html.includes('<script async id="atlasLocale" src="/api/atlas-locale"></s
 const scripts=[...html.matchAll(/<script defer src="([^"]+)"/g)].map(x=>x[1]);
 const splashAssets=m.assets.filter(a=>/^\/assets\/atlas-splash\.[^.]+\.js$/.test(a.url));
 assert.equal(splashAssets.length,1,'Exactly one versioned splash script');
-assert.equal(scripts.length,2,'Only the splash and ordered atlas loader execute directly');
-assert.equal(scripts[0],splashAssets[0].url,'Interactive splash must execute before atlas hydration');
-assert(scripts[1].includes('/atlas-loader.'));assert(m.runtimes.length>0);for(const p of m.runtimes)assert(fs.existsSync('public'+p));
+assert.equal(scripts.length,1,'Only the atlas loader is deferred');
+const intro=splashAssets[0].url,entry='<script data-entry="'+intro+'">';
+const style=m.assets.find(a=>/^\/assets\/atlas-splash\.[^.]+\.css$/.test(a.url)).url;
+assert(html.includes(entry+fs.readFileSync('public'+intro,'utf8')+'</script>'),'Serve the tested clock and globe with the document');
+assert(html.includes('<style data-entry="'+style+'">'+fs.readFileSync('public'+style,'utf8')+'</style>'));
+assert(!html.includes('src="'+intro+'"')&&!html.includes('href="'+intro+'"')&&!html.includes('href="'+style+'"'),'No second download for inline assets');
+assert(html.indexOf('id="atlasBootScreen"')<html.indexOf(entry)&&html.indexOf(entry)<html.indexOf('rel="stylesheet"')&&html.indexOf('rel="stylesheet"')<html.indexOf('<script defer'),'Interactive splash must start before blocking styles and atlas hydration');
+assert(scripts[0].includes('/atlas-loader.'));assert(m.runtimes.length>0);for(const p of m.runtimes)assert(fs.existsSync('public'+p));
 assert(fs.readFileSync('public/robots.txt','utf8').includes('Sitemap: '+base+'/sitemap.xml'));const sitemap=fs.readFileSync('public/sitemap.xml','utf8');assert.equal((sitemap.match(/<loc>/g)||[]).length,m.urls.length);assert(!/<loc>[^<]*[?]/.test(sitemap));
 assert.equal(fs.readFileSync('public/'+m.indexNowKey+'.txt','utf8'),m.indexNowKey);assert(fs.readFileSync('public/social-card.png').subarray(1,4).equals(Buffer.from('PNG')));
 assert.equal(JSON.parse(fs.readFileSync('vercel.json')).outputDirectory,'public');

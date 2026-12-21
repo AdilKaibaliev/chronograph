@@ -1,11 +1,19 @@
 // Date-aware geometry loading. Metadata stays available to searches and lessons.
 (function startAtlas(manifest,runtimes,expand){
  const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
- function hydrate(v,strings){if(!v||typeof v!=='object')return v;if(Number.isInteger(v.$atlasString)){const s=strings?.[v.$atlasString];if(typeof s!=='string')throw Error('Invalid atlas text');return s;}if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];for(const k of Object.keys(v))v[k]=hydrate(v[k],strings);return v;}
+ function hydrate(v,strings,lists){
+  if(!v||typeof v!=='object')return v;
+  if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=hydrate(v[i],strings,lists);return v;}
+  if(Number.isInteger(v.$atlasString)){const s=strings?.[v.$atlasString];if(typeof s!=='string')throw Error('Invalid atlas text');return s;}
+  if(Number.isInteger(v.$atlasList))return lists[v.$atlasList].slice();
+  if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];
+  for(const k of Object.keys(v))v[k]=hydrate(v[k],strings,lists);
+  return v;
+ }
  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;
  const labels=lang==='ru'?['Загрузка карты…','Не удалось загрузить карту. Повторить']:lang==='ky'?['Карта жүктөлүүдө…','Карта жүктөлгөн жок. Кайра аракет кылуу']:['Loading the map…','Unable to load the map. Retry'];
  const status=document.createElement('button');status.id='atlasLoadStatus';status.type='button';status.setAttribute('role','status');status.style.cssText='position:fixed;z-index:10000;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100vw - 40px);padding:14px 22px;border:1px solid #c5a76c;border-radius:8px;background:#25221b;color:#f2dfaf;font:16px system-ui';status.hidden=true;document.body.append(status);
- const needed=y=>manifest.chunks.filter(c=>c.ranges.some(r=>r[0]<=y&&y<r[1]));
+ const needed=y=>manifest.chunks.filter(c=>c.ids.length&&c.ranges.some(r=>r[0]<=y&&y<r[1]));
  function load(c){if(loaded.has(c.url))return Promise.resolve();if(pending.has(c.url))return pending.get(c.url);
   const p=readBundle(c.urls,c.fallback).then(bundle=>{
    const rows=Array.isArray(bundle)?bundle:expand(bundle);
@@ -108,7 +116,7 @@
   const metadata=(async()=>{if(!dataReady){
    if(typeof DecompressionStream==='function'){
     const bundle=await readBundle(manifest.startup,[]);
-    const data=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings):hydrate(bundle);
+    const data=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings,hydrate(bundle.lists,bundle.strings)):hydrate(bundle);
     if(bundle.coast)data.WORLD_HISTORY.displayCartography.land=expand(bundle.coast);
     window.CHRONOGRAPH_DATA=data;
    }
