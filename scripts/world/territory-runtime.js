@@ -1,10 +1,3 @@
-// This cartographic period label does not change the source names in the catalogue.
-function worldPolityName(record,short=false) {
- const raw=wl((short&&record.short)||record.name);
- if((record.entry||record.id)!=='late-ottoman'||year<1517||year>=1922)return raw;
- const suffix=!short&&raw.includes(' · ')?raw.slice(raw.indexOf(' · ')):'';
- return wl(['Османский халифат','Ottoman Caliphate','Осмон халифаты'])+suffix;
-}
 // The projection is fixed; camera movement changes the viewport transform only.
 // Reuse path strings for masks as well as features, with bounded retention.
 const worldPolygonPaths=new Map();

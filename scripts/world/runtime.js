@@ -359,6 +359,13 @@ function renderWorldMap(){
  }
  updateWorldMarkerScale();
 }
+// This cartographic period label does not change the source names in the catalogue.
+function worldPolityName(record,short=false) {
+ const raw=wl((short&&record.short)||record.name);
+ if((record.entry||record.id)!=='late-ottoman'||year<1517||year>=1922)return raw;
+ const suffix=!short&&raw.includes(' · ')?raw.slice(raw.indexOf(' · ')):'';
+ return wl(['Османский халифат','Ottoman Caliphate','Осмон халифаты'])+suffix;
+}
 // Keep live nodes in paint order. Reattaching an unchanged SVG subtree
 // invalidates the globe's projected copy, its styles and its hit targets.
 function syncWorldChildren(parent,nodes){
