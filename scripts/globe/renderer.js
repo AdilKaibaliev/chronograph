@@ -567,7 +567,7 @@
     const coordinates = createMapCoordinates(options.sourceProjection), inverse = coordinates.inverse;
     const stage = document.createElement('div'); stage.id = 'atlasGlobeStage'; stage.className = 'globe-surface'; stage.dataset.localeOwned = 'true';
     Object.assign(stage.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '1', background: '#051019', touchAction: 'none' });
-    const canvas = document.createElement('canvas'); canvas.id = 'atlasGlobeCanvas'; canvas.setAttribute('aria-hidden', 'true');
+    let canvas = document.createElement('canvas'); canvas.id = 'atlasGlobeCanvas'; canvas.setAttribute('aria-hidden', 'true');
     const overlay = svgNode('svg', { id: 'atlasGlobeMap', role: 'group', tabindex: '0', 'aria-label': 'Historical globe' });
     for (const node of [canvas, overlay]) Object.assign(node.style, { position: 'absolute', width: '100%', height: '100%', inset: '0' });
     overlay.style.touchAction = 'none'; overlay.style.cursor = 'grab';
@@ -709,7 +709,11 @@
       if (state.mode === 'globe') { scheduleRebuild(); requestDraw(); }
       else { terrain?.pause(); cancelRaster(); rebuilding = false; stage.removeAttribute('aria-busy'); }
     }
-    switcher.onclick = () => { setMode(state.mode === 'globe' ? 'flat' : 'globe'); options.onSave?.(); };
+    switcher.onclick = () => {
+      if (contextLost) { restoreGlobe = true; replaceSurface(); }
+      else setMode(state.mode === 'globe' ? 'flat' : 'globe');
+      options.onSave?.();
+    };
     function localMatrix(node) {
       // SVGTransformList.consolidate() writes back to the source DOM. Calling
       // it during a MutationObserver-driven rebuild would recursively rebuild
@@ -1205,9 +1209,69 @@
       rebuilding = true; requestDraw();
     }
     function compile(type, code) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error('Globe shader compilation failed'); return s; }
+    // WebGL can be reclaimed when a device is under memory pressure. Keep
+    // the current date and camera, and rebuild only the lost graphics resources.
+    // The Earth is a single full-screen quad. Its limb is smoothed in the shader
+    // and the historical borders are SVG, so multisampling the quad wastes memory.
+    const contextOptions = { alpha: true, antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' };
+    const credit = document.createElement('span');
+    credit.textContent = 'NASA / GIBS'; credit.title = 'Blue Marble · NASA Global Imagery Browse Services';
+    Object.assign(credit.style, {position:'absolute',right:'16px',bottom:'52px',font:'10px system-ui',color:'#d5dfdc',textShadow:'0 1px 3px #000',pointerEvents:'none'});
+    credit.hidden = true; stage.append(credit);
+    let restoreGlobe = false, recoveryTimer = 0, retryAfter = 0, generation = 0;
+    function loseGraphics(event) {
+      if (destroyed || event.target !== canvas) return;
+      event.preventDefault();
+      if (contextLost) return;
+      contextLost = true; restoreGlobe = state.mode === 'globe'; ++generation;
+      terrain?.destroy(); terrain = null; credit.hidden = true;
+      clearTimeout(wheelTimer); pointer = null; wheeling = false;
+      state.ready = false; rasterReady = false;
+      uploaded = 0; failed = 0; lightKey = '';
+      stage.dataset.ready = 'false'; stage.dataset.motionCache = 'off';
+      delete stage.dataset.terrainDetail;
+      setMode('flat');
+      // Give the browser first chance to restore its own context. A device
+      // that doesn't signal restoration gets one bounded replacement attempt.
+      if (restoreGlobe && performance.now() >= retryAfter) {
+        recoveryTimer = setTimeout(() => { if (!document.hidden) replaceSurface(); }, 3200);
+      }
+    }
+    function restoreGraphics(event) {
+      if (destroyed || !contextLost || event.target !== canvas) return;
+      clearTimeout(recoveryTimer);
+      if (!initEarth()) return;
+      contextLost = false; delete stage.dataset.error;
+      const resume = restoreGlobe; restoreGlobe = false;
+      setMode(resume ? 'globe' : 'flat');
+    }
+    function listenForGraphics(node) {
+      node.addEventListener('webglcontextlost', loseGraphics);
+      node.addEventListener('webglcontextrestored', restoreGraphics);
+    }
+    function stopListening(node) {
+      node.removeEventListener('webglcontextlost', loseGraphics);
+      node.removeEventListener('webglcontextrestored', restoreGraphics);
+    }
+    function replaceSurface() {
+      if (destroyed || !contextLost || !restoreGlobe) return;
+      clearTimeout(recoveryTimer); retryAfter = performance.now() + 60000;
+      const fresh = canvas.cloneNode(false);
+      const replacement = fresh.getContext('webgl', contextOptions);
+      if (!replacement || replacement.isContextLost()) return;
+      stopListening(canvas); canvas.replaceWith(fresh); canvas = fresh;
+      listenForGraphics(canvas);
+      restoreGraphics({target: canvas});
+    }
+    function resumeVisible() {
+      if (!document.hidden && contextLost && performance.now() >= retryAfter) replaceSurface();
+    }
+    listenForGraphics(canvas);
+    document.addEventListener('visibilitychange', resumeVisible);
     function initEarth() {
+      const version = ++generation;
       try {
-        gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'low-power' }); if (!gl) throw Error('WebGL unavailable');
+        gl = canvas.getContext('webgl', contextOptions); if (!gl || gl.isContextLost()) throw Error('WebGL unavailable');
         const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
         const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
         program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
@@ -1226,25 +1290,26 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0])); gl.uniform1i(gl.getUniformLocation(program,'detail'),2);
-        const credit = document.createElement('span'); credit.textContent='NASA / GIBS'; credit.title='Blue Marble · NASA Global Imagery Browse Services';
-        Object.assign(credit.style,{position:'absolute',right:'16px',bottom:'52px',font:'10px system-ui',color:'#d5dfdc',textShadow:'0 1px 3px #000',pointerEvents:'none'}); credit.hidden=true; stage.append(credit);
+
+
         terrain = global.ChronographTerrain?.create({ maxEdge:Math.min(width<=560?4:6,Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/512)), upload(image,bounds,stats) {
-          if(destroyed||contextLost)return;
+          if (destroyed || contextLost || version !== generation) return;
           gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,detailTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
           gl.uniform4fv(uniforms.detailBounds,bounds);gl.activeTexture(gl.TEXTURE0);credit.hidden=false;
           stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw(true);
         }});
         gl.activeTexture(gl.TEXTURE0);
-        const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(true); };
-        image.onerror = () => { stage.dataset.textureError = 'true'; setMode('flat'); }; image.src = options.textureUrl || '/assets/globe/earth.jpg';
-        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; setMode('flat'); });
+        const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost || version !== generation) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(true); };
+        image.onerror = () => { if (destroyed || contextLost || version !== generation) return; stage.dataset.textureError = 'true'; setMode('flat'); }; image.src = options.textureUrl || '/assets/globe/earth.jpg';
+
         return true;
       } catch (error) { stage.dataset.error = error.message; return false; }
     }
     function drawEarth(motionTexture) {
       if (!gl || contextLost) return;
       const dpr = Math.min(global.devicePixelRatio || 1, 2, Math.sqrt(3000000 / Math.max(1,width*height))), w = Math.round(width * dpr), h = Math.round(height * dpr);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
       if(state.ready && !pointer && !wheeling && !rebuilding) terrain?.update({width,height,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
       gl.uniform1f(uniforms.detailEnabled,state.zoom>=2.5?1:0);
       gl.uniform1f(uniforms.lit,enabled && survey && survey === uploaded ? 1 : 0);
@@ -1396,7 +1461,7 @@
       syncCamera() { readCamera(true); requestDraw(); },
       setMode,
       getState() { return { ...state, ...totals, records: records.length }; },
-      destroy() { destroyed = true; terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+      destroy() { destroyed = true; clearTimeout(recoveryTimer); stopListening(canvas); document.removeEventListener('visibilitychange', resumeVisible); terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
   global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, lightPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
