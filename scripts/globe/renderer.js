@@ -577,7 +577,7 @@
     Object.assign(hint.style, { position: 'absolute', pointerEvents: 'none', zIndex: '16', maxWidth: '260px', padding: '9px 12px', border: '1px solid #bca574', borderRadius: '8px', background: '#112029f2', color: '#fff1d1', font: '13px/1.4 system-ui', boxShadow: '0 3px 15px #0006' }); stage.append(hint);
     const switcher = document.createElement('button'); switcher.id = 'atlasProjectionToggle'; switcher.className = 'btn globe-projection-toggle'; switcher.type = 'button'; switcher.dataset.localeOwned = 'true';
     Object.assign(switcher.style, { position: 'absolute', right: '14px', bottom: '14px', zIndex: '14' }); host.append(switcher);
-    const state = { lon: 40, lat: 30, zoom: 1.45, mode: 'globe', ready: false };
+    const state = { lon: 40, lat: 30, zoom: 1, mode: 'globe', ready: false };
     // Keep D3's epsilon beyond 90 degrees: exact-horizon vertices otherwise
     // produce a spurious complete circle for some polar coastal polygons.
     const projection = d3.geoOrthographic().precision(.45), path = d3.geoPath(projection);
@@ -662,7 +662,15 @@
     const text = () => labels[language()] || labels.en;
     const getCamera = () => options.getCamera?.() || { scale: 1.7, tx: -946, ty: -244 };
     function cameraKey(c) { return [c.scale, c.tx, c.ty].join('|'); }
-    function baseRadius() { return Math.min(width * .46, height * .435); }
+    // The surface extends beneath the controls. Keep the orthographic camera
+    // and the WebGL texture on the same centre even when the drawer resizes.
+    let insetX = 0, insetY = 0;
+    function measureInsets() {
+      const style = getComputedStyle(source);
+      insetX = parseFloat(style.getPropertyValue('scroll-margin-left')) || 0;
+      insetY = parseFloat(style.getPropertyValue('scroll-margin-top')) || 0;
+    }
+    function baseRadius() { return Math.max(36,Math.min(width/2-insetX,height/2-insetY)-Math.min(width<600?12:20,height*.045)); }
     function readCamera(force = false) {
       // A year can change during a gesture. Let the gesture finish and write
       // its camera before following automatic event focus again.
@@ -672,7 +680,7 @@
       lastCamera = key;
       const center = inverse([(coordinates.width / 2 - c.tx) / c.scale, (coordinates.height / 2 - c.ty) / c.scale]);
       state.lon = norm(center[0]); state.lat = clamp(center[1], -88, 88);
-      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * coordinates.longitudeRadius / baseRadius(), .7, 18);
+      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * coordinates.longitudeRadius / baseRadius(), 1, 26);
     }
     function writeCamera() {
       if (!options.setCamera || !width) return;
@@ -724,6 +732,12 @@
       clone.style.setProperty('pointer-events', inDefinition ? 'inherit' : actionable ? 'visiblePainted' : 'none', 'important');
       if (usesGlobeLabelLayout(original)) clone.style.setProperty('display', 'inline', 'important');
       if (clone.localName === 'text') {
+        // Projected markers have fixed-size icons. Flat-map offsets depend on
+        // its scale and can put the caption directly on top of the symbol.
+        if (local && !original.classList.contains('world-military-count') && original.closest('.world-marker-inner')) {
+          clone.setAttribute('x', original.closest('.world-military-marker') ? 16 : 10);
+          clone.setAttribute('y', 4); clone.style.setProperty('text-anchor','start','important');
+        }
         const font = parseFloat(cs.fontSize) || 12, count = original.classList.contains('world-military-count');
         const maximum = width <= 560 && (original.classList.contains('world-territory-label') || original.closest('#empireLabelLayer')) ? 12 : 13;
         clone.style.setProperty('font-size', (count ? 10 : clamp(local ? font * screenScale * getCamera().scale : font, 11, maximum)) + 'px', 'important');
@@ -749,6 +763,16 @@
       return cs;
     }
     function cloneTree(original, parent, local = false, inDefinition = false) {
+      // At overview scale do not build a second, offscreen UI for every
+      // settlement. Territory shapes, selected places and event icons remain.
+      if (!inDefinition && !local && original.nodeType===1) {
+        if (original.classList.contains('world-territory-guide')) return;
+        if (!showPlaceDetails && original.dataset.worldPlace && !original.classList.contains('selected') && !original.classList.contains('world-event-marker')) return;
+        if (overview && !original.classList.contains('selected')) {
+          if (original.classList.contains('world-territory-label') && original.dataset.entry!=='late-ottoman' &&
+             (original.dataset.kind!=='polity'||Number(original.dataset.width)<(width<580?56:36)))return;
+        }
+      }
       const key = local + '|' + inDefinition, cached = subtreeCache.get(original, key);
       if (cached) {
         // Moving live nodes during computed-style reads forces layout. Commit
@@ -783,7 +807,12 @@
         else if (attribute.name !== 'style') clone.setAttribute(attribute.name, /^(?:xlink:)?href$/.test(attribute.name) ? attribute.value.replace(/^#/, '#globe-') : rewrite(attribute.value));
       }
       mapped.set(clone, original); parent.append(clone);
-      const cs = sourceStyle(original, clone, local || anchored, isDefinition, nightPaint);
+      // Plain template and mask nodes already carry SVG presentation attributes.
+      // Preserve inheritance through <use>, without expanding computed styles
+      // into thousands of redundant declarations in every projected definition.
+      const plainTemplate=isDefinition && !local && !anchored && !original.hasAttribute('style') && !original.hasAttribute('class')
+        && ['path','g','rect','use','clipPath','mask','defs'].includes(tag);
+      const cs = plainTemplate ? getComputedStyle(original) : sourceStyle(original, clone, local || anchored, isDefinition, nightPaint);
       if (!isDefinition && actionOwner(original, source) === original) {
         clone.setAttribute('role', 'button'); clone.setAttribute('tabindex', '0');
         clone.setAttribute('aria-describedby', hint.id);
@@ -876,7 +905,10 @@
       return clone;
     }
     let paintedNight = false, paintedPaleo = false;
+    let overview=false, showPlaceDetails=false;
     function rebuild() {
+      overview=state.zoom<1.6;
+      showPlaceDetails=radius>=900;
       syncLights();
       const began = performance.now(), previousRecords = records; rebuilding = false; records = []; reusedSubtrees = []; buildMetrics = { clones: 0, reused: 0, hidden: 0, parsed: 0, cacheHits: 0 }; stage.dataset.phase = 'build';
       const paleo = document.body.classList.contains('paleo-active');
@@ -887,8 +919,8 @@
         subtreeCache.invalidate(Array.from(targets,target=>({type:'attributes',target})), source, viewport);
         paintedPaleo = paleo;
       }
-      const bodyClasses = Array.from(document.body.classList).filter(name=>name!=='paleo-active').join(' ');
-      subtreeCache.use([language(), width, height, screenScale, getCamera().scale, source.getAttribute('class'), viewport.getAttribute('class'), bodyClasses, host.className].join('|'));
+      const bodyClasses = Array.from(document.body.classList).filter(name=>name!=='paleo-active'&&!name.startsWith('orb-')).join(' ');
+      subtreeCache.use([language(), width, height, overview, showPlaceDetails, screenScale, getCamera().scale, source.getAttribute('class'), viewport.getAttribute('class'), bodyClasses, host.className].join('|'));
       // Never append nodes to the live SVG while reading original computed
       // styles. Each append would invalidate CSS/layout before the next read,
       // turning a large historical map into thousands of synchronous reflows.
@@ -910,7 +942,12 @@
       }
       const keepTexture = !lightChanged && rasterReady && sameGeographicRecords(previousRecords, records);
       cancelRaster();
-      if (!keepTexture) { rasterReady = false; rasterTimer = setTimeout(cacheGeographicTexture, 700); }
+      if (!keepTexture) {
+        rasterReady = false;
+        // Consecutive steps use the vector overlay immediately. Give priority
+        // to the next dated map over an expensive throwaway rotation bitmap.
+        rasterTimer = setTimeout(cacheGeographicTexture, totals.rebuilds===1 ? 700 : 1700);
+      }
       stage.dataset.textureReused = String(keepTexture);
       stage.dataset.buildMs = (performance.now() - began).toFixed(1);
       stage.dataset.clonedNodes = buildMetrics.clones; stage.dataset.hiddenSubtrees = buildMetrics.hidden; stage.dataset.parsedShapes = buildMetrics.parsed; stage.dataset.shapeCacheHits = buildMetrics.cacheHits;
@@ -924,7 +961,7 @@
     function cacheGeographicTexture() {
       rasterTimer = 0;
       if (!gl || contextLost || destroyed) return;
-      if (pointer || wheeling || rebuilding || rasterDecoding) { rasterTimer = setTimeout(cacheGeographicTexture, 350); return; }
+      if (pointer || wheeling || rebuilding || rasterDecoding || document.getElementById('playBtn')?.getAttribute('aria-pressed')==='true') { rasterTimer = setTimeout(cacheGeographicTexture, 500); return; }
       const began = performance.now(), version = ++rasterVersion, sourceRecords = records.slice(), snapshotRecords = new WeakMap();
       rasterReady = false; stage.dataset.motionCache = 'building';
       const snapshot = overlay.cloneNode(true);
@@ -1082,7 +1119,12 @@
       width = rect.width; height = rect.height;
       if (!width || !height) return;
       screenScale = Math.max(.01, Math.min(width / coordinates.width, height / coordinates.height));
-      if (resizeCameraPending && !pointer && !wheeling) { readCamera(true); resizeCameraPending = false; }
+      if (resizeCameraPending && !pointer && !wheeling) {
+        measureInsets();
+        if (cameraKey(getCamera()) !== lastCamera) readCamera(true);
+        radius = baseRadius()*state.zoom;
+        resizeCameraPending = false; writeCamera();
+      }
       radius = baseRadius() * state.zoom;
       const view = [width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|');
       if (lastProjection !== view) {
@@ -1091,6 +1133,7 @@
         projection.translate([width / 2, height / 2]).scale(radius).rotate([-state.lon, -state.lat]).precision(pointer ? .85 : .4);
         horizonCircle.setAttribute('cx', width / 2); horizonCircle.setAttribute('cy', height / 2); horizonCircle.setAttribute('r', radius);
       }
+      if (!pointer && !wheeling && (overview!==(state.zoom<1.6)||showPlaceDetails!==(radius>=900))) rebuilding=true;
       if (rebuilding) rebuild();
       stage.dataset.phase = 'project';
       const projectBegan = performance.now();
@@ -1114,9 +1157,12 @@
         }
         record.view = view;
         if (record.kind === 'path') {
-          let bounds = geographicBounds.get(record.shape);
-          if (!bounds) { bounds = d3.geoBounds(record.shape); geographicBounds.set(record.shape, bounds); }
-          if (!shapeInView(bounds, [state.lon, state.lat], width, height, radius, d3.geoDistance)) {
+          // Near overview D3's native hemisphere clipping already applies.
+          // Only compute a second spherical extent for close-up culling.
+          const closeView=radius>Math.hypot(width,height)*.5;
+          let bounds = closeView && geographicBounds.get(record.shape);
+          if (closeView && !bounds) { bounds = d3.geoBounds(record.shape); geographicBounds.set(record.shape, bounds); }
+          if (bounds && !shapeInView(bounds, [state.lon, state.lat], width, height, radius, d3.geoDistance)) {
             if (n.getAttribute('d')) n.setAttribute('d', ''); trackFocus(record, false); culledCount++; continue;
           }
           const tolerance = geometryTolerance(radius, record.original);
@@ -1163,7 +1209,7 @@
       try {
         gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false, powerPreference: 'low-power' }); if (!gl) throw Error('WebGL unavailable');
         const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
-        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float glow=exp(-(sqrt(q)-1.)*75.)*.14;gl_FragColor=vec4(vec3(.16,.33,.51)*glow,glow);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.1,.2,.3)*pow(1.-n.z,4.)*.09;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
+        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
         program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
         buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
         const attribute = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
@@ -1189,7 +1235,7 @@
           stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw(true);
         }});
         gl.activeTexture(gl.TEXTURE0);
-        const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(); };
+        const image = new Image(); image.decoding = 'async'; image.onload = () => { if (destroyed || contextLost) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); state.ready = true; stage.dataset.ready = 'true'; requestDraw(true); };
         image.onerror = () => { stage.dataset.textureError = 'true'; setMode('flat'); }; image.src = options.textureUrl || '/assets/globe/earth.jpg';
         canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; setMode('flat'); });
         return true;
@@ -1245,12 +1291,25 @@
       else original.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0, clientX: event.clientX || 0, clientY: event.clientY || 0 }));
     }
     function pointerDown(e) {
+      if (pointer && e.pointerType === 'touch' && pointer.id !== e.pointerId && !pointer.second) {
+        pointer.moved=true;
+        pointer.second={id:e.pointerId,x:e.clientX,y:e.clientY,zoom:state.zoom,
+          start:Math.max(8,Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y))};
+        overlay.setPointerCapture(e.pointerId); e.preventDefault(); return;
+      }
       if (e.button !== 0 || pointer) return;
       clearHover(); terrain?.pause();
       pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat, moved: false, original: originalTarget(e.target) };
       overlay.setPointerCapture(e.pointerId); overlay.style.cursor = 'grabbing'; e.preventDefault();
     }
     function pointerMove(e) {
+      if (pointer?.second) {
+        const b=pointer.second, contact=e.pointerId===pointer.id?pointer:e.pointerId===b.id?b:null;
+        if(!contact)return;
+        contact.x=e.clientX;contact.y=e.clientY;
+        state.zoom=clamp(b.zoom*Math.hypot(pointer.x-b.x,pointer.y-b.y)/b.start,1,26);
+        radius=baseRadius()*state.zoom;requestDraw();return;
+      }
       if (pointer && pointer.id === e.pointerId) {
         const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y; pointer.moved ||= Math.hypot(dx, dy) > 4;
         state.lon = norm(pointer.lon - dx * 65 / Math.max(80, radius)); state.lat = clamp(pointer.lat + dy * 65 / Math.max(80, radius), -88, 88); requestDraw(); return;
@@ -1258,6 +1317,12 @@
       if (e.pointerType !== 'touch') showHover(e.target, e);
     }
     function pointerUp(e) {
+      if (pointer?.second && (pointer.second.id===e.pointerId||pointer.id===e.pointerId)) {
+        const old=pointer, active=old.id===e.pointerId?old.second:old;
+        pointer={id:active.id,x:active.x,y:active.y,lon:state.lon,lat:state.lat,moved:true};
+        if(overlay.hasPointerCapture(e.pointerId))overlay.releasePointerCapture(e.pointerId);
+        writeCamera();requestDraw();return;
+      }
       if (!pointer || pointer.id !== e.pointerId) return; const old = pointer; pointer = null; overlay.style.cursor = 'grab';
       if (overlay.hasPointerCapture(e.pointerId)) overlay.releasePointerCapture(e.pointerId);
       suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
@@ -1268,16 +1333,16 @@
     overlay.addEventListener('pointerdown', pointerDown); overlay.addEventListener('pointermove', pointerMove); overlay.addEventListener('pointerup', pointerUp); overlay.addEventListener('pointercancel', pointerUp);
     overlay.addEventListener('pointerleave', clearHover); overlay.addEventListener('focusout', clearHover);
     overlay.addEventListener('focusin', e => showHover(e.target, e));
-    overlay.addEventListener('lostpointercapture', () => { if (!pointer) return; pointer = null; overlay.style.cursor = 'grab'; writeCamera(); requestDraw(); options.onSave?.(); });
+    overlay.addEventListener('lostpointercapture', e => { if (!pointer || pointer.id!==e.pointerId) return; pointer = null; overlay.style.cursor = 'grab'; writeCamera(); requestDraw(); options.onSave?.(); });
     overlay.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } });
     overlay.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { if (e.target !== overlay) { e.preventDefault(); activate(originalTarget(e.target), e); } return; }
       const action = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
       if (action) { e.preventDefault(); state.lon = norm(state.lon + action[0]); state.lat = clamp(state.lat + action[1], -88, 88); writeCamera(); requestDraw(); options.onSave?.(); }
-      if (e.key === '+' || e.key === '=' || e.key === '-') { e.preventDefault(); state.zoom = clamp(state.zoom * (e.key === '-' ? .85 : 1.15), .7, 18); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); }
+      if (['+','=','-','0'].includes(e.key)) { e.preventDefault(); state.zoom = e.key==='0'?1:clamp(state.zoom * (e.key === '-' ? Math.SQRT1_2 : Math.SQRT2), 1, 26); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); options.onSave?.(); }
     });
     let wheelTimer;
-    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .001), .7, 18); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .0015), 1, 26); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;
@@ -1316,9 +1381,17 @@
     }); resizeObserver.observe(host); resizeObserver.observe(source);
     const firstSize = source.getBoundingClientRect(); width = firstSize.width; height = firstSize.height; screenScale = Math.max(.01, Math.min(width / coordinates.width, height / coordinates.height));
     const query = new URLSearchParams(global.location.search);
+    measureInsets();
     lastCamera = cameraKey(getCamera()); if (query.has('view') || query.has('fview') || query.get('mode') === 'future') readCamera(true);
     if (initEarth()) { setMode('globe'); radius = baseRadius() * state.zoom; writeCamera(); } else setMode('flat');
     return {
+      zoomBy(factor) {
+        if (state.mode !== 'globe') return false;
+        clearHover(); terrain?.pause();
+        state.zoom = factor ? clamp(state.zoom * factor, 1, 26) : 1;
+        radius = baseRadius() * state.zoom;
+        writeCamera(); requestDraw(); options.onSave?.(); return true;
+      },
       sync() { scheduleRebuild(); },
       syncCamera() { readCamera(true); requestDraw(); },
       setMode,

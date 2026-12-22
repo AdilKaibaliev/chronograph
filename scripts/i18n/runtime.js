@@ -11,46 +11,78 @@ const localeSelect=$('languageSelect');
 localeSelect.value=language;
 const attributes=['aria-label','aria-valuetext','title'];
 let translationQueued=false;
+const localeChanges=new Set();
 const pendingTranslations=new Set();
 function translateValue(current,record){
   const source=record&&current===record.output?record.source:current;
   return {source,output:translate(source,language)};
 }
-function localizePage(){
+function localizePage(changed=null){
   observer.disconnect();
+  localeChanges.clear();
+  if(!changed){
   pendingTranslations.clear();
-  document.documentElement.lang=language;
+  if(document.documentElement.lang!==language)document.documentElement.lang=language;
   const brand=({ru:['Хронограф','Исторический атлас'],en:['Chronograph','Historical Atlas'],ky:['Хронограф','Тарыхый атлас']})[language];
   document.title=brand.join(' — ');
   const guideLink=document.getElementById('atlasGuideLink');
   if(guideLink){guideLink.setAttribute('href','/'+language+'/guide');guideLink.setAttribute('aria-label',({en:'About Chronograph Atlas',ru:'Об атласе Хронограф',ky:'Хронограф атласы жөнүндө'})[language]);}
-  const sliceNote=document.querySelector('.map-slice-note[data-locale-owned]');
-  if(sliceNote)sliceNote.textContent=year>=2011?({ru:'Территории · события года',en:'Territories · events of the year',ky:'Аймактар · жылдын окуялары'})[language]:translate('Границы приблизительны · дата среза в карточке',language);
   document.querySelector('.brand-title').textContent=brand[0];
   document.querySelector('.brand-sub').textContent=brand[1];
-  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  while(walker.nextNode()){
-    const node=walker.currentNode,parent=node.parentElement;
-    if(!parent||parent.closest('script,style,#languageSelect,[data-locale-owned]'))continue;
+  localeSelect.setAttribute('aria-label',({ru:'Язык сайта',en:'Site language',ky:'Сайттын тили'})[language]);
+  }
+  const sliceNote=document.querySelector('.map-slice-note[data-locale-owned]');
+  if(sliceNote)sliceNote.textContent=year>=2011?({ru:'Территории · события года',en:'Territories · events of the year',ky:'Аймактар · жылдын окуялары'})[language]:translate('Границы приблизительны · дата среза в карточке',language);
+  function localizeText(node){
+    const parent=node.parentElement;
+    if(!parent||parent.closest('script,style,#languageSelect,[data-locale-owned]'))return;
     const record=translateValue(node.nodeValue,originalText.get(node));
     originalText.set(node,record);
     if(node.nodeValue!==record.output)node.nodeValue=record.output;
     if(language!=='ru'&&record.source===record.output&&/[А-Яа-яЁё]/.test(record.source)&&record.source.trim())pendingTranslations.add(record.source.trim());
   }
-  for(const el of document.querySelectorAll('[aria-label],[aria-valuetext],[title]')){
-    if(el.closest('#languageSelect,[data-locale-owned]'))continue;
+  function localizeAttributes(el){
+    if(el.closest('#languageSelect,[data-locale-owned]'))return;
     const saved=originalAttributes.get(el)||{};
     for(const key of attributes){if(!el.hasAttribute(key))continue;const record=translateValue(el.getAttribute(key),saved[key]);saved[key]=record;if(record.output!==el.getAttribute(key))el.setAttribute(key,record.output);}
     originalAttributes.set(el,saved);
   }
-  localeSelect.setAttribute('aria-label',({ru:'Язык сайта',en:'Site language',ky:'Сайттын тили'})[language]);
+  // A language switch starts from the original dictionary again. A year step
+  // only needs the new text, never a second pass over thousands of SVG paths.
+  if(!changed||language!=='ru'){
+    const roots=changed||new Set([document.body]);
+    for(const root of roots){
+      if(!root.isConnected)continue;
+      if(root.nodeType===Node.TEXT_NODE){localizeText(root);continue;}
+      if(root.nodeType!==Node.ELEMENT_NODE||root.closest('script,style,#languageSelect,[data-locale-owned]'))continue;
+      let covered=false;
+      for(let p=root.parentElement;p;p=p.parentElement)if(roots.has(p)){covered=true;break;}
+      if(covered)continue;
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode())localizeText(walker.currentNode);
+      const sel='[aria-label],[aria-valuetext],[title]';
+      if(root.matches(sel))localizeAttributes(root);
+      for(const el of root.querySelectorAll(sel))localizeAttributes(el);
+    }
+  }
   observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:attributes});
 }
+function collectLocaleChanges(records){
+  for(const record of records){
+    const el=record.target.nodeType===Node.ELEMENT_NODE?record.target:record.target.parentElement;
+    if(!el?.isConnected||el.closest('[data-locale-owned]'))continue;
+    if(record.type==='childList'){
+      for(const n of record.addedNodes)if(n.isConnected&&!n.hasAttribute?.('data-locale-owned'))localeChanges.add(n);
+    }else localeChanges.add(record.target);
+  }
+}
 const observer=new MutationObserver(records=>{
-  // Self-localized scenes update frequently; they never require an atlas-wide text walk.
-  if(records.every(record=>{const el=record.target.nodeType===Node.ELEMENT_NODE?record.target:record.target.parentElement;return el?.closest('[data-locale-owned]');}))return;
-  if(translationQueued)return;translationQueued=true;
-  queueMicrotask(()=>{translationQueued=false;localizePage();});
+  collectLocaleChanges(records);
+  if(!localeChanges.size||translationQueued)return;translationQueued=true;
+  queueMicrotask(()=>{
+    translationQueued=false;collectLocaleChanges(observer.takeRecords());
+    if(localeChanges.size)localizePage(new Set(localeChanges));
+  });
 });
 function saveLocation(){
   const url=new URL(location.href);

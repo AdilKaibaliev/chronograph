@@ -3,11 +3,13 @@
  const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
  function hydrate(v,strings,lists){
   if(!v||typeof v!=='object')return v;
-  if(Array.isArray(v)){for(let i=0;i<v.length;i++)v[i]=hydrate(v[i],strings,lists);return v;}
+  if(Array.isArray(v)){for(let i=0;i<v.length;i++){const child=v[i];if(child&&typeof child==='object')v[i]=hydrate(child,strings,lists);}return v;}
   if(Number.isInteger(v.$atlasString)){const s=strings?.[v.$atlasString];if(typeof s!=='string')throw Error('Invalid atlas text');return s;}
   if(Number.isInteger(v.$atlasList))return lists[v.$atlasList].slice();
   if(Number.isInteger(v.$atlasGeometry))return arrays[v.$atlasGeometry];
-  for(const k of Object.keys(v))v[k]=hydrate(v[k],strings,lists);
+  for(const k in v)if(Object.prototype.hasOwnProperty.call(v,k)){
+   const child=v[k];if(child&&typeof child==='object')v[k]=hydrate(child,strings,lists);
+  }
   return v;
  }
  const lang=new URLSearchParams(location.search).get('lang')||document.documentElement.lang;

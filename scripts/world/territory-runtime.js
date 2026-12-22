@@ -1,3 +1,10 @@
+// This cartographic period label does not change the source names in the catalogue.
+function worldPolityName(record,short=false) {
+ const raw=wl((short&&record.short)||record.name);
+ if((record.entry||record.id)!=='late-ottoman'||year<1517||year>=1922)return raw;
+ const suffix=!short&&raw.includes(' · ')?raw.slice(raw.indexOf(' · ')):'';
+ return wl(['Османский халифат','Ottoman Caliphate','Осмон халифаты'])+suffix;
+}
 // The projection is fixed; camera movement changes the viewport transform only.
 // Reuse path strings for masks as well as features, with bounded retention.
 const worldPolygonPaths=new Map();
@@ -40,10 +47,17 @@ function renderWorldAreaDetail(){
  worldAreaDetail.replaceChildren();const a=worldHistory.mapAreasAt(year).find(a=>a.entry===worldState.area);worldAreaDetail.hidden=!a;
  worldExplorer.classList.toggle('has-area',Boolean(a));if(!a)return;
  worldAreaDetail.style.setProperty('--territory-color',a.color);
- const heading=we('h4','',wl(a.name));heading.id='worldAreaTitle';heading.tabIndex=-1;
+ const heading=we('h4','',worldPolityName(a));heading.id='worldAreaTitle';heading.tabIndex=-1;
  const close=we('button','world-area-close','×');close.type='button';close.setAttribute('aria-label',wt('closeArea'));close.title=wt('closeArea');close.onclick=()=>{worldState.area='';renderWorldHistory();queueLocationSave();};
- worldAreaDetail.append(close,we('p','world-card-meta',territoryStatus(a)+' · '+worldAreaDate(a)),heading,we('h5','',wl(a.title)),we('p','world-description',wl(a.text)),we('p','world-dating',wt('geography')));
- if(a.sovereign||a.overlord){const text=a.sovereign?['В составе: ','Part of: ','Курамында: ']:a.relationship==='administration'?['Под управлением: ','Administered by: ','Башкаруусунда: ']:a.relationship==='occupation'?['Военная оккупация: ','Military occupation: ','Аскердик оккупация: ']:a.relationship==='association'?['В союзе с: ','Associated with: ','Союздаш: ']:['Зависимость от: ','Dependent on: ','Көз каранды: '];const b=we('button','world-imperial-parent',wl(text)+wl(a.sovereignName));b.type='button';b.onclick=()=>worldChooseTerritory(a.sovereign||a.overlord);heading.after(b);}
+ worldAreaDetail.append(close,we('p','world-card-meta',territoryStatus(a)+' · '+worldAreaDate(a)),heading,we('h5','',wl(a.title).replace(/^Османская держава(?= в начале XVII века)/,'Османский халифат')),we('p','world-description',wl(a.text)),we('p','world-dating',wt('geography')));
+ if(a.entry==='late-ottoman'&&year>=1517&&year<1922){
+  worldAreaDetail.append(we('p','world-dating',wl([
+   'Султаны носили титул халифа и до завоевания Египта в 1517 году. В конституции 1876 года государство названо «Девлет-и Османие», а султан — халифом. Султанат упразднили в 1922 году, халифат — в 1924 году.',
+   'Sultans used the title of caliph before the conquest of Egypt in 1517. The 1876 constitution calls the state Devlet-i Osmaniye and the sultan the caliph. The sultanate was abolished in 1922 and the caliphate in 1924.',
+   'Султандар 1517-жылы Египетти алганга чейин эле халиф титулун колдонушкан. 1876-жылкы конституцияда мамлекет «Девлет-и Османие», султан халиф деп аталган. Султандык 1922-жылы, халифат 1924-жылы жоюлган.'
+  ])),we('small','world-card-meta','Kânûn-ı Esâsî (1876), 1–4 · TDV İslâm Ansiklopedisi, «Hilâfet»'));
+ }
+ if(a.sovereign||a.overlord){const text=a.sovereign?['В составе: ','Part of: ','Курамында: ']:a.relationship==='administration'?['Под управлением: ','Administered by: ','Башкаруусунда: ']:a.relationship==='occupation'?['Военная оккупация: ','Military occupation: ','Аскердик оккупация: ']:a.relationship==='association'?['В союзе с: ','Associated with: ','Союздаш: ']:['Зависимость от: ','Dependent on: ','Көз каранды: '];const b=we('button','world-imperial-parent',wl(text)+worldPolityName({entry:a.sovereign||a.overlord,name:a.sovereignName}));b.type='button';b.onclick=()=>worldChooseTerritory(a.sovereign||a.overlord);heading.after(b);}
  if(a.entry==='late-hre'&&year>=1939&&year<=1945){
   const nav=we('div','world-war-years');nav.setAttribute('aria-label',wl(['Вторая мировая война по годам','World War II by year','Экинчи дүйнөлүк согуш жылдар боюнча']));
   const legend=we('p','world-war-note',wl(year===1945?['Германская оккупация завершена. Германия находится под управлением союзников.','German occupation has ended. Germany is under Allied administration.','Немис оккупациясы аяктады. Германия союздаштардын башкаруусунда.']:['Цвет — владения и контроль · косая штриховка — оккупация · пунктир — зависимые режимы','Colour: territory and control · diagonal hatching: occupation · dashed: dependent regimes','Түс — ээлик жана көзөмөл · кыйгач штрих — оккупация · пунктир — көз каранды режимдер']));
@@ -91,17 +105,37 @@ function composeEffectiveControl(sn,areas){
 }
 let worldProvinceClips,worldContextMask,worldPoliticalCoverage;
 let worldProvinceRemainderDefs,worldSupplementDefs;
+// Retain at most one frame per compositor. Compare the actual ordered
+// path strings, owners and paint, including any opacity or language change.
+let previousRemainders,previousSupplements;
+function samePaintInputs(cache,parts){
+ return cache?.parts.length===parts.length&&parts.every((p,i)=>cache.parts[i]===p);
+}
 function provinceDisplayOwner(id,byEntry){const seen=new Set();while(byEntry.get(id)?.sovereign&&!seen.has(id)){seen.add(id);id=byEntry.get(id).sovereign;}return id;}
 function renderProvinceRemainders(sn,areas){
- if(!worldProvinceRemainderDefs){worldProvinceRemainderDefs=sn('g',{'data-province-remainders-defs':'true'});worldDefs.append(worldProvinceRemainderDefs);}worldProvinceRemainderDefs.replaceChildren();
- const contextCoverage=sn('g',{id:'worldRestoredCoverage'});worldProvinceRemainderDefs.append(contextCoverage);worldContextMask.append(sn('use',{href:'#worldRestoredCoverage',fill:'black'}));
+ if(!worldProvinceRemainderDefs){worldProvinceRemainderDefs=sn('g',{'data-province-remainders-defs':'true'});worldDefs.append(worldProvinceRemainderDefs);}
+ worldContextMask.append(sn('use',{href:'#worldRestoredCoverage',fill:'black'}));
  const ids=new Set(WORLD_HISTORY.provinceGaps?.frames.filter(f=>f[0]<=year).at(-1)?.[1]||[]),groups=new Map(),byEntry=new Map(areas.map(a=>[a.entry,a]));
  for(const a of areas){if(!ids.has(a.entry)||!a.sovereign||a.detachedProvince||!['polity','influence','settlement'].includes(a.kind))continue;const owner=provinceDisplayOwner(a.sovereign,byEntry);if(!groups.has(owner))groups.set(owner,[]);groups.get(owner).push(a);}
+ const dependencies=areas.filter(a=>a.overlord&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind));
+ const parts=[worldAreaOpacity(),groups.size];
+ if(groups.size){
+  for(const [owner,rows]of groups){
+   const parent=byEntry.get(owner);
+   parts.push(owner,parent?.color||rows[0].color,parent?.kind,wl(parent?.name||rows[0].sovereignName),rows.length);
+   for(const row of rows)parts.push(row.id,worldPolygonPath(row.polygons));
+  }
+  for(const a of dependencies)parts.push(worldPolygonPath(a.polygons));
+ }
+ if(samePaintInputs(previousRemainders,parts))return previousRemainders.layer;
+ worldProvinceRemainderDefs.replaceChildren();
+ const contextCoverage=sn('g',{id:'worldRestoredCoverage'});worldProvinceRemainderDefs.append(contextCoverage);
+ previousRemainders={parts};
  if(!groups.size)return;
  // A single opacity group avoids dark seams where records of the same owner meet.
  // Existing sovereign land and already-marked uncertain borders are never repainted.
  const baseMask=sn('mask',{id:'worldProvinceUncovered',maskUnits:'userSpaceOnUse',x:0,y:0,width:SVG_W,height:SVG_H,'mask-type':'luminance'});baseMask.append(sn('rect',{x:0,y:0,width:SVG_W,height:SVG_H,fill:'white'}),sn('use',{href:'#worldPoliticalCoverage',fill:'black'}));worldProvinceRemainderDefs.append(baseMask);
- for(const a of areas.filter(a=>a.overlord&&!a.cartographicOverlay&&['polity','influence'].includes(a.kind)))baseMask.append(sn('path',{d:worldPolygonPath(a.polygons),fill:'black','fill-rule':'nonzero'}));
+ for(const a of dependencies)baseMask.append(sn('path',{d:worldPolygonPath(a.polygons),fill:'black','fill-rule':'nonzero'}));
  const layer=sn('g',{'data-province-remainders':'true',mask:'url(#worldProvinceUncovered)'}),paths=[];contextCoverage.setAttribute('mask','url(#worldProvinceUncovered)');
  for(const [owner,rows]of groups){const p=sn('path',{id:'province-remnant-'+owner,d:rows.map(a=>worldPolygonPath(a.polygons)).join(' '),'fill-rule':'nonzero'});worldProvinceRemainderDefs.append(p);paths.push({owner,rows,p});contextCoverage.append(sn('use',{href:'#province-remnant-'+owner,fill:'black'}));}
  const neutralMask=sn('mask',{id:'province-remnant-conflict',maskUnits:'userSpaceOnUse',x:0,y:0,width:SVG_W,height:SVG_H,'mask-type':'luminance'});neutralMask.append(sn('rect',{x:0,y:0,width:SVG_W,height:SVG_H,fill:'white'}));worldProvinceRemainderDefs.append(neutralMask);
@@ -117,13 +151,14 @@ function renderProvinceRemainders(sn,areas){
   p.onpointerup=e=>{if(!down||down.id!==e.pointerId)return;e.stopPropagation();const moved=down.moved;down=null;if(p.hasPointerCapture(e.pointerId))p.releasePointerCapture(e.pointerId);if(moved)queueLocationSave();else open({...e,detail:1,clientX:e.clientX,clientY:e.clientY});};p.onpointercancel=()=>{down=null;};
   p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open();}};layer.append(p);
  }
+ previousRemainders.layer=layer;
  return layer;
 }
 function worldFillOwner(id,byEntry){
  const seen=new Set();while(!seen.has(id)){seen.add(id);const a=byEntry.get(id),parent=a?.sovereign||(a?.relationship!=='occupation'&&a?.overlord);if(!parent)break;id=parent;}return id;
 }
 function renderWorldSupplementFills(sn,areas){
- if(!worldSupplementDefs){worldSupplementDefs=sn('g',{'data-supplement-defs':'true'});worldDefs.append(worldSupplementDefs);}worldSupplementDefs.replaceChildren();
+ if(!worldSupplementDefs){worldSupplementDefs=sn('g',{'data-supplement-defs':'true'});worldDefs.append(worldSupplementDefs);}
  const byEntry=new Map(areas.map(a=>[a.entry,a])),groups=new Map(),context=[];
  for(const a of areas){
   if(a.sovereign&&!a.detachedProvince||a.settlementMarkersOnly&&year<1919&&a.kind==='cultural')continue;
@@ -141,6 +176,13 @@ function renderWorldSupplementFills(sn,areas){
   if(!groups.has(owner))groups.set(owner,{owner,color:p.getAttribute('fill'),opacity,paths:[]});groups.get(owner).paths.push(p.getAttribute('d'));
  }
  if(year<1300)for(const p of empireLayer.querySelectorAll('.empire-path[data-empire-type=influence],.empire-path[data-empire-type=reference],.empire-path[data-empire-type=context]'))context.push(p.getAttribute('d'));
+ const parts=[worldAreaOpacity(),groups.size,context.length,...context];
+ for(const r of groups.values())parts.push(r.owner,r.color,r.opacity,r.paths.length,...r.paths);
+ if(samePaintInputs(previousSupplements,parts)){
+  worldContextMask.append(sn('use',{href:'#worldDependentCoverage',fill:'black'}));
+  return previousSupplements.layers;
+ }
+ worldSupplementDefs.replaceChildren();
  const outside=sn('mask',{id:'worldDependencyOutside',maskUnits:'userSpaceOnUse',x:0,y:0,width:SVG_W,height:SVG_H,'mask-type':'luminance'});
  outside.append(sn('rect',{x:0,y:0,width:SVG_W,height:SVG_H,fill:'white'}),sn('use',{href:'#worldPoliticalCoverage',fill:'black'}),sn('use',{href:'#worldRestoredCoverage',fill:'black'}));worldSupplementDefs.append(outside);
  const coverage=sn('g',{id:'worldDependentCoverage',mask:'url(#worldDependencyOutside)'});worldSupplementDefs.append(coverage);worldContextMask.append(sn('use',{href:'#worldDependentCoverage',fill:'black'}));
@@ -159,6 +201,7 @@ function renderWorldSupplementFills(sn,areas){
  // Cultural/settlement regions are context, not competing sovereign colours.
  // One shared surface and hatch prevent arbitrary dark patches at their overlaps.
  if(context.length){const d=context.join(' '),g=sn('g',{'data-context-fills':'true',mask:'url(#worldContextFill)',opacity:worldAreaOpacity()*.55,'pointer-events':'none'});g.append(sn('path',{d,fill:'#b6b195','fill-rule':'nonzero'}),sn('path',{d,fill:'url(#worldRegionHatch)','fill-rule':'nonzero'}));layers.push(g);}
+ previousSupplements={parts,layers};
  return layers;
 }
 function renderWorldTerritories(){
@@ -212,7 +255,8 @@ function renderWorldTerritories(){
   const entry=worldHistory.entry(a.entry),selected=a.entry===worldState.area,grouped=unified&&a.mongolGroup;
   const paintId=grouped&&a.entry==='late-yuan'&&a.mongolUnion?'worldMongolRealm':a.entry;
   const effective=worldState.controlView!=='recognised'&&worldEffectiveArea(a),colour=effective?worldControllerColour(a,parents):a.color;
-  const cacheKey=[a.id,wl(['ru','en','ky']),selected,Boolean(grouped),a.overlord===worldState.area,grouped?a.mongolUnionId:null,a.cartographicOverlay,overlayOpacity,boundaryFrame(year).paint[paintId],worldState.controlView||'effective',colour].join('|');
+  const displayedName=worldPolityName(a);
+  const cacheKey=[a.id,displayedName,wl(['ru','en','ky']),selected,Boolean(grouped),a.overlord===worldState.area,grouped?a.mongolUnionId:null,a.cartographicOverlay,overlayOpacity,boundaryFrame(year).paint[paintId],worldState.controlView||'effective',colour].join('|');
   const saved=worldTerritoryNodes.get(cacheKey);
   if(saved){worldTerritoryNodes.delete(cacheKey);worldTerritoryNodes.set(cacheKey,saved);const baseMask=saved.g.getAttribute('data-control-base-mask');if(baseMask)saved.g.setAttribute('mask',baseMask);layers.push(saved.g);labels.push(saved.guide,saved.text);continue;}
   const g=sn('g',{'data-world-area':a.entry,'data-territory-frame':a.id,'data-territory-kind':a.kind,class:'world-territory '+a.kind+(selected?' selected':'')});
@@ -229,7 +273,7 @@ function renderWorldTerritories(){
   // Tiny Pacific islands are below the base map's resolution: these outlines mark
   // their local settlement vicinity. They never connect islands into ocean empires.
   if(!a.coastClipped&&entry.region!=='oceania'&&entry.id!=='mabuyag')g.setAttribute('clip-path','url(#worldLandClip)');
-  const path=sn('path',{d:worldPolygonPath(paintId==='worldMongolRealm'?a.mongolUnion:a.polygons),fill:grouped?'#785344':colour,stroke:grouped?'#61483a':colour,role:'button',tabindex:0,'aria-label':wl(a.name)+' · '+territoryStatus(a)+' · '+worldAreaDate(a)});
+  const path=sn('path',{d:worldPolygonPath(paintId==='worldMongolRealm'?a.mongolUnion:a.polygons),fill:grouped?'#785344':colour,stroke:grouped?'#61483a':colour,role:'button',tabindex:0,'aria-label':displayedName+(displayedName===wl(a.name)?'':' ('+wl(a.name)+')')+' · '+territoryStatus(a)+' · '+worldAreaDate(a)});
   clipPoliticalPath(path,paintId,year);
   const contextual=['cultural','landscape','settlement'].includes(a.kind)||Boolean(a.cartographicOverlay)||Boolean(a.overlord);
   if(contextual){
@@ -240,7 +284,7 @@ function renderWorldTerritories(){
   if(grouped&&a.entry!=='late-yuan'&&a.mongolUnion&&!selected)path.setAttribute('tabindex','-1');
   if(a.sovereign&&!a.detachedProvince&&!selected){g.setAttribute('aria-hidden','true');path.setAttribute('tabindex','-1');path.setAttribute('aria-hidden','true');}
   if(a.geometryYear!==undefined)path.style.setProperty('--area-opacity',String(overlayOpacity));
-  const title=sn('title');title.textContent=wl(a.name)+' · '+wl(a.title);path.append(title);g.append(path);
+  const title=sn('title');title.textContent=worldPolityName(a)+' · '+wl(a.title).replace(/^Османская держава(?= в начале XVII века)/,'Османский халифат');path.append(title);g.append(path);
   let pointer=null;
   path.onpointerenter=hideTooltip;
   path.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();hideTooltip();pointer={id:e.pointerId,x:e.clientX,y:e.clientY,tx:mapState.tx,ty:mapState.ty,moved:false};path.setPointerCapture(e.pointerId);};
@@ -253,7 +297,7 @@ function renderWorldTerritories(){
   const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),lon=(Math.min(...xs)+Math.max(...xs))/2,lat=(Math.min(...ys)+Math.max(...ys))/2,[x,y]=project(grouped&&a.entry==='late-yuan'?[89,49]:a.label||[lon,lat]);
   const guide=sn('line',{class:'world-territory-guide','data-guide':a.entry,x1:x,y1:y,x2:x,y2:y});
   const text=sn('text',{x,y,class:'world-territory-label'+(selected?' selected':''),'text-anchor':'middle','data-entry':a.entry,'data-kind':a.overviewLabel?'polity':a.kind,'data-width':a.labelWidth||(Math.max(...xs)-Math.min(...xs))/360*SVG_W});
-  text.textContent=grouped&&a.entry==='late-yuan'?wl(['Монгольская империя и улусы','Mongol Empire and uluses','Монгол империясы жана улустар']):wl(a.short||a.name).split(' · ')[0];
+  text.textContent=grouped&&a.entry==='late-yuan'?wl(['Монгольская империя и улусы','Mongol Empire and uluses','Монгол империясы жана улустар']):worldPolityName(a,true).split(' · ')[0];
   if(grouped&&a.entry!=='late-yuan'&&!selected)text.dataset.groupHidden='true';
   if(a.sovereign&&!a.overviewLabel)text.dataset.sovereign=a.sovereign;
   labels.push(guide,text);

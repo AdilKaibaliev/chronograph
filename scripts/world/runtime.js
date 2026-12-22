@@ -263,12 +263,12 @@ function renderWorldCards(){
  if(container.children.length)worldCardOpenIds=new Set([...container.querySelectorAll('details[open]')].map(d=>d.id));
  if(worldState.mode==='timeline'){container.replaceChildren();return;}
  const areas=worldHistory.mapAreasAt(year,worldState.region);
- const items=worldReadingOrder(worldHistory.at(year,worldState.region),areas,year).filter(({entry,phase})=>!query||[wl(entry.name),wl(phase.title),wl(phase.text),...Object.values(phase.learning||{}).map(wl)].join(' ').toLocaleLowerCase().includes(query));
+ const items=worldReadingOrder(worldHistory.at(year,worldState.region),areas,year).filter(({entry,phase})=>!query||[wl(entry.name),worldPolityName(entry),wl(phase.title),wl(phase.text),...Object.values(phase.learning||{}).map(wl)].join(' ').toLocaleLowerCase().includes(query));
  const openIds=worldCardOpenIds;
  container.replaceChildren();
  if(areas.length&&!studying){
   const group=we('details','world-territory-index');group.id='world-territory-index';group.open=openIds.has(group.id);group.append(we('summary','',wt('territories')+' · '+areas.length));
-  populateWorldDetails(group,()=>{const list=we('div','world-territory-list');for(const a of areas){const b=we('button','world-territory-chip');b.type='button';b.dataset.territory=a.entry;b.style.setProperty('--territory-color',a.color);b.setAttribute('aria-pressed',String(worldState.area===a.entry));b.append(we('strong','',wl(a.name)),we('small','',territoryStatus(a)));b.onclick=()=>worldChooseTerritory(a.entry);list.append(b);}group.append(list);});container.append(group);
+  populateWorldDetails(group,()=>{const list=we('div','world-territory-list');for(const a of areas){const b=we('button','world-territory-chip');b.type='button';b.dataset.territory=a.entry;b.style.setProperty('--territory-color',a.color);b.setAttribute('aria-pressed',String(worldState.area===a.entry));b.append(we('strong','',worldPolityName(a)),we('small','',territoryStatus(a)));b.onclick=()=>worldChooseTerritory(a.entry);list.append(b);}group.append(list);});container.append(group);
  }
  const states=worldBasePolities().filter(s=>!query||translate(s.name,language).toLocaleLowerCase().includes(query)),showStates=states.length&&(!studying||worldState.region==='eurasia'||query);
  if(studying)container.append(we('p','world-count',wt('results')+': '+(items.length+(showStates?states.length:0))));
@@ -279,11 +279,11 @@ function renderWorldCards(){
   const region=WORLD_HISTORY.regions.find(r=>r.id===entry.region);
   const article=we('article','world-card');article.id='world-card-'+entry.id;article.dataset.worldEntry=entry.id;article.classList.toggle('selected',entry.id===worldState.selected);
   const top=we('div','world-card-meta',wl(region.name)+' · '+wt(entry.kind));article.append(top);
-  const title=we('h4');const button=we('button','world-card-title',wl(entry.name));button.type='button';button.onclick=()=>worldChoosePlace(entry.id,true);title.append(button);article.append(title);
+  const title=we('h4');const button=we('button','world-card-title',worldPolityName(entry));button.type='button';button.onclick=()=>worldChoosePlace(entry.id,true);title.append(button);article.append(title);
   article.append(we('span','world-period',wl(phase.period)),we('h5','',wl(phase.title)),we('p','world-description',wl(phase.text)));
   appendWorldLearning(article,phase,entry.id,studying||entry.id===worldState.selected||openIds.has('world-learning-'+entry.id));
   const actions=we('div','world-card-actions');const show=we('button','',wt('show'));show.type='button';show.onclick=()=>worldChoosePlace(entry.id,true);actions.append(show);article.append(actions);
-  const history=we('button','',wt('chronology'));history.type='button';history.onclick=()=>{worldState.search=wl(entry.name).split(' · ')[0];worldState.mode='timeline';worldState.type='all';worldState.century='all';worldState.event='';worldState.filters=true;renderWorldHistory();$('panel-compare').scrollTop=0;queueLocationSave();};actions.append(history);
+  const history=we('button','',wt('chronology'));history.type='button';history.onclick=()=>{worldState.search=worldPolityName(entry).split(' · ')[0];worldState.mode='timeline';worldState.type='all';worldState.century='all';worldState.event='';worldState.filters=true;renderWorldHistory();$('panel-compare').scrollTop=0;queueLocationSave();};actions.append(history);
   if(entry.phases.length>1){
    const details=we('details','world-phases');details.id='world-phases-'+entry.id;details.open=openIds.has(details.id);details.append(we('summary','',wt('phases')));
    populateWorldDetails(details,()=>{for(const p of entry.phases){const b=we('button','',wl(p.period)+' · '+wl(p.title));b.type='button';b.setAttribute('aria-current',String(p===phase));b.onclick=()=>{stopPlay();worldState.selected=entry.id;renderYear(clamp(p.from,TIMELINE_MIN,TIMELINE_MAX));queueLocationSave();};details.append(b);}});article.append(details);
@@ -325,20 +325,20 @@ function renderWorldMap(){
  // The region selector scopes the reading panel, never the world's geography.
  for(const {entry,phase,coord} of worldHistory.at(year)){
   if(!ChronographKyrgyzTheme.markerVisible(entry,kyrgyzTheme))continue;
-  const [x,y]=project(coord),key=JSON.stringify([x,y,entry.kind,wl(entry.name),wl(phase.period),wl(phase.title),worldState.selected===entry.id]);
+  const [x,y]=project(coord),key=JSON.stringify([x,y,entry.kind,worldPolityName(entry),wl(phase.period),wl(phase.title),worldState.selected===entry.id]);
   const existing=previous.get(entry.id);
   if(existing?.chronographMarkerKey===key){markers.push(existing);continue;}
   const g=document.createElementNS(svg.namespaceURI,'g'),inner=document.createElementNS(svg.namespaceURI,'g');
   g.chronographMarkerKey=key;
   g.setAttribute('class','world-marker'+(worldState.selected===entry.id?' selected':''));g.dataset.worldPlace=entry.id;g.dataset.px=x;g.dataset.py=y;
-  g.setAttribute('transform',`translate(${x} ${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',wl(entry.name)+' · '+wl(phase.period));
+  g.setAttribute('transform',`translate(${x} ${y})`);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',worldPolityName(entry)+' · '+wl(phase.period));
   inner.setAttribute('class','world-marker-inner');
   const shape=document.createElementNS(svg.namespaceURI,entry.kind==='culture'?'path':'circle');
   if(entry.kind==='culture')shape.setAttribute('d','M0 -5 L5 0 L0 5 L-5 0 Z');else shape.setAttribute('r',entry.kind==='landscape'||entry.kind==='region'?'6':'4');
   shape.setAttribute('class','world-marker-core '+entry.kind);
   const target=document.createElementNS(svg.namespaceURI,'circle');target.setAttribute('r','14');target.setAttribute('class','world-marker-hit');inner.append(target,shape);
-  const label=document.createElementNS(svg.namespaceURI,'text');label.textContent=wl(entry.name).split(' · ')[0];inner.append(label);g.append(inner);
-  const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=wl(entry.name)+' · '+wl(phase.title);g.append(title);
+  const label=document.createElementNS(svg.namespaceURI,'text');label.textContent=worldPolityName(entry).split(' · ')[0];inner.append(label);g.append(inner);
+  const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=worldPolityName(entry)+' · '+wl(phase.title);g.append(title);
   g.addEventListener('pointerdown',e=>e.stopPropagation());g.onclick=()=>worldChoosePlace(entry.id,true);
   g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();worldChoosePlace(entry.id,true);}};
   markers.push(g);
@@ -381,6 +381,12 @@ function updateWorldMarkerScale(){
  // zoomed viewport. Cap their visible radius in screen pixels.
  svg.style.setProperty('--atlas-city-radius',Math.min(3.2,4/scale)+'px');
  svg.style.setProperty('--atlas-campaign-radius',Math.min(3.3,4/scale)+'px');
+ // Orthographic projection does its own label layout. Running the flat
+ // collision pass here also invalidates every retained marker on a year step.
+ if(svg.parentElement?.classList.contains('globe-active')){
+  for(const marker of worldLayer.querySelectorAll('.world-military-marker .world-marker-inner'))marker.setAttribute('transform','scale('+(1/scale)+')');
+  return;
+ }
  const priority=g=>g.classList.contains('world-event-marker')||g.classList.contains('world-comparison-place')||g.classList.contains('world-military-marker')?2:Number(g.dataset.worldPlace===worldState.selected);
  const markers=[...worldLayer.querySelectorAll('.world-marker')].sort((a,b)=>priority(b)-priority(a));
  let occupied=[];
@@ -435,7 +441,7 @@ function renderWorldLegend(){
  for(const region of regions){
   const items=areas.filter(a=>worldHistory.entry(a.entry).region===region.id);if(!items.length)continue;
   const section=we('div','world-legend-region');section.append(we('h4','',wl(region.name)));
-  for(const a of items){const b=we('button','legend-item');b.type='button';b.dataset.legendTerritory=a.entry;const swatch=we('span','swatch');swatch.style.background=a.color;b.append(swatch,we('span','',wl(a.name).split(' · ')[0]));b.title=territoryStatus(a);b.onclick=()=>{worldMapLegend.closest('details').open=false;worldChooseTerritory(a.entry);};section.append(b);}
+  for(const a of items){const b=we('button','legend-item');b.type='button';b.dataset.legendTerritory=a.entry;const swatch=we('span','swatch');swatch.style.background=a.color;b.append(swatch,we('span','',worldPolityName(a).split(' · ')[0]));b.title=territoryStatus(a);b.onclick=()=>{worldMapLegend.closest('details').open=false;worldChooseTerritory(a.entry);};section.append(b);}
   worldMapLegend.append(section);
  }
 }
@@ -451,8 +457,12 @@ function renderWorldHistory(){
  if(selected&&(year<selected.from||year>selected.to)&&!lesson?.frames.some(([y])=>y===year))worldState.event='';
  const areas=worldHistory.mapAreasAt(year),items=worldHistory.at(year);
  const snapshot=language+'|'+areas.map(a=>a.id).join(',')+'|'+items.map(i=>i.entry.id+':'+i.phase.from).join(',');
- const mapKey=[snapshot,year<1300||lesson?year:'',worldState.area,worldState.selected,worldState.event,layerState.empires,layerState.places,overlayOpacity,showMongolUluses,document.body.classList.contains('kyrgyz-study-mode')].join('|');
- const cardKey=[snapshot,worldState.region,worldState.mode,worldState.studySearch,worldState.selected,worldState.area,worldBasePolities().map(p=>p.id+':'+p.name).join(',')].join('|');
+ const mapKey=[snapshot,year<1300||lesson?year:'',year>=1517&&year<1922,worldState.area,worldState.selected,worldState.event,layerState.empires,layerState.places,overlayOpacity,showMongolUluses,document.body.classList.contains('kyrgyz-study-mode')].join('|');
+ // Map updates do not need a complete, invisible catalogue. Rebuild the
+ // latest reading state synchronously when its drawer is opened.
+ worldRenderCache.deferred=document.body.classList.contains('orb-atlas')&&!document.body.classList.contains('orb-reading')&&!worldState.selected&&!worldState.area&&!worldState.event;
+ if(!worldRenderCache.deferred){
+ const cardKey=[snapshot,year>=1517&&year<1922,worldState.region,worldState.mode,worldState.studySearch,worldState.selected,worldState.area,worldBasePolities().map(p=>p.id+':'+p.name).join(',')].join('|');
  const chronologyKey=[language,worldState.region,worldState.mode,worldState.type,worldState.century,worldState.search,worldState.event].join('|');
  renderWorldControls();
  if(worldRenderCache.cards!==cardKey){renderWorldCards();worldRenderCache.cards=cardKey;}
@@ -462,6 +472,7 @@ function renderWorldHistory(){
   for(const item of worldChronology.querySelectorAll('[data-world-event]'))item.classList.toggle('current',current.has(item.dataset.worldEvent));
  }
  renderWorldEvent();renderWorldAreaDetail();
+ }
  if(worldRenderCache.map!==mapKey){renderWorldMap();worldRenderCache.map=mapKey;}
  // renderPlaces recreates the city nodes even when political geometry is cached.
  // Scale and declutter those fresh labels on every render, including 1300+.
