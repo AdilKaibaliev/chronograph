@@ -590,7 +590,7 @@
     horizon.append(horizonCircle); horizonDefs.append(horizon);
     let lastProjection = '';
     let records = [], frame = 0, rebuilding = false, lastCamera = '', width = 0, height = 0, radius = 1, screenScale = 1, pointer = null, suppressClick = false, ownCamera = false, destroyed = false, surfaceKey = '', resizeCameraPending = false;
-    let gl, program, texture, geographicTexture, detailTexture, terrain, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
+    let gl, program, texture, geographicTexture, detailTexture, terrain, local, buffer, uniforms, contextLost = false, hovered = null, hoverPaint = null, rasterReady = false, rasterVersion = 0, rasterTimer = 0, rasterTask = 0, rasterUrl = '', wheeling = false, totals = { rebuilds: 0, draws: 0, drawMs: 0 };
     let buildMetrics = { clones: 0, hidden: 0, parsed: 0, cacheHits: 0 }, projectionDirty = true;
     let geographicTextureWidth = 2048, rasterDecoding = false;
     const geographicBounds = new WeakMap();
@@ -680,11 +680,11 @@
       lastCamera = key;
       const center = inverse([(coordinates.width / 2 - c.tx) / c.scale, (coordinates.height / 2 - c.ty) / c.scale]);
       state.lon = norm(center[0]); state.lat = clamp(center[1], -88, 88);
-      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * coordinates.longitudeRadius / baseRadius(), 1, 26);
+      if (baseRadius() > 0) state.zoom = clamp(c.scale * screenScale * coordinates.longitudeRadius / baseRadius(), 1, 8000000/baseRadius());
     }
     function writeCamera() {
       if (!options.setCamera || !width) return;
-      const scale = radius / (coordinates.longitudeRadius * screenScale), [x, y] = coordinates.project([state.lon, state.lat]);
+      const scale = Math.min(2048,radius / (coordinates.longitudeRadius * screenScale)), [x, y] = coordinates.project([state.lon, state.lat]);
       const c = { scale, tx: coordinates.width / 2 - x * scale, ty: coordinates.height / 2 - y * scale };
       lastCamera = cameraKey(c); ownCamera = true;
       try { options.setCamera(c); } finally { ownCamera = false; }
@@ -707,7 +707,7 @@
       syncLights();
       if (sourceHadFocus && state.mode === 'globe') overlay.focus({ preventScroll: true });
       if (state.mode === 'globe') { scheduleRebuild(); requestDraw(); }
-      else { terrain?.pause(); cancelRaster(); rebuilding = false; stage.removeAttribute('aria-busy'); }
+      else { local?.stop(); terrain?.pause(); cancelRaster(); rebuilding = false; stage.removeAttribute('aria-busy'); }
     }
     switcher.onclick = () => {
       if (contextLost) { restoreGlobe = true; replaceSurface(); }
@@ -816,7 +816,7 @@
       // into thousands of redundant declarations in every projected definition.
       const plainTemplate=isDefinition && !local && !anchored && !original.hasAttribute('style') && !original.hasAttribute('class')
         && ['path','g','rect','use','clipPath','mask','defs'].includes(tag);
-      const cs = plainTemplate ? getComputedStyle(original) : sourceStyle(original, clone, local || anchored, isDefinition, nightPaint);
+      const cs = plainTemplate ? getComputedStyle(original) : sourceStyle(original, clone, local || anchored, isDefinition, nightPaint || radius>=9000);
       if (!isDefinition && actionOwner(original, source) === original) {
         clone.setAttribute('role', 'button'); clone.setAttribute('tabindex', '0');
         clone.setAttribute('aria-describedby', hint.id);
@@ -939,10 +939,11 @@
       overlay.setAttribute('aria-label', text()[2]);
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       totals.rebuilds++;
-      const lightChanged = nightPaint !== paintedNight;
+      const subtlePaint=nightPaint || radius>=9000;
+      const lightChanged = subtlePaint !== paintedNight;
       if (lightChanged) {
-        for (const node of overlay.querySelectorAll('path,use')) lightPaint(node, nightPaint);
-        paintedNight = nightPaint;
+        for (const node of overlay.querySelectorAll('path,use')) lightPaint(node, subtlePaint);
+        paintedNight = subtlePaint;
       }
       const keepTexture = !lightChanged && rasterReady && sameGeographicRecords(previousRecords, records);
       cancelRaster();
@@ -1129,15 +1130,21 @@
         radius = baseRadius()*state.zoom;
         resizeCameraPending = false; writeCamera();
       }
+      state.zoom=Math.min(state.zoom,8000000/baseRadius());
       radius = baseRadius() * state.zoom;
       const view = [width, height, radius, state.lon, state.lat, pointer ? .85 : .4].join('|');
       if (lastProjection !== view) {
         lastProjection = view;
         overlay.setAttribute('viewBox', `0 0 ${width} ${height}`);
         projection.translate([width / 2, height / 2]).scale(radius).rotate([-state.lon, -state.lat]).precision(pointer ? .85 : .4);
-        horizonCircle.setAttribute('cx', width / 2); horizonCircle.setAttribute('cy', height / 2); horizonCircle.setAttribute('r', radius);
+        // Clip to the small visible cap before resampling distant geography.
+        if(radius>=9000){
+          projection.clipAngle(Math.asin(Math.min(.999,Math.hypot(width+64,height+64)/radius))/DEG)
+            .clipExtent([[-22,-22],[width+22,height+22]]);
+        }else projection.clipAngle(90.000001).clipExtent(null);
+        horizonCircle.setAttribute('cx', width / 2); horizonCircle.setAttribute('cy', height / 2); horizonCircle.setAttribute('r', Math.min(radius,Math.hypot(width,height)));
       }
-      if (!pointer && !wheeling && (overview!==(state.zoom<1.6)||showPlaceDetails!==(radius>=900))) rebuilding=true;
+      if (!pointer && !wheeling && (overview!==(state.zoom<1.6)||showPlaceDetails!==(radius>=900)||paintedNight!==(nightPaint||radius>=9000))) rebuilding=true;
       if (rebuilding) rebuild();
       stage.dataset.phase = 'project';
       const projectBegan = performance.now();
@@ -1224,7 +1231,7 @@
       event.preventDefault();
       if (contextLost) return;
       contextLost = true; restoreGlobe = state.mode === 'globe'; ++generation;
-      terrain?.destroy(); terrain = null; credit.hidden = true;
+      local?.destroy();local=null;terrain?.destroy(); terrain = null; credit.hidden = true;
       clearTimeout(wheelTimer); pointer = null; wheeling = false;
       state.ready = false; rasterReady = false;
       uploaded = 0; failed = 0; lightKey = '';
@@ -1268,16 +1275,129 @@
     }
     listenForGraphics(canvas);
     document.addEventListener('visibilitychange', resumeVisible);
+    // A single Mercator patch is reprojected per pixel on the existing sphere.
+    // Work in offsets from the camera to retain precision at building scale.
+    function localDetail(version) {
+      const url='scripts/globe/closeup.js';
+      const tex=gl.createTexture(),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      const panel=document.createElement('aside');panel.id='atlasLocalCredit';
+      panel.dataset.localeOwned='true';panel.hidden=true;
+      panel.innerHTML='<div class="local-switch"><label><input type="checkbox" checked><span></span></label><output></output></div>'+
+        '<div class="local-src"><a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless</a> by EOX IT Services GmbH · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · Contains modified Copernicus Sentinel data 2016 &amp; 2017</div>'+
+        '<div class="local-src"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>';
+      host.append(panel);
+      const toggle=panel.querySelector('input'),label=panel.querySelector('span'),meter=panel.querySelector('output');
+      const strings={ru:['Улицы и здания сегодня','км','м'],ky:['Азыркы көчөлөр жана имараттар','км','м'],en:['Present-day streets and buildings','km','m']};
+      let worker,client,loading=false,dead=false,latest=null,box=null,tw=0,th=0;
+      let rev=0,key='',timer=0,idle=0,show=false;
+      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+      gl.uniform1i(gl.getUniformLocation(program,'localTiles'),4);gl.activeTexture(gl.TEXTURE0);
+      const valid=()=>!dead&&!destroyed&&!contextLost&&version===generation;
+      function receive(msg){
+        const image=msg.bitmap;
+        if(!valid()||msg.revision!==rev||!latest){image.close?.();return;}
+        try{
+          gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+          if(tw===image.width&&th===image.height)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          else{
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+            tw=image.width;th=image.height;
+          }
+          box=msg.box;stage.dataset.localDetail=JSON.stringify(msg.stats);
+        }finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.activeTexture(gl.TEXTURE0);image.close?.();}
+        requestDraw(true);
+      }
+      function fallback(){
+        if(!valid()||loading||client)return;
+        const ready=()=>{
+          loading=false;
+          if(!valid()||!latest||!global.ChronographLocalTiles)return;
+          client=global.ChronographLocalTiles(receive);client.update(latest);
+        };
+        if(global.ChronographLocalTiles){ready();return;}
+        loading=true;
+        const script=document.createElement('script');script.src=url;script.async=true;
+        script.onload=()=>{script.remove();ready();};
+        script.onerror=()=>{loading=false;key='';script.remove();};
+        document.head.append(script);
+      }
+      function dispatch(){
+        if(!valid()||!latest)return;
+        if(client){client.update(latest);return;}
+        if(!worker&&global.Worker&&global.OffscreenCanvas&&!global.ChronographLocalTiles){
+          try{
+            const task=new Worker(url);
+            worker=task;task.onmessage=e=>receive(e.data);
+            task.onerror=e=>{e.preventDefault();task.terminate();if(worker===task){worker=null;fallback();}};
+          }catch{fallback();return;}
+        }
+        if(worker)worker.postMessage(latest);else fallback();
+      }
+      function release(){
+        worker?.terminate();client?.destroy();worker=client=null;box=null;tw=th=0;
+        if(valid()){
+          gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+          gl.activeTexture(gl.TEXTURE0);
+        }
+      }
+      function stop(){
+        panel.hidden=true;show=false;
+        if(!key&&!latest)return;
+        clearTimeout(timer);rev++;key='';latest=null;worker?.postMessage(null);client?.update(null);
+        delete stage.dataset.localDetail;
+        clearTimeout(idle);idle=setTimeout(release,12000);
+      }
+      toggle.onchange=()=>{key='';rev++;requestDraw(true);};
+      function sync(dpr,settled){
+        if(radius<9000||Math.abs(state.lat)>85.05){
+          stop();gl.uniform4f(uniforms.localFrame,0,0,0,0);return;
+        }
+        const lang=options.language?.()||'en',s=strings[lang]||strings.en;
+        if(settled){
+          const next=[width,height,radius,state.lon,state.lat,dpr,toggle.checked,lang].join('|');
+          if(next!==key){
+            key=next;clearTimeout(idle);clearTimeout(timer);
+            latest={revision:++rev,width,height,radius,lon:state.lon,lat:state.lat,dpr,urban:toggle.checked,lang,maxTexture};
+            timer=setTimeout(dispatch,175);
+          }
+        }else if(timer){clearTimeout(timer);timer=0;key='';}
+        const cos=Math.cos(state.lat*DEG);
+        if(!box){gl.uniform4f(uniforms.localFrame,0,0,0,0);panel.hidden=true;show=false;return;}
+        const [left,top,right,bottom]=box;
+        const x=state.lon/360+.5,y=.5-Math.asinh(Math.tan(state.lat*DEG))/(2*Math.PI);
+        const u=(x-left-Math.round(x-(left+right)/2))/(right-left),v=(y-top)/(bottom-top);
+        const su=1/(2*Math.PI*(right-left)),sv=1/(2*Math.PI*(bottom-top));
+        gl.uniform4f(uniforms.localFrame,u,v,su,sv);
+        if(!show){panel.hidden=false;show=true;}
+        if(label.textContent!==s[0])label.textContent=s[0];
+        const m=6371000/radius,unit=m*56,power=10**Math.floor(Math.log10(unit));
+        const length=power*(unit/power>=5?5:unit/power>=2?2:1);
+        const caption=length>=1000?length/1000+' '+s[1]:length+' '+s[2];
+        if(meter.textContent!==caption)meter.textContent=caption;
+        const line=Math.round(length/m)+'px';if(meter.style.width!==line)meter.style.width=line;
+        const hidden=2*Math.PI*radius*cos<56000;
+        if(toggle.parentNode.hidden!==hidden)toggle.parentNode.hidden=hidden;
+      }
+      return {sync,stop,destroy(){
+        dead=true;clearTimeout(timer);clearTimeout(idle);release();panel.remove();
+        if(gl&&!contextLost)gl.deleteTexture(tex);
+      }};
+    }
     function initEarth() {
       const version = ++generation;
       try {
         gl = canvas.getContext('webgl', contextOptions); if (!gl || gl.isContextLost()) throw Error('WebGL unavailable');
         const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
-        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
+        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D localTiles; uniform vec4 localFrame; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}if(localFrame.z>0.){float dx0=n.x/max(a.z,.00001);float ldx=abs(dx0)<.04?dx0*(1.-dx0*dx0*(.33333333-dx0*dx0*.2)):atan(n.x,a.z);float ds=n.y*cl-sl*q/(1.+n.z);float u=clamp(ds/max(.0000001,cl*cl-ds*sl),-.99999,.99999);float ldy=abs(u)<.04?u*(1.+u*u*(.33333333+u*u*.2)):.5*log((1.+u)/(1.-u));vec2 fuv=localFrame.xy+vec2(ldx,-ldy)*localFrame.zw;if(fuv.x>=0.&&fuv.x<=1.&&fuv.y>=0.&&fuv.y<=1.){vec4 city=texture2D(localTiles,fuv);c=mix(c,city.rgb,city.a*(1.-.58*lit));}}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
         program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
         buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
         const attribute = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion', 'detailBounds', 'detailEnabled','lit'].map(name => [name, gl.getUniformLocation(program, name)]));
+        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion', 'detailBounds', 'detailEnabled','lit','localFrame'].map(name => [name, gl.getUniformLocation(program, name)]));
         nightTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,nightTexture);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -1292,6 +1412,7 @@
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0])); gl.uniform1i(gl.getUniformLocation(program,'detail'),2);
 
 
+        local=localDetail(version);
         const tileLimit=Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/512);
         let detailWidth=0,detailHeight=0;
         terrain = global.ChronographTerrain?.create({ maxEdge:Math.min(6,tileLimit),maxSpan:Math.min(8,tileLimit), upload(image,bounds,stats) {
@@ -1318,9 +1439,13 @@
       const dpr = Math.min(global.devicePixelRatio || 1, 2, Math.sqrt(3000000 / Math.max(1,width*height))), w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
-      if(state.ready && !pointer && !wheeling && !rebuilding) terrain?.update({width,height,insetX,insetY,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
+      const settled=state.ready&&!pointer&&!wheeling&&!rebuilding;
+      const near=radius>=9000&&Math.abs(state.lat)<=85.05;
+      if(lightButton.hidden!==(!survey||near))lightButton.hidden=!survey||near;
+      if(settled&&radius<12000)terrain?.update({width,height,insetX,insetY,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
+      local?.sync(dpr,settled);
       gl.uniform1f(uniforms.detailEnabled,state.zoom>=(global.ChronographTerrain?.MIN_ZOOM??2.5)?1:0);
-      gl.uniform1f(uniforms.lit,enabled && survey && survey === uploaded ? 1 : 0);
+      gl.uniform1f(uniforms.lit,!near && enabled && survey && survey === uploaded ? 1 : 0);
       gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
     function originalTarget(target) {
@@ -1363,6 +1488,24 @@
       if (interactive.onkeydown) interactive.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
       else original.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0, clientX: event.clientX || 0, clientY: event.clientY || 0 }));
     }
+    // Keep the ground point under the wheel or pinch centre fixed. Solve the
+    // orthographic inverse in local coordinates, including near the date line.
+    function zoomCamera(zoom,clientX,clientY) {
+      const next=clamp(zoom,1,8000000/baseRadius()),r=baseRadius()*next;
+      if(Number.isFinite(clientX)&&Number.isFinite(clientY)&&radius>0){
+        const rect=overlay.getBoundingClientRect();
+        const x=clientX-rect.left-rect.width/2,y=rect.height/2-(clientY-rect.top);
+        const q=x*x+y*y;
+        if(q<Math.min(radius*radius,r*r)*.97){
+          const a=state.lat*Math.PI/180,za=Math.sqrt(radius*radius-q),zb=Math.sqrt(r*r-q);
+          const sinLat=(y*Math.cos(a)+za*Math.sin(a))/radius;
+          const b=Math.asin(clamp(sinLat/Math.sqrt(1-x*x/(r*r)),-1,1))-Math.atan2(y,zb);
+          const delta=Math.atan2(x,za*Math.cos(a)-y*Math.sin(a))-Math.atan2(x,zb*Math.cos(b)-y*Math.sin(b));
+          state.lon=norm(state.lon+delta*180/Math.PI);state.lat=clamp(b*180/Math.PI,-88,88);
+        }
+      }
+      state.zoom=next;radius=r;requestDraw();
+    }
     function pointerDown(e) {
       if (pointer && e.pointerType === 'touch' && pointer.id !== e.pointerId && !pointer.second) {
         pointer.moved=true;
@@ -1380,12 +1523,12 @@
         const b=pointer.second, contact=e.pointerId===pointer.id?pointer:e.pointerId===b.id?b:null;
         if(!contact)return;
         contact.x=e.clientX;contact.y=e.clientY;
-        state.zoom=clamp(b.zoom*Math.hypot(pointer.x-b.x,pointer.y-b.y)/b.start,1,26);
-        radius=baseRadius()*state.zoom;requestDraw();return;
+        zoomCamera(b.zoom*Math.hypot(pointer.x-b.x,pointer.y-b.y)/b.start,(pointer.x+b.x)/2,(pointer.y+b.y)/2);return;
       }
       if (pointer && pointer.id === e.pointerId) {
         const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y; pointer.moved ||= Math.hypot(dx, dy) > 4;
-        state.lon = norm(pointer.lon - dx * 65 / Math.max(80, radius)); state.lat = clamp(pointer.lat + dy * 65 / Math.max(80, radius), -88, 88); requestDraw(); return;
+        const degree=radius>3000?180/Math.PI:65, east=radius>3000?Math.max(.0349,Math.cos(pointer.lat*Math.PI/180)):1;
+        state.lon = norm(pointer.lon - dx * degree / (Math.max(80, radius)*east)); state.lat = clamp(pointer.lat + dy * degree / Math.max(80, radius), -88, 88); requestDraw(); return;
       }
       if (e.pointerType !== 'touch') showHover(e.target, e);
     }
@@ -1411,11 +1554,11 @@
     overlay.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { if (e.target !== overlay) { e.preventDefault(); activate(originalTarget(e.target), e); } return; }
       const action = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
-      if (action) { e.preventDefault(); state.lon = norm(state.lon + action[0]); state.lat = clamp(state.lat + action[1], -88, 88); writeCamera(); requestDraw(); options.onSave?.(); }
-      if (['+','=','-','0'].includes(e.key)) { e.preventDefault(); state.zoom = e.key==='0'?1:clamp(state.zoom * (e.key === '-' ? Math.SQRT1_2 : Math.SQRT2), 1, 26); radius = baseRadius() * state.zoom; writeCamera(); requestDraw(); options.onSave?.(); }
+      if (action) { e.preventDefault(); const distance=Math.min(1,480/radius);state.lon = norm(state.lon + action[0]*distance/Math.max(.1,Math.cos(state.lat*Math.PI/180))); state.lat = clamp(state.lat + action[1]*distance, -88, 88); writeCamera(); requestDraw(); options.onSave?.(); }
+      if (['+','=','-','0'].includes(e.key)) { e.preventDefault(); zoomCamera(e.key==='0'?1:state.zoom * (e.key === '-' ? Math.SQRT1_2 : Math.SQRT2)); writeCamera(); requestDraw(); options.onSave?.(); }
     });
     let wheelTimer;
-    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); wheeling = true; state.zoom = clamp(state.zoom * Math.exp(-e.deltaY * .0015), 1, 26); radius = baseRadius() * state.zoom; requestDraw(); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
+    overlay.addEventListener('wheel', e => { clearHover(); terrain?.pause(); e.preventDefault(); wheeling = true; zoomCamera(state.zoom*Math.exp(clamp(-e.deltaY*(e.deltaMode===1 ? .04 : radius>=4000 ? .0028 : .0015),-.8,.8)),e.clientX,e.clientY); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheeling = false; writeCamera(); requestDraw(); options.onSave?.(); }, 120); }, { passive: false });
     const observer = new MutationObserver(mutations => {
       if (destroyed) return;
       mutations = changedMutations(mutations); if (!mutations.length) return;
@@ -1456,20 +1599,27 @@
     const query = new URLSearchParams(global.location.search);
     measureInsets();
     lastCamera = cameraKey(getCamera()); if (query.has('view') || query.has('fview') || query.get('mode') === 'future') readCamera(true);
+    const deep=(query.get('closeup')||'').split(',').map(Number);
+    if(deep.length===3&&deep.every(Number.isFinite)&&Math.abs(deep[0])<=180&&Math.abs(deep[1])<=85.05&&deep[2]>=9000&&deep[2]<=8000000){
+      [state.lon,state.lat]=deep;state.zoom=deep[2]/baseRadius();
+    }
     if (initEarth()) { setMode('globe'); radius = baseRadius() * state.zoom; writeCamera(); } else setMode('flat');
     return {
       zoomBy(factor) {
         if (state.mode !== 'globe') return false;
         clearHover(); terrain?.pause();
-        state.zoom = factor ? clamp(state.zoom * factor, 1, 26) : 1;
-        radius = baseRadius() * state.zoom;
+        zoomCamera(factor?state.zoom*(radius>=9000?factor*factor:factor):1);
         writeCamera(); requestDraw(); options.onSave?.(); return true;
       },
       sync() { scheduleRebuild(); },
       syncCamera() { readCamera(true); requestDraw(); },
       setMode,
       getState() { return { ...state, ...totals, records: records.length }; },
-      destroy() { destroyed = true; clearTimeout(recoveryTimer); stopListening(canvas); document.removeEventListener('visibilitychange', resumeVisible); terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+      shareDetail(url) {
+        if(state.mode==='globe'&&radius>=9000&&Math.abs(state.lat)<=85.05)url.searchParams.set('closeup',[state.lon.toFixed(7),state.lat.toFixed(7),Math.round(radius)].join(','));
+        else url.searchParams.delete('closeup');
+      },
+      destroy() { destroyed = true; clearTimeout(recoveryTimer); stopListening(canvas); document.removeEventListener('visibilitychange', resumeVisible); local?.destroy();terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
   global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, lightPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };

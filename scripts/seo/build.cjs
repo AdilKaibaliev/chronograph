@@ -13,6 +13,10 @@ const landscapeRoot=path.join(root,'research/paleogeography-older'),gunzip=requi
 const landscapeManifest=JSON.parse(gunzip(fs.readFileSync(path.join(landscapeRoot,'manifest.json.gz'))));
 for(const f of landscapeManifest.frames){assert(/^\d+\.json\.gz$/.test(f.file));const raw=gunzip(fs.readFileSync(path.join(landscapeRoot,f.file)));assert.equal(hash(raw),f.sha256);const value=JSON.parse(raw);assert.equal(value.bp,f.bp);assert.equal(value.year,f.year);assert.equal(value.source,'krapp2021');asset('landscape-'+f.bp,raw.toString(),'json');}
 let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+// This content-addressed worker is requested only on regional close-ups.
+const localTiles=asset('atlas-closeup',fs.readFileSync(path.join(root,'scripts/globe/closeup.js'),'utf8'));
+assert(html.includes("'scripts/globe/closeup.js'"));
+html=html.replace("'scripts/globe/closeup.js'",JSON.stringify(localTiles));
 // Short intro textures are part of the startup budget. The full resolution
 // VIIRS composites are requested only for the corresponding modern years.
 const earthTexture=asset('earth-blue-marble',fs.readFileSync(path.join(root,'assets/globe/earth.jpg')),'jpg');

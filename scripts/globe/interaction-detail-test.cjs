@@ -1,4 +1,5 @@
 'use strict';
+require('./closeup-test.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const renderer=fs.readFileSync(path.join(__dirname,'renderer.js'),'utf8'),c={};vm.runInNewContext(renderer,c);
 const {actionOwner}=c.ChronographGlobe._geometry,root={};
