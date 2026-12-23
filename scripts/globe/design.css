@@ -76,13 +76,6 @@ body{background:#080f15}body:before{display:none}
 @media(max-width:400px){.top-actions{max-width:62%}.brand-title{font-size:11px}.brand-logo,.monogram{width:28px;height:28px}.map-toolbar .toolbar-block{max-width:calc(100% - 88px)}.year-badge{min-width:77px;max-width:82px}.timeline-row{grid-template-columns:29px minmax(52px,max-content) minmax(0,1fr);gap:4px}.year-now strong{font-size:20px}.timeline-jump .unified-year-form{gap:3px}.timeline-jump input{width:54px}}
 @media(max-height:600px) and (min-width:761px){.topbar{height:48px;min-height:48px}.timeline-card{padding:0 16px 5px}.timeline-row{min-height:68px}.timeline-input{height:68px}.atlas-time-emblem{height:70px;width:26.25px;top:5px}#starsCard{min-height:65px;padding:7px 12px}.side-panel{padding:12px}.side-tabs button{padding:8px 4px;min-height:34px}.year-badge strong{font-size:28px}.year-badge{padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){.globe-surface *{animation:none!important;transition:none!important}}
-#atlasCityLights{position:absolute;z-index:14;bottom:68px;right:14px;font:500 12px/1.3 system-ui;display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:7px 11px;white-space:nowrap}
-#atlasCityLights[hidden]{display:none!important}
-#atlasCityLights:before{content:'';width:13px;height:13px;border-radius:50%;box-shadow:inset 4px -2px currentColor}
-#atlasCityLights[aria-pressed=true]{background:#18202b;color:#ffe3a2;border-color:#b79957}
-#atlasCityLights[aria-pressed=true]:before{filter:drop-shadow(0 0 3px #ffbd4d88)}
-@media(max-width:760px){#atlasCityLights{bottom:112px;left:9px;right:auto;font-size:11px;min-height:28px;padding:5px 8px}}
-@media(max-width:760px) and (max-height:650px){#atlasCityLights{bottom:44px;left:7px;font-size:10px}}
 /* Keep the projection control above the two bottom legend rows on phones. */
 @media(max-width:760px){#atlasProjectionToggle{right:9px!important;bottom:112px!important;max-width:calc(100% - 18px);padding:6px 9px;font-size:11px;white-space:normal}}
 /* The mobile header has two explicit rows (28px + 32px), not one 54px row. */

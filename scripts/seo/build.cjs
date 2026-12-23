@@ -17,13 +17,12 @@ let html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const localTiles=asset('atlas-closeup',fs.readFileSync(path.join(root,'scripts/globe/closeup.js'),'utf8'));
 assert(html.includes("'scripts/globe/closeup.js'"));
 html=html.replace("'scripts/globe/closeup.js'",JSON.stringify(localTiles));
-// Short intro textures are part of the startup budget. The full resolution
-// VIIRS composites are requested only for the corresponding modern years.
+// The intro retains its own orbital lights. The atlas uses daylight at all scales.
 const earthTexture=asset('earth-blue-marble',fs.readFileSync(path.join(root,'assets/globe/earth.jpg')),'jpg');
 const introTextures=['moon-orbit','clouds-orbit','lights-orbit','milky-way'];
 const photos={earth:earthTexture};
-for(const name of [...introTextures,'lights-2012','lights-2016'])photos[name]=asset(name,fs.readFileSync(path.join(root,'assets/globe/'+name+'.jpg')),'jpg');
-for(const name of ['earth','lights-2012','lights-2016'])html=html.replaceAll("'assets/globe/"+name+".jpg'",JSON.stringify(photos[name]));
+for(const name of introTextures)photos[name]=asset(name,fs.readFileSync(path.join(root,'assets/globe/'+name+'.jpg')),'jpg');
+html=html.replaceAll("'assets/globe/earth.jpg'",JSON.stringify(earthTexture));
 const introSource=name=>fs.readFileSync(path.join(root,'scripts/globe',name),'utf8').replace(/\/assets\/globe\/([\w-]+)\.jpg/g,(_,key)=>{assert(photos[key],'Unknown intro texture '+key);return photos[key];});
 const clockTrack=asset('echo-clock',fs.readFileSync(path.join(root,'assets/globe/echo-clock.mp3')),'mp3');
 const clockScript=introSource('clock.js').replace('/assets/globe/echo-clock.mp3',clockTrack);

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const c={};vm.runInNewContext(fs.readFileSync(__dirname+'/renderer.js','utf8'),c);
 const {createMapCoordinates,configureGeographicSnapshot,styleTerritoryPaint,useMotionTexture,setMotionVisibility,restoreSnapshotVisibility}=c.ChronographGlobe._geometry;
-const {lightPaint}=c.ChronographGlobe._geometry;
+const {applyTerritoryContrast}=c.ChronographGlobe._geometry;
 function element(){return{attributes:{},setAttribute(k,v){this.attributes[k]=String(v);},removeAttribute(k){delete this.attributes[k];}};}
 // Test the final SVG-image viewport transform, not only the D3 projection.
 // The old default meet transform letterboxed this non-2:1 source viewBox.
@@ -30,10 +30,10 @@ assert.equal(paint('polity').stroke,'#eee0ba','A country border must differ from
 {
  const node={style:style()},original={localName:'path',dataset:{},classList:{contains:k=>k==='empire-path'},hasAttribute:()=>false,closest:()=>null};
  styleTerritoryPaint(original,node,{fill:'#fff',fillOpacity:'.42',stroke:'#fff',strokeOpacity:'1'});
- const day=node.style['fill-opacity'];
+ const overview=node.style['fill-opacity'];
  for(let i=0;i<3;i++){
-  lightPaint(node,true);assert.equal(+node.style['fill-opacity'],.31*Number(day));assert.equal(node.style.strokeOpacity,'.69');
-  lightPaint(node,false);assert.equal(node.style['fill-opacity'],day);assert.equal(node.style.strokeOpacity,'.9');
+  applyTerritoryContrast(node,true);assert.equal(+node.style['fill-opacity'],.31*Number(overview));assert.equal(node.style.strokeOpacity,'.69');
+  applyTerritoryContrast(node,false);assert.equal(node.style['fill-opacity'],overview);assert.equal(node.style.strokeOpacity,'.9');
  }
 }
 assert.equal(+paint('polity',{opacity:0})['fill-opacity'],0,'The user can still hide fills');

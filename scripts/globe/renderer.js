@@ -448,15 +448,15 @@
     if (record.motionHidden) { node.style.setProperty(record.motionProperty, record.savedMotionStyle || '', record.savedMotionPriority || ''); record.motionHidden = false; }
     return false;
   }
-  // Retain the unattenuated opacities. A newly loaded night texture can
-  // change the contrast without re-cloning the map or reading live CSS.
-  function lightPaint(clone, night) {
-    const alpha = night ? .31 : 1;
-    if (clone.__dayOpacity !== undefined) clone.style.setProperty('opacity', String(alpha * clone.__dayOpacity), 'important');
-    if (clone.__dayFill !== undefined) clone.style.setProperty('fill-opacity', String(alpha * clone.__dayFill), 'important');
-    if (clone.__litBorder) clone.style.strokeOpacity = night ? '.69' : '.9';
+  // At street scale reduce only the political overlay. Keep the original
+  // values so repeated zooms do not accumulate transparency.
+  function applyTerritoryContrast(clone, closeUp) {
+    const alpha = closeUp ? .31 : 1;
+    if (clone.__overviewOpacity !== undefined) clone.style.setProperty('opacity', String(alpha * clone.__overviewOpacity), 'important');
+    if (clone.__overviewFill !== undefined) clone.style.setProperty('fill-opacity', String(alpha * clone.__overviewFill), 'important');
+    if (clone.__politicalBorder) clone.style.strokeOpacity = closeUp ? '.69' : '.9';
   }
-  function styleTerritoryPaint(original, clone, cs, night = false) {
+  function styleTerritoryPaint(original, clone, cs, closeUp = false) {
     if (!['path', 'use'].includes(original.localName)) return;
     const territory = original.closest('.world-territory');
     const empire = original.classList.contains('empire-path');
@@ -477,8 +477,8 @@
       // fill-opacity. Apply the same curve so one state keeps a uniform colour;
       // source allegiance opacity remains lower than direct control.
       const alpha = parseFloat(cs.opacity);
-      if (Number.isFinite(alpha)) clone.__dayOpacity = 1 - (1 - clamp(alpha, 0, 1)) ** 2;
-      lightPaint(clone, night);
+      if (Number.isFinite(alpha)) clone.__overviewOpacity = 1 - (1 - clamp(alpha, 0, 1)) ** 2;
+      applyTerritoryContrast(clone, closeUp);
       return;
     }
     if (!territory && !empire && !ancient) return;
@@ -488,15 +488,15 @@
     // Preserve zero opacity, patterned occupations and settlement/influence
     // semantics. Only existing solid political paint gains contrast.
     if (political && cs.fill && cs.fill !== 'none' && !cs.fill.includes('url(') && Number.isFinite(opacity)) {
-      clone.__dayFill = 1 - (1 - clamp(opacity, 0, 1)) ** 2;
+      clone.__overviewFill = 1 - (1 - clamp(opacity, 0, 1)) ** 2;
     }
     if (cs.stroke && cs.stroke !== 'none' && parseFloat(cs.strokeOpacity) > 0) {
       clone.style.stroke = political ? '#eee0ba' : '#c6c9bd';
-      if (political) clone.__litBorder = true;
+      if (political) clone.__politicalBorder = true;
       else clone.style.strokeOpacity = cs.strokeOpacity;
       clone.style.strokeWidth = political ? '1.05px' : '.8px';
     }
-    lightPaint(clone, night);
+    applyTerritoryContrast(clone, closeUp);
   }
   function configureGeographicSnapshot(snapshot, coordinates, textureWidth) {
     const sphere = coordinates.sphere;
@@ -554,10 +554,6 @@
       if (!enabled && node.contains(focused)) root.focus({ preventScroll: true });
     }
   }
-  // These are observation vintages, never an extrapolation into older eras.
-  function lightSurvey(year, future) {
-    return future || !Number.isInteger(year) || year < 2012 ? 0 : year < 2016 ? 2012 : 2016;
-  }
   function mount(options = {}) {
     const source = options.source || document.getElementById('worldMap'), viewport = options.viewport || document.getElementById('viewport');
     if (!source || !viewport || !global.d3?.geoOrthographic) return null;
@@ -596,68 +592,6 @@
     const geographicBounds = new WeakMap();
     const oldOpacity = source.style.opacity, oldPointerEvents = source.style.pointerEvents, oldAriaHidden = source.getAttribute('aria-hidden');
     const language = () => options.language?.() || document.documentElement.lang || 'en';
-    const lightButton = document.createElement('button');
-    lightButton.id = 'atlasCityLights'; lightButton.className = 'btn';
-    lightButton.type = 'button'; lightButton.hidden = true; lightButton.dataset.localeOwned = 'true';
-    host.append(lightButton);
-    const surveys = {2012:'assets/globe/lights-2012.jpg',2016:'assets/globe/lights-2016.jpg'};
-    const lightNames = {en:['Lights','Night lights','Retry'],ru:['Огни','Ночные огни','Повторить'],ky:['Жарыктар','Түнкү жарыктар','Кайталоо']};
-    let nightTexture, lightImage, survey = 0, uploaded = 0, failed = 0, enabled = true, lightKey = '', nightPaint = false;
-    function syncLights() {
-      const next = state.mode === 'globe' && !contextLost ? lightSurvey(options.getYear?.(),document.body.classList.contains('future-mode')) : 0;
-      const lang = language(), key = [next,lang,enabled,failed,uploaded].join('/');
-      if (lightKey === key) return;
-      lightKey = key;
-      if (next !== survey || !enabled) {
-        if (lightImage) { lightImage.onload = lightImage.onerror = null; lightImage = null; }
-        survey = next;
-      }
-      const on = !!survey && enabled && uploaded === survey;
-        // Refresh both vector and motion paint together, only when crossing
-        // the day/night threshold. A new year alone needs no extra rebuild.
-        if (nightPaint !== on) {
-          nightPaint = on;
-          if (state.mode === 'globe') { rebuilding = true; requestDraw(); }
-        }
-      stage.dataset.nightLights = on ? String(survey) : 'off';
-      lightButton.hidden = !survey;
-      if (!survey) return;
-      const labels = lightNames[lang] || lightNames.en;
-      const label = labels[1] + ' · NASA Black Marble ' + survey;
-      lightButton.title = label;
-      lightButton.setAttribute('aria-label', (failed === survey ? labels[2]+' · ' : '') + label);
-      lightButton.setAttribute('aria-pressed',String(on));
-      lightButton.textContent = (failed === survey ? labels[2] : labels[0]) + ' · ' + survey;
-      if (!enabled || on || failed === survey || lightImage) return;
-      const image = lightImage = new Image();
-      image.decoding = 'async'; image.fetchPriority = 'low';
-      image.onerror = () => {
-        if (destroyed || image !== lightImage) return;
-        failed = next; lightImage = null; syncLights();
-      };
-      image.onload = () => {
-        if (destroyed || contextLost || image !== lightImage || next !== survey) return;
-        try {
-          let pixels = image;
-          const edge = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-          if (image.naturalWidth > edge) {
-            pixels = document.createElement('canvas'); pixels.width = edge; pixels.height = edge / 2;
-            pixels.getContext('2d').drawImage(image,0,0,pixels.width,pixels.height);
-          }
-          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, nightTexture);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-          gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,gl.LUMINANCE,gl.UNSIGNED_BYTE,pixels);
-          uploaded = next; failed = 0; lightImage = null;
-        } catch { image.onerror(); return; } finally { gl.activeTexture(gl.TEXTURE0); }
-        syncLights(); requestDraw(true);
-      };
-      image.src = surveys[next];
-    }
-    lightButton.onclick = () => {
-      if (failed === survey) failed = 0;
-      else enabled = !enabled;
-      syncLights(); requestDraw(true);
-    };
     const labels = { ru: ['Плоская карта', 'Глобус', 'Вращаемый исторический глобус'], en: ['Flat map', 'Globe', 'Rotatable historical globe'], ky: ['Жалпак карта', 'Глобус', 'Айлануучу тарыхый глобус'] };
     const text = () => labels[language()] || labels.en;
     const getCamera = () => options.getCamera?.() || { scale: 1.7, tx: -946, ty: -244 };
@@ -704,7 +638,6 @@
       host.classList.toggle('globe-active', state.mode === 'globe');
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       switcher.setAttribute('aria-pressed', String(state.mode === 'globe'));
-      syncLights();
       if (sourceHadFocus && state.mode === 'globe') overlay.focus({ preventScroll: true });
       if (state.mode === 'globe') { scheduleRebuild(); requestDraw(); }
       else { local?.stop(); terrain?.pause(); cancelRaster(); rebuilding = false; stage.removeAttribute('aria-busy'); }
@@ -724,7 +657,7 @@
       } catch { return null; }
     }
     function rewrite(value) { return value.includes('url(') ? rewritePaintReferences(value, global.location.href) : value; }
-    function sourceStyle(original, clone, local, inDefinition = false, night = false) {
+    function sourceStyle(original, clone, local, inDefinition = false, closeUp = false) {
       const cs = getComputedStyle(original);
       copyCustomProperties(original.style, clone.style);
       for (const property of STYLE_PROPERTIES) {
@@ -754,7 +687,7 @@
       // The satellite image supplies the base land appearance. Dated emerged
       // shelves and ice sheets remain separate, unchanged geographic layers.
       if (original.classList.contains('paleo-land')) { clone.style.setProperty('fill', '#82988b', 'important'); clone.style.setProperty('fill-opacity', '.035', 'important'); clone.style.setProperty('stroke', 'none', 'important'); }
-      if (!inDefinition && !local) styleTerritoryPaint(original, clone, cs, night);
+      if (!inDefinition && !local) styleTerritoryPaint(original, clone, cs, closeUp);
       if (original.matches('.world-military-badge,.world-military-symbol,.trade-route,.route,.campaign-route')) {
         // Freeze the globe presentation inline so the standalone SVG texture
         // has the same paint without the surrounding document stylesheet.
@@ -816,7 +749,7 @@
       // into thousands of redundant declarations in every projected definition.
       const plainTemplate=isDefinition && !local && !anchored && !original.hasAttribute('style') && !original.hasAttribute('class')
         && ['path','g','rect','use','clipPath','mask','defs'].includes(tag);
-      const cs = plainTemplate ? getComputedStyle(original) : sourceStyle(original, clone, local || anchored, isDefinition, nightPaint || radius>=9000);
+      const cs = plainTemplate ? getComputedStyle(original) : sourceStyle(original, clone, local || anchored, isDefinition, radius>=9000);
       if (!isDefinition && actionOwner(original, source) === original) {
         clone.setAttribute('role', 'button'); clone.setAttribute('tabindex', '0');
         clone.setAttribute('aria-describedby', hint.id);
@@ -908,12 +841,11 @@
       for (const child of original.childNodes) cloneTree(child, clone, local || anchored, isDefinition);
       return clone;
     }
-    let paintedNight = false, paintedPaleo = false;
+    let paintedCloseUp = false, paintedPaleo = false;
     let overview=false, showPlaceDetails=false;
     function rebuild() {
       overview=state.zoom<1.6;
       showPlaceDetails=radius>=900;
-      syncLights();
       const began = performance.now(), previousRecords = records; rebuilding = false; records = []; reusedSubtrees = []; buildMetrics = { clones: 0, reused: 0, hidden: 0, parsed: 0, cacheHits: 0 }; stage.dataset.phase = 'build';
       const paleo = document.body.classList.contains('paleo-active');
       if (paintedPaleo !== paleo) {
@@ -939,13 +871,13 @@
       overlay.setAttribute('aria-label', text()[2]);
       switcher.textContent = text()[state.mode === 'globe' ? 0 : 1];
       totals.rebuilds++;
-      const subtlePaint=nightPaint || radius>=9000;
-      const lightChanged = subtlePaint !== paintedNight;
-      if (lightChanged) {
-        for (const node of overlay.querySelectorAll('path,use')) lightPaint(node, subtlePaint);
-        paintedNight = subtlePaint;
+      const subtlePaint=radius>=9000;
+      const contrastChanged = subtlePaint !== paintedCloseUp;
+      if (contrastChanged) {
+        for (const node of overlay.querySelectorAll('path,use')) applyTerritoryContrast(node, subtlePaint);
+        paintedCloseUp = subtlePaint;
       }
-      const keepTexture = !lightChanged && rasterReady && sameGeographicRecords(previousRecords, records);
+      const keepTexture = !contrastChanged && rasterReady && sameGeographicRecords(previousRecords, records);
       cancelRaster();
       if (!keepTexture) {
         rasterReady = false;
@@ -1144,7 +1076,7 @@
         }else projection.clipAngle(90.000001).clipExtent(null);
         horizonCircle.setAttribute('cx', width / 2); horizonCircle.setAttribute('cy', height / 2); horizonCircle.setAttribute('r', Math.min(radius,Math.hypot(width,height)));
       }
-      if (!pointer && !wheeling && (overview!==(state.zoom<1.6)||showPlaceDetails!==(radius>=900)||paintedNight!==(nightPaint||radius>=9000))) rebuilding=true;
+      if (!pointer && !wheeling && (overview!==(state.zoom<1.6)||showPlaceDetails!==(radius>=900)||paintedCloseUp!==(radius>=9000))) rebuilding=true;
       if (rebuilding) rebuild();
       stage.dataset.phase = 'project';
       const projectBegan = performance.now();
@@ -1234,7 +1166,6 @@
       local?.destroy();local=null;terrain?.destroy(); terrain = null; credit.hidden = true;
       clearTimeout(wheelTimer); pointer = null; wheeling = false;
       state.ready = false; rasterReady = false;
-      uploaded = 0; failed = 0; lightKey = '';
       stage.dataset.ready = 'false'; stage.dataset.motionCache = 'off';
       delete stage.dataset.terrainDetail;
       setMode('flat');
@@ -1290,17 +1221,17 @@
       const strings={ru:['Улицы и здания сегодня','км','м'],ky:['Азыркы көчөлөр жана имараттар','км','м'],en:['Present-day streets and buildings','km','m']};
       let worker,client,loading=false,dead=false,latest=null,box=null,tw=0,th=0;
       let rev=0,key='',timer=0,idle=0,show=false;
-      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-      gl.uniform1i(gl.getUniformLocation(program,'localTiles'),4);gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(gl.getUniformLocation(program,'localTiles'),3);gl.activeTexture(gl.TEXTURE0);
       const valid=()=>!dead&&!destroyed&&!contextLost&&version===generation;
       function receive(msg){
         const image=msg.bitmap;
         if(!valid()||msg.revision!==rev||!latest){image.close?.();return;}
         try{
-          gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
           if(tw===image.width&&th===image.height)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
           else{
@@ -1340,7 +1271,7 @@
       function release(){
         worker?.terminate();client?.destroy();worker=client=null;box=null;tw=th=0;
         if(valid()){
-          gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex);
           gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
           gl.activeTexture(gl.TEXTURE0);
         }
@@ -1393,16 +1324,11 @@
       try {
         gl = canvas.getContext('webgl', contextOptions); if (!gl || gl.isContextLost()) throw Error('WebGL unavailable');
         const vs = compile(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main(){v=a;gl_Position=vec4(a,0.,1.);}');
-        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D localTiles; uniform vec4 localFrame; uniform sampler2D cities; uniform float lit; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;if(lit>0.){float radiance=texture2D(cities,uv).r;float glow=pow(smoothstep(.025,.39,radiance),.60);vec3 dark=c*vec3(.15,.21,.30)+vec3(.003,.009,.02);c=dark+mix(vec3(1.,.44,.036),vec3(1.,.82,.44),smoothstep(.32,.89,radiance))*(1.5*glow+.38*max(0.,radiance-.028));}if(localFrame.z>0.){float dx0=n.x/max(a.z,.00001);float ldx=abs(dx0)<.04?dx0*(1.-dx0*dx0*(.33333333-dx0*dx0*.2)):atan(n.x,a.z);float ds=n.y*cl-sl*q/(1.+n.z);float u=clamp(ds/max(.0000001,cl*cl-ds*sl),-.99999,.99999);float ldy=abs(u)<.04?u*(1.+u*u*(.33333333+u*u*.2)):.5*log((1.+u)/(1.-u));vec2 fuv=localFrame.xy+vec2(ldx,-ldy)*localFrame.zw;if(fuv.x>=0.&&fuv.x<=1.&&fuv.y>=0.&&fuv.y<=1.){vec4 city=texture2D(localTiles,fuv);c=mix(c,city.rgb,city.a*(1.-.58*lit));}}vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
+        const fs = compile(gl.FRAGMENT_SHADER, 'precision highp float; varying vec2 v; uniform sampler2D t; uniform sampler2D localTiles; uniform vec4 localFrame; uniform sampler2D geographic; uniform sampler2D detail; uniform vec4 detailBounds; uniform float detailEnabled; uniform float motion; uniform vec2 size; uniform vec2 rot; uniform float radius; const float PI=3.141592653589793; void main(){ vec2 p=v*size/(2.*radius);float q=dot(p,p);if(q>1.){float d=(sqrt(q)-1.)*radius;float halo=.44*exp(-d*.085)+.35*exp(-d*.48);gl_FragColor=vec4(.19,.55,1.,halo);return;}vec3 n=vec3(p,sqrt(max(0.,1.-q)));float sl=sin(rot.y),cl=cos(rot.y),so=sin(rot.x),co=cos(rot.x);vec3 a=vec3(n.x,n.y*cl+n.z*sl,n.z*cl-n.y*sl);vec3 world=vec3(a.x*co+a.z*so,a.y,a.z*co-a.x*so);vec2 uv=vec2(atan(world.x,world.z)/(2.*PI)+.5,asin(clamp(world.y,-1.,1.))/PI+.5);vec3 c=texture2D(t,uv).rgb;vec2 ll=vec2(uv.x*360.-180.,uv.y*180.-90.);vec2 duv=vec2(mod(ll.x-detailBounds.x+720.,360.),ll.y-detailBounds.y)/max(detailBounds.zw,vec2(.001));if(detailEnabled>0.&&duv.x>=0.&&duv.x<=1.&&duv.y>=0.&&duv.y<=1.){vec4 fine=texture2D(detail,duv);float edge=smoothstep(0.,.008,min(min(duv.x,1.-duv.x),min(duv.y,1.-duv.y)));c=mix(c,fine.rgb,fine.a*edge);}if(localFrame.z>0.){float dx0=n.x/max(a.z,.00001);float ldx=abs(dx0)<.04?dx0*(1.-dx0*dx0*(.33333333-dx0*dx0*.2)):atan(n.x,a.z);float ds=n.y*cl-sl*q/(1.+n.z);float u=clamp(ds/max(.0000001,cl*cl-ds*sl),-.99999,.99999);float ldy=abs(u)<.04?u*(1.+u*u*(.33333333+u*u*.2)):.5*log((1.+u)/(1.-u));vec2 fuv=localFrame.xy+vec2(ldx,-ldy)*localFrame.zw;if(fuv.x>=0.&&fuv.x<=1.&&fuv.y>=0.&&fuv.y<=1.){vec4 city=texture2D(localTiles,fuv);c=mix(c,city.rgb,city.a);}}float light=.56+.52*max(0.,dot(n,normalize(vec3(-.3,.4,1.3))));c*=light;c+=vec3(.19,.52,.98)*pow(1.-n.z,6.)*.77;vec4 geo=texture2D(geographic,uv);c=mix(c,geo.rgb,geo.a*motion);gl_FragColor=vec4(c,smoothstep(0.,.012,n.z));}');
         program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error('Globe shader link failed'); gl.useProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
         buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
         const attribute = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(attribute); gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion', 'detailBounds', 'detailEnabled','lit','localFrame'].map(name => [name, gl.getUniformLocation(program, name)]));
-        nightTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,nightTexture);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,1,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,new Uint8Array([0]));
-        gl.uniform1i(gl.getUniformLocation(program,'cities'),3); gl.activeTexture(gl.TEXTURE0);
+        uniforms = Object.fromEntries(['size', 'rot', 'radius', 'motion', 'detailBounds', 'detailEnabled','localFrame'].map(name => [name, gl.getUniformLocation(program, name)]));
         texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.uniform1i(gl.getUniformLocation(program, 't'), 0);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([27, 60, 70, 255]));
         geographicTexture = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, geographicTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0])); gl.uniform1i(gl.getUniformLocation(program, 'geographic'), 1); gl.activeTexture(gl.TEXTURE0);
@@ -1440,12 +1366,9 @@
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       const settled=state.ready&&!pointer&&!wheeling&&!rebuilding;
-      const near=radius>=9000&&Math.abs(state.lat)<=85.05;
-      if(lightButton.hidden!==(!survey||near))lightButton.hidden=!survey||near;
       if(settled&&radius<12000)terrain?.update({width,height,insetX,insetY,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
       local?.sync(dpr,settled);
       gl.uniform1f(uniforms.detailEnabled,state.zoom>=(global.ChronographTerrain?.MIN_ZOOM??2.5)?1:0);
-      gl.uniform1f(uniforms.lit,!near && enabled && survey && survey === uploaded ? 1 : 0);
       gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
     function originalTarget(target) {
@@ -1580,12 +1503,9 @@
     }
     const presentationObserver = new MutationObserver(() => {
       if (syncPresentation()) scheduleRebuild();
-      const before = stage.dataset.nightLights;
-      syncLights();
-      if (before !== stage.dataset.nightLights) requestDraw(true);
     });
     presentationObserver.observe(host, { attributes: true, attributeFilter: ['data-future-view'] });
-    presentationObserver.observe(document.body, { attributes: true, attributeFilter: ['class','data-atlas-rendered-year'] });
+    presentationObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     presentationObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     syncPresentation();
     const resizeObserver = new ResizeObserver(() => {
@@ -1619,8 +1539,8 @@
         if(state.mode==='globe'&&radius>=9000&&Math.abs(state.lat)<=85.05)url.searchParams.set('closeup',[state.lon.toFixed(7),state.lat.toFixed(7),Math.round(radius)].join(','));
         else url.searchParams.delete('closeup');
       },
-      destroy() { destroyed = true; clearTimeout(recoveryTimer); stopListening(canvas); document.removeEventListener('visibilitychange', resumeVisible); local?.destroy();terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); lightButton.remove(); if(lightImage) lightImage.onload=lightImage.onerror=null; if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteTexture(nightTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
+      destroy() { destroyed = true; clearTimeout(recoveryTimer); stopListening(canvas); document.removeEventListener('visibilitychange', resumeVisible); local?.destroy();terrain?.destroy(); observer.disconnect(); presentationObserver.disconnect(); resizeObserver.disconnect(); cancelAnimationFrame(frame); clearTimeout(wheelTimer); cancelRaster(); source.style.opacity = oldOpacity; source.style.pointerEvents = oldPointerEvents; sourceIsolation.restore(); if (oldAriaHidden === null) source.removeAttribute('aria-hidden'); else source.setAttribute('aria-hidden', oldAriaHidden); host.classList.remove('globe-active'); stage.remove(); switcher.remove(); if (gl && !contextLost) { gl.deleteTexture(texture); gl.deleteTexture(geographicTexture); gl.deleteTexture(detailTexture); gl.deleteBuffer(buffer); gl.deleteProgram(program); } }
     };
   }
-  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, lightPaint, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
+  global.ChronographGlobe = { mount, version: '1.0.0', _geometry: { readPath, geometry, geographicShape, inverse, createMapCoordinates, orientLocalSphericalRing, simplifyShape, geometryTolerance, readTransform, styleGeometry, surfaceRect, copyCustomProperties, labelWidth, labelFitsGlobe, globeLabelPriority, screenPatternTransform, rewritePaintReferences, preserveDefinitionPaint, createBoundedCache, createProjectionCache, changedMutations, createSubtreeCache, sameGeographicRecords, maskSurfaceBounds, prepareMotionBitmap, usesGlobeLabelLayout, setMotionVisibility, styleTerritoryPaint, applyTerritoryContrast, configureGeographicSnapshot, useMotionTexture, restoreSnapshotVisibility, actionOwner, inverseClipShape, shapeInView } };
 })(globalThis);

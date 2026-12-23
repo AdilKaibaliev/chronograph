@@ -170,15 +170,45 @@ assert.equal(splash.length, 1, 'One interactive splash');
 require('./splash-test.cjs')(read('public' + splash[0].url));
 require('./clock-test.cjs')().catch(err=>{console.error(err);process.exitCode=1});
 const globeScript = read('scripts/globe/renderer.js');
-const lightSurvey = vm.runInNewContext(globeScript.slice(globeScript.indexOf('function lightSurvey('),globeScript.indexOf('function mount(options'))+';lightSurvey');
-for (const [year,snapshot] of [[-350000,0],[610,0],[2011,0],[2012,2012],[2015,2012],[2016,2016],[2026,2016]]) {
-  assert.equal(lightSurvey(year,false),snapshot);
-  assert.equal(lightSurvey(year,true),0,'No satellite observation in prophecy mode');
+// Earth and close-up imagery must share a single daylight pass. The splash
+// keeps the orbital night lights without introducing a dated map layer.
+assert(!manifest.assets.some(asset=>/\/lights-20\d{2}[.]/.test(asset.url)),'No night surveys in the atlas build');
+const atlasRuntime=runtimes[adapterIndex];
+assert(!/atlasCityLights|nightTexture|syncLights|nightLights|lightSurvey|lights-20(?:12|16)/.test(atlasRuntime));
+const shader=atlasRuntime.match(/compile\(gl\.FRAGMENT_SHADER, '([^']*texture2D\(localTiles[^']*)'\)/)?.[1];
+assert(shader&&shader.includes('texture2D(detail,duv)')&&shader.includes('texture2D(t,uv)'));
+assert(!/uniform float lit\b|texture2D\(cities|radiance/.test(shader));
+assert.equal(shader.split('c*=light;').length,2,'Only one daylight pass');
+assert(shader.indexOf('c*=light;')>shader.indexOf('texture2D(localTiles'),'Apply the same light after composing street imagery');
+{
+  const draw=globeScript.slice(globeScript.indexOf('function drawEarth('),globeScript.indexOf('function originalTarget('));
+  const calls=[];
+  const record=(...args)=>calls.push(args);
+  const context={gl:{uniform1f:record,uniform2f:record,viewport:record,drawArrays:record},uniforms:{detailEnabled:'detail',size:'size',rot:'rot',radius:'radius',motion:'motion'},
+    contextLost:false,global:{ChronographTerrain:{MIN_ZOOM:2}},width:1382,height:796,insetX:174,insetY:76,canvas:{},DEG:Math.PI/180,
+    state:{ready:true,lon:74.608154,lat:42.86791},pointer:null,wheeling:false,rebuilding:false,local:{sync:record},terrain:{update(){}},
+    options:{getYear(){throw Error('Daylight must not depend on date');}}};
+  vm.runInNewContext(draw,context);
+  for(const radius of [302,8999,9000,9001,153000,5900000,8000000,8999,302]){
+    context.radius=radius;context.state.zoom=radius/302;
+    for(const moving of [false,true]){
+      let reference;
+      context.wheeling=moving;
+      for(const y of [-350000,610,2011,2012,2015,2016,2026,2011]){
+        context.year=y;calls.length=0;context.drawEarth(moving);
+        const frame=JSON.stringify(calls);
+        assert(calls.some(x=>x[0]==='radius'&&x[1]===radius));
+        if(reference===undefined)reference=frame;
+        assert.equal(frame,reference,'Unexpected change of lighting in '+y);
+      }
+    }
+  }
 }
-for (const texture of ['lights-orbit','moon-orbit','clouds-orbit','milky-way','lights-2012','lights-2016']) {
+for (const texture of ['lights-orbit','moon-orbit','clouds-orbit','milky-way']) {
   const files=manifest.assets.filter(asset=>asset.url.startsWith('/assets/'+texture+'.')&&asset.url.endsWith('.jpg'));
   assert.equal(files.length,1,texture);
-  assert.equal(manifest.startupAssets.includes(files[0].url),!/^lights-20/.test(texture),'Full surveys must be lazy: '+texture);
+  assert(manifest.startupAssets.includes(files[0].url),'Intro texture missing from startup accounting: '+texture);
+  if(texture==='lights-orbit')assert(read('public'+splash[0].url).includes(files[0].url),'Splash retains city lights');
   assert(fs.existsSync(path.join(__dirname,'../../public'+files[0].url)));
 }
 assert.equal(textures.length, 1, 'One shared Earth texture');
@@ -186,6 +216,7 @@ assert(manifest.startupAssets.includes(splash[0].url) && manifest.startupAssets.
 const cssAssets = manifest.assets.filter(asset => asset.url.endsWith('.css') && production.includes(asset.url));
 for (const asset of cssAssets) assert(manifest.startupAssets.includes(asset.url), 'Loaded CSS omitted from startup budget: ' + asset.url);
 const css = cssAssets.map(asset => read('public' + asset.url)).join('\n');
+assert(!css.includes('#atlasCityLights'),'No stale night button in the layer menu');
 assert(/\.atlas-time-emblem\{[^}]*pointer-events:none/.test(css), 'The ornament must not block dragging the timeline');
 assert(css.includes('prefers-reduced-motion'), 'Reduced-motion presentation is retained');
 console.log(JSON.stringify({ pass: true, preservedDatasets: seen.size, calendarYears: years, pointer: 'shield-banner', checks: 'Full historical data, no year zero, all years selectable, native timeline interaction, programmatic navigation, production dependency order, shared texture and complete startup accounting' }));

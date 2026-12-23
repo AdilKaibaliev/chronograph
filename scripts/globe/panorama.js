@@ -183,7 +183,7 @@ function mountAtlasPanorama(){
   by('mapCard').style.setProperty('--orb-stars','url('+sky.toDataURL()+')');
  }
  return {connect(adapter){
-  move(layerBox,['atlasProjectionToggle','atlasCityLights']);
+  move(layerBox,['atlasProjectionToggle']);
   by('atlasProjectionToggle')?.addEventListener('click',()=>{
    if(adapter?.getState().mode==='flat')updateWorldMarkerScale();
    dismiss();

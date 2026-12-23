@@ -47,7 +47,7 @@ body.orb-atlas.orb-focus{--rim:0px;--pad:0px;--head:0px;--end:0px;--reserve:0px}
 .orb-popup-top strong,.orb-drawer-top strong{font:500 19px/1.2 Georgia,serif}
 .orb-atlas .app .orb-popup>.btn,.orb-atlas .orb-popup>.map-legend summary{display:block;text-align:left;background:#263c4f66;color:var(--ink);border:1px solid transparent;padding:12px 14px;white-space:normal;font:var(--small);border-radius:9px;cursor:pointer}
 .orb-atlas .app .orb-popup>.btn:hover,.orb-atlas .orb-popup .map-legend summary:hover{background:#25435c;color:var(--warm)}
-.orb-atlas .orb-popup :is(#layerPanel,.map-legend,#atlasProjectionToggle,#atlasCityLights,#paleoMapKey){position:static!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;min-width:0!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;border-radius:10px!important}
+.orb-atlas .orb-popup :is(#layerPanel,.map-legend,#atlasProjectionToggle,#paleoMapKey){position:static!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;min-width:0!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;border-radius:10px!important}
 .orb-atlas .orb-popup .map-legend{margin:0;background:transparent!important;border:0!important}
 .orb-atlas .orb-popup .map-legend summary span{display:none}
 .orb-atlas .orb-popup .map-legend .legend-body{max-height:none}
