@@ -121,6 +121,25 @@ for(const lon of [-180,-179,0,75,179,180])for(const lat of [-88,-42,0,42,88])for
  assert(p.bounds[1]>=-90&&p.bounds[1]+p.bounds[3]<=90);
 }
 const close=plan(view);assert(close.z>=5,'Regional zoom uses substantially more detail than a 2048px world image');
+// Match the virtual canvases and panel insets of the panorama at 1280x720
+// and 390x844. The maximum zoom should resolve a finer level in Bishkek.
+for(const [layout,edge,level] of [
+ [{width:1382,height:796,insetX:174,insetY:76,radius:302,dpr:1},6,7],
+ [{width:489,height:952,insetX:105,insetY:108,radius:127.5,dpr:2},4,6]
+]){
+ const frame={...layout,lon:74.6,lat:42.87,zoom:1};
+ assert.equal(plan(frame,edge,8),null,'No requests at globe overview');
+ assert(plan({...frame,zoom:2,radius:2*layout.radius},edge,8),'Resolve detail at the second zoom step');
+ const near={...frame,zoom:26,radius:26*layout.radius};
+ const p=plan(near,edge,8);
+ assert.equal(p.z,level);assert(p.z>plan({...near,insetX:0,insetY:0},edge).z);
+ assert(p.tiles.length<=edge**2);assert(Math.max(p.width,p.height)<=4096);
+ const [w,s,dx,dy]=p.bounds;
+ assert(w<frame.lon&&frame.lon<w+dx&&s<frame.lat&&frame.lat<s+dy);
+ const limited=plan(near,Math.min(edge,4),4);
+ assert(limited&&limited.width<=2048&&limited.height<=2048&&limited.tiles.length<=16);
+}
+assert.equal(plan({...view,zoom:2,radius:150,dpr:2},4,8),null,'Skip detail if the base image already has sufficient resolution');
 const span=288/2**close.z,center=[(view.lon-close.bounds[0])/span*512,(close.bounds[1]+close.bounds[3]-view.lat)/span*512];
 const distance=t=>Math.hypot(t.x+256-center[0],t.y+256-center[1]);
 for(let i=1;i<close.tiles.length;i++)assert(distance(close.tiles[i-1])<=distance(close.tiles[i])+1e-8,'The viewed center loads before the edges');

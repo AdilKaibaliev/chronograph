@@ -24,6 +24,25 @@ module.exports=function verifyTimeline(script){
  listeners.get('input')({target:{}});assert.equal(frames.size,0,'Only the shared range may schedule a pointer update');
  const last=[styleWrites,yearWrites];api.sync();api.sync();assert.deepEqual([styleWrites,yearWrites],last);
  context.ChronographDesign.mount();assert.equal(children.length,1,'Remount must not duplicate the ornament');
- return {zeroNoopWrites:true,hoverFrames:0,coalescedNotifications:200,nativeInputPreserved:true,endpoints:true};
+ const panorama=fs.readFileSync(path.join(__dirname,'panorama.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'panorama.css'),'utf8');
+ assert(css.includes('writing-mode:vertical-lr;direction:rtl'),'The native vertical track increases upwards');
+ assert(css.includes('*(1 - var(--time-position))'),'The shield follows the track from the bottom');
+ assert(!panorama.includes("track.addEventListener('keydown'"),'Use the shared calendar for arrow keys');
+ const scale=require('../ancient/time-scale.js'),eventNames=[];
+ const ruler={children:[],replaceChildren(){this.children.length=0;}};
+ const make=(tag,key,parent)=>{const n={style:{},dataset:{},children:[]};parent.children.push(n);return n;};
+ const slider={min:'0',max:'10000000',dispatchEvent(e){eventNames.push(e.type);}};
+ const draw=panorama.slice(panorama.indexOf(' const f=n=>Math.abs'),panorama.indexOf(' function syncDate(){'));
+ vm.runInNewContext(draw+'\nticks();ticks();',{ruler,make,ancientTimeScale:scale,range:slider,tr:key=>key,Event:class{constructor(type){this.type=type;}}});
+ assert.deepEqual(ruler.children.map(b=>Number(b.dataset.year)),[2026,1300,610,1,-7000,-20000,-100000,-350000]);
+ assert.deepEqual(ruler.children.map(b=>parseFloat(b.style.top)),[0,9,17,24,42,56,78,100]);
+ for(const b of ruler.children){
+  b.onclick();assert.equal(scale.toYear(Number(slider.value)),Number(b.dataset.year));
+  assert.deepEqual(eventNames.splice(0),['input','change']);
+  assert.equal(b.children[1].textContent,Number(b.dataset.year)<0?'previous':'current');
+ }
+ assert(scale.toPosition(-1)<scale.toPosition(1));
+ return {zeroNoopWrites:true,hoverFrames:0,coalescedNotifications:200,nativeInputPreserved:true,endpoints:true,verticalStops:ruler.children.length};
 };
 if(require.main===module)console.log(JSON.stringify({pass:true,...module.exports(fs.readFileSync(path.join(__dirname,'design.js'),'utf8'))}));

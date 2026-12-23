@@ -85,7 +85,7 @@ body.orb-atlas:not(.orb-reading) .layout .side-card,.orb-atlas .app #futurePanel
 .orb-atlas #timelineCard .timeline-input{position:relative;--axis:20px;--thumb:24px;display:block;flex:1;height:auto;width:100%;min-height:0;min-width:0;margin:32px 0 6px;padding:0}
 .orb-atlas #timelineCard .timeline-input:before,.orb-atlas #timelineCard .timeline-input:after{content:"";position:absolute;left:var(--axis);top:var(--thumb);bottom:var(--thumb);height:auto;right:auto;width:1px;background:linear-gradient(#efd9a6,#8a744c)}
 .orb-atlas #timelineCard .timeline-input:after{width:6px;background:repeating-linear-gradient(#a6b6c977 0 1px,transparent 1px 7px)}
-.orb-atlas #timelineCard #yearRange{appearance:none;writing-mode:vertical-lr;direction:ltr;position:absolute;inset:0;width:100%;height:100%;padding:0;cursor:ns-resize;opacity:1;z-index:5;touch-action:none;outline-offset:1px}
+.orb-atlas #timelineCard #yearRange{appearance:none;writing-mode:vertical-lr;direction:rtl;position:absolute;inset:0;width:100%;height:100%;padding:0;cursor:ns-resize;opacity:1;z-index:5;touch-action:none;outline-offset:1px}
 .orb-atlas #yearRange::-webkit-slider-runnable-track{height:100%;width:100%;background:transparent;border:0}
 .orb-atlas #yearRange::-moz-range-track{height:100%;width:100%;background:transparent;border:0}
 .orb-atlas #yearRange::-webkit-slider-thumb{appearance:none;width:100%;height:48px;background:transparent;box-shadow:none;border:0}
@@ -98,7 +98,7 @@ body.orb-atlas:not(.orb-reading) .layout .side-card,.orb-atlas .app #futurePanel
 .orb-mark small{font:400 10px/1.1 system-ui;color:#acbfce;letter-spacing:-.025em}
 .orb-mark:before{content:"";position:absolute;right:calc(100% + 4px);width:12px;top:50%;height:1px;background:#d4b47d}
 .orb-mark.orb-selected,.orb-mark.orb-selected small{color:#ffd68b;font-weight:700}
-.orb-atlas #timelineCard .atlas-time-emblem{position:absolute;left:var(--axis);top:calc(var(--thumb) + (100% - var(--thumb) * 2)*var(--time-position));width:43px;height:114px;transform:translate(-50%,-60%);z-index:3;filter:drop-shadow(0 1px 2px #030810) drop-shadow(0 0 4px #f4bd583d);will-change:top}
+.orb-atlas #timelineCard .atlas-time-emblem{position:absolute;left:var(--axis);top:calc(var(--thumb) + (100% - var(--thumb) * 2)*(1 - var(--time-position)));width:43px;height:114px;transform:translate(-50%,-60%);z-index:3;filter:drop-shadow(0 1px 2px #030810) drop-shadow(0 0 4px #f4bd583d);will-change:top}
 .orb-atlas .atlas-time-emblem:after{content:"";position:absolute;top:60%;left:80%;border:5px solid transparent;border-width:4px 0 4px 6px;border-left-color:#ffd18a;transform:translateY(-50%)}
 .orb-atlas .atlas-time-emblem svg>path:nth-of-type(3){fill:#9c3c31;stroke:#f7c679;stroke-width:2.2}
 .orb-atlas .atlas-time-emblem svg>path:nth-of-type(2){stroke:#d2ebf6;stroke-width:1.3}

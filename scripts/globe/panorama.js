@@ -9,7 +9,7 @@ function mountAtlasPanorama(){
   prior:['Предыдущий год','Previous year','Мурунку жыл'],next:['Следующий год','Next year','Кийинки жыл'],whole:['Вся Земля','Whole Earth','Бүтүндөй Жер'],
   hide:['Развернуть карту','Expand map','Картаны кеңейтүү'],show:['Вернуть панели','Show controls','Башкарууну көрсөтүү'],previous:['до н. э.','BCE','б. з. ч.'],current:['н. э.','CE','б. з.'],
   time:['Шкала времени','Timeline','Убакыт шкаласы'],map:['Карта','Map','Карта'],places:['Государства и области','Polities and regions','Мамлекеттер жана аймактар'],
-  fullYear:['Год','Year','Жыл'],scale:['Интервалы шкалы различаются. Стрелки меняют дату на год.','Intervals vary. The arrows move one year at a time.','Аралыктар ар башка. Жебелер жылды бирден өзгөртөт.'],
+  fullYear:['Год','Year','Жыл'],scale:['Выше — позднее, ниже — раньше. Интервалы шкалы различаются. Стрелки меняют дату на год.','Time runs upwards. Intervals vary. The arrows move one year at a time.','Убакыт төмөндөн жогору карай жылат. Аралыктар ар башка. Жебелер жылды бирден өзгөртөт.'],
   labels:['Обозначения','Map key','Шарттуу белгилер'],back:['К истории','Back to history','Тарыхка кайтуу']
  };
  const tr=k=>words[k][language==='ky'?2:language==='ru'?0:1];
@@ -121,18 +121,13 @@ function mountAtlasPanorama(){
  function pace(){speed.querySelector('span').textContent=speedBox.querySelector('.active')?.textContent||'1×';}
  speedBox.addEventListener('click',()=>{pace();dismiss(true)});
  const ruler=make('div','orb-ticks',track);range.setAttribute('aria-orientation','vertical');
- // Arrow navigation follows the vertical order without a year zero.
- track.addEventListener('keydown',e=>{
-  if(e.target!==range||!['ArrowDown','ArrowUp'].includes(e.key))return;
-  e.preventDefault();e.stopPropagation();
-  const dir=e.key==='ArrowDown'?1:-1;
-  range.value=String(ancientTimeScale.toPosition(ancientCalendar.add(Number(range.dataset.year)||year,dir)));
-  range.dispatchEvent(new Event('input',{bubbles:true}));
- },true);
+ // The shared calendar already maps Up to the next year and Down to the
+ // previous one, including pending dates and the jump between the two eras.
  const f=n=>Math.abs(n)<10000?String(Math.abs(n)):String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u2009');
  function ticks(){
   ruler.replaceChildren();
-  for(const y of [-350000,-100000,-20000,-7000,1,610,1300,2026]){
+  // Read the same stops as the native slider, in visual and tab order.
+  for(const [y,pos] of ancientTimeScale.anchors.slice().reverse()){
    const item=make('button','orb-mark',ruler);item.type='button';item.dataset.year=String(y);
    item.title=tr('go')+' · '+f(y)+' '+tr(y<0?'previous':'current');
    item.onclick=()=>{
@@ -140,7 +135,7 @@ function mountAtlasPanorama(){
     range.dispatchEvent(new Event('input',{bubbles:true}));
     range.dispatchEvent(new Event('change',{bubbles:true}));
    };
-   item.style.top=(ancientTimeScale.toPosition(y)/100000)+'%';
+   item.style.top=(100-100*(pos-Number(range.min))/(Number(range.max)-Number(range.min)))+'%';
    const number=make('span','',item);number.textContent=f(y);
    const era=make('small','',item);era.textContent=tr(y<0?'previous':'current');
   }

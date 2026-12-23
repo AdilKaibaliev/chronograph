@@ -1292,9 +1292,17 @@
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0])); gl.uniform1i(gl.getUniformLocation(program,'detail'),2);
 
 
-        terrain = global.ChronographTerrain?.create({ maxEdge:Math.min(width<=560?4:6,Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/512)), upload(image,bounds,stats) {
+        const tileLimit=Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE)/512);
+        let detailWidth=0,detailHeight=0;
+        terrain = global.ChronographTerrain?.create({ maxEdge:Math.min(6,tileLimit),maxSpan:Math.min(8,tileLimit), upload(image,bounds,stats) {
           if (destroyed || contextLost || version !== generation) return;
-          gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,detailTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,detailTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+          if(detailWidth===image.width && detailHeight===image.height){
+            gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          }else{
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+            detailWidth=image.width;detailHeight=image.height;
+          }
           gl.uniform4fv(uniforms.detailBounds,bounds);gl.activeTexture(gl.TEXTURE0);credit.hidden=false;
           stage.dataset.terrainDetail='ready';stage.dataset.terrainLevel=stats.level;stage.dataset.terrainTiles=stats.tiles+'/'+stats.total;requestDraw(true);
         }});
@@ -1310,8 +1318,8 @@
       const dpr = Math.min(global.devicePixelRatio || 1, 2, Math.sqrt(3000000 / Math.max(1,width*height))), w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
-      if(state.ready && !pointer && !wheeling && !rebuilding) terrain?.update({width,height,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
-      gl.uniform1f(uniforms.detailEnabled,state.zoom>=2.5?1:0);
+      if(state.ready && !pointer && !wheeling && !rebuilding) terrain?.update({width,height,insetX,insetY,radius,lon:state.lon,lat:state.lat,zoom:state.zoom,dpr});
+      gl.uniform1f(uniforms.detailEnabled,state.zoom>=(global.ChronographTerrain?.MIN_ZOOM??2.5)?1:0);
       gl.uniform1f(uniforms.lit,enabled && survey && survey === uploaded ? 1 : 0);
       gl.viewport(0, 0, w, h); gl.uniform2f(uniforms.size, width, height); gl.uniform2f(uniforms.rot, state.lon * DEG, state.lat * DEG); gl.uniform1f(uniforms.radius, radius); gl.uniform1f(uniforms.motion, motionTexture ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
