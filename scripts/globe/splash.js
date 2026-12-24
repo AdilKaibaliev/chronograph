@@ -55,6 +55,7 @@
    }
    function finish(event){
      if(done)return;
+     releaseAtlas();
      done=true;cancelAnimationFrame(frame);
      for(const item of observers)item.disconnect();
      document.removeEventListener('keydown',keys,true);
@@ -111,7 +112,11 @@
    }
    function motionPreference(){paused=reduced.matches;motionLabel();last=null;dirty=true;startFrame();}
    function visibility(){last=null;dirty=true;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else startFrame();}
-   const api={ready:setReady,error:fail};
+   // Let the atlas use the connection immediately on entry, on image error
+   // or once the first texture is present. The loader also caps the wait.
+   let releaseAtlas;
+   const firstTexture=new Promise(resolve=>{releaseAtlas=resolve;});
+   const api={ready:setReady,error:fail,firstTexture};
    window.CHRONOGRAPH_SPLASH=api;
    enter.addEventListener('click',finish);
    again.addEventListener('click',()=>{const action=retry;again.disabled=true;action?.();});
@@ -180,11 +185,13 @@
      img.onload=()=>{
        if(done)return;
        if(i===0){
+         releaseAtlas();
          try{renderer=webgl(canvas,maps);}catch{fallback();}
          root.dataset.earthReady=String(!!renderer);
        }else renderer?.upload?.(i,img);
        last=null;dirty=true;startFrame();
      };
+     if(i===0){img.fetchPriority='high';img.onerror=releaseAtlas;}
      img.src=url;
    });
  }

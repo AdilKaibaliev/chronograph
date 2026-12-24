@@ -55,6 +55,16 @@ html=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/g,(_,script)=>{
  // renders the selected year after installing the world and timeline hooks.
  script=script.replace('setViewport();renderTradeRoutes(624);renderCampaigns(624);renderYear(624);','setViewport();')
   .replace('&&+initialYear<=TIMELINE_MAX)renderYear(+initialYear);','&&+initialYear<=TIMELINE_MAX)year=+initialYear;');
+ // The unified calendar paints ancient dates itself. Do not render a hidden
+ // 624 world first, or cache it with missing shapes while an ancient link opens.
+ if(script.includes('const initialYear=stateParams.get(')){
+  script=script.replace(/^if\(initialYear!==null&&.*\)year=\+initialYear;$/m,
+    'const openingYear=window.CHRONOGRAPH_LOADER.initialYear;\nif(openingYear>=610)year=openingYear;')
+   .replace(/^renderYear\(year\);$/m,'if(openingYear>=610)renderYear(year);')
+   .replace('function renderWorldHistory(){','function renderWorldHistory(){\n if(window.CHRONOGRAPH_LOADER.starting&&openingYear<610&&year>=610)return;')
+   .replace("worldRenderCache.deferred=document.body.classList.contains('orb-atlas')", "worldRenderCache.deferred=(window.CHRONOGRAPH_LOADER.starting||document.body.classList.contains('orb-atlas'))");
+  assert(script.includes('const openingYear=window.CHRONOGRAPH_LOADER.initialYear;')&&script.includes('if(openingYear>=610)renderYear(year);')&&script.includes('starting&&openingYear<610'),'Direct first-frame initialization');
+ }
  const p=asset('atlas-script',script);runtimeAssets.push(p);return '<!--atlas-runtime-->';
 });
 if(assignments.length)parts.push(assignments.join('\n'));
@@ -62,30 +72,30 @@ const dataAssets=parts.map((s,i)=>asset('atlas-data-'+String(i).padStart(3,'0'),
 const geometryManifest=pack.finish();
 // Start the clock and the shared Earth texture before the map data. The
 // splash code and its small stylesheet travel inside this same document.
-html=html.replace('<head>','<head><link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+clockTrack+'"><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'">');
+html=html.replace('<head>','<head><link rel="preload" as="image" fetchpriority="high" href="'+earthTexture+'"><link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="high" href="'+clockTrack+'">'+introTextures.map(name=>'<link rel="preload" as="image" href="'+photos[name]+'">').join(''));
 // Regional lookup must not block the loader behind a slow serverless request.
 // The loader waits briefly for it only when no explicit language was chosen.
 html=html.replace('</head>','<script async id="atlasLocale" src="/api/atlas-locale"></script></head>');
-// Fetch the runtime scripts while metadata and the first dated map load.
-// Execution still waits for hydration and preserves the original script order.
-html=html.replace('</head>',runtimeAssets.map(src=>'<link rel="preload" as="script" href="'+src+'">').join('')+'</head>');
+// Hold the heavy preloads in an inert template until the globe has its first
+// texture. A quick click releases them immediately, including on slow links.
+const preloadScripts=runtimeAssets.map(src=>'<link rel="preload" as="script" href="'+src+'">').join('');
 // Prove that chunking did not discard or change even one historical coordinate.
 const context={window:{}};vm.createContext(context);for(const s of parts)vm.runInContext(s,context);for(const [key,json]of Object.entries(originals))assert.equal(JSON.stringify(pack.restore(context.window.CHRONOGRAPH_DATA[key])),JSON.stringify(JSON.parse(json)),key+' round trip');
-const codec=require('./data-codec.cjs'),encoded=codec.encode(context.window.CHRONOGRAPH_DATA);
-assert.equal(JSON.stringify(codec.decode(JSON.parse(JSON.stringify(encoded)))),JSON.stringify(context.window.CHRONOGRAPH_DATA),'Complete multilingual metadata round trip');
-const startupJson=JSON.stringify(encoded),compressed=require('node:zlib').gzipSync(startupJson,{level:9}),startup=[];
-assert.equal(require('node:zlib').gunzipSync(compressed).toString(),startupJson);
-for(let offset=0;offset<compressed.length;offset+=850000)startup.push(asset('atlas-startup-'+startup.length,compressed.subarray(offset,offset+850000),'bin'));
+const catalogue=require('./catalogue.cjs');
+const runtimeCode=runtimeAssets.map(url=>fs.readFileSync(path.join(out,url),'utf8')).join('\n');
+const startup=catalogue.encode(context.window.CHRONOGRAPH_DATA,runtimeCode).map((bytes,i)=>asset('atlas-startup-'+i,bytes,'bin'));
+geometryManifest.catalogue='parallel-v1';
+geometryManifest.directYear=true;
 geometryManifest.startup=startup;geometryManifest.fallback=dataAssets;
-// Discover immutable metadata with the document, before the loader executes.
-// Matching fetch/CORS mode lets the loader consume the same HTTP-cache entries.
-html=html.replace('</head>',startup.map(src=>'<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">').join('')+'</head>');
-const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+','+require('./ring-codec.cjs').expand.toString()+');');
+const preloadData=startup.map(src=>'<link rel="preload" as="fetch" crossorigin="anonymous" href="'+src+'">').join('');
+html=html.replace('</head>','<template id="atlasPreloads">'+preloadScripts+preloadData+'</template></head>');
+const loader=asset('atlas-loader',fs.readFileSync(path.join(__dirname,'loader.js'),'utf8')+'('+JSON.stringify(geometryManifest)+','+JSON.stringify(runtimeAssets)+','+require('./ring-codec.cjs').expand.toString()+','+catalogue.assemble.toString()+');');
 const atlasStyles=[];
 html=html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/g,(_,css)=>{const url=asset('atlas',css,'css');atlasStyles.push(url);return '<link rel="preload" as="style" href="'+url+'">';});
 // Register input and render the intro before waiting for map styles or the
 // deferred loader. Keep exact, separately hashed copies for package checks.
-html=html.replace('</head>',()=>'<style data-entry="'+splashStyle+'">'+introCSS+'</style><link rel="preload" as="script" href="'+loader+'"></head>');
+html=html.replace('<head>',()=>'<head><link rel="preload" as="script" fetchpriority="high" href="'+loader+'">');
+html=html.replace('</head>',()=>'<style data-entry="'+splashStyle+'">'+introCSS+'</style></head>');
 const entry='<script data-entry="'+splashScript+'">'+introJS+'</script>';
 const sheets=atlasStyles.map(url=>'<link rel="stylesheet" href="'+url+'">').join('');
 let inserted=false;html=html.replaceAll('<!--atlas-runtime-->',()=>{if(inserted)return '';inserted=true;return entry+sheets+'<script defer src="'+loader+'"></script>';});

@@ -3,18 +3,25 @@ const rings=require('./ring-codec.cjs');
 // Repeated prose is shared on the wire only. Decoding restores the complete
 // catalogue, including every language, without introducing mutable aliases.
 function encode(data){
- const counts=new Map(),listCounts=new Map();
+ const counts=new Map(),listCounts=new Map(),columns=new Map();
  // Recurring titles, dates and source lists are often shorter than the
  // individual prose threshold. Only flat, immutable string values qualify.
  const textList=v=>Array.isArray(v)&&v.length>=2&&v.length<16&&v.every(s=>typeof s==='string');
  function count(v){
   if(typeof v==='string'&&v.length>=48)counts.set(v,(counts.get(v)||0)+1);
   else if(v&&typeof v==='object'){
-   if(textList(v)){const key=JSON.stringify(v);if(key.length>28)listCounts.set(key,(listCounts.get(key)||0)+1);}
+   if(textList(v)){
+    const key=JSON.stringify(v);if(key.length>28)listCounts.set(key,(listCounts.get(key)||0)+1);
+    // Column order in the parallel translations is stable. Grouping prose by
+    // language lets gzip reuse words without changing any translation or ID.
+    if(v.length===3)for(let i=0;i<3;i++)if(v[i].length>=48&&!columns.has(v[i]))columns.set(v[i],i);
+   }
    for(const x of Object.values(v))count(x);
   }
  }
- count(data);const strings=[...counts].filter(([,n])=>n>1).map(([s])=>s),ids=new Map(strings.map((s,i)=>[s,i]));
+ count(data);const strings=[...counts].filter(([s,n])=>n>1||columns.has(s)&&s.length>=100).map(([s])=>s);
+ strings.sort((a,b)=>(columns.get(a)??3)-(columns.get(b)??3));
+ const ids=new Map(strings.map((s,i)=>[s,i]));
  const keys=[...listCounts].filter(([,n])=>n>1).map(([k])=>k),listIds=new Map(keys.map((key,i)=>[key,i]));
  function pack(v){
   if(typeof v==='string'&&ids.has(v))return {$atlasString:ids.get(v)};

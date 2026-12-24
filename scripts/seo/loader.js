@@ -1,5 +1,5 @@
 // Date-aware geometry loading. Metadata stays available to searches and lessons.
-(function startAtlas(manifest,runtimes,expand){
+(function startAtlas(manifest,runtimes,expand,assemble){
  const arrays=Array.from({length:manifest.count},()=>[]),loaded=new Set(),pending=new Map(),started=Date.now();let intent=0,dataReady=false,pendingYear=null;
  function hydrate(v,strings,lists){
   if(!v||typeof v!=='object')return v;
@@ -27,7 +27,13 @@
  function busy(){status.hidden=false;status.disabled=true;status.textContent=labels[0];document.body.setAttribute('aria-busy','true');}
  function done(){status.hidden=true;document.body.removeAttribute('aria-busy');}
  function fail(retry){status.disabled=false;status.textContent=labels[1];status.onclick=retry;document.body.removeAttribute('aria-busy');}
+ // Use the same syntax and calendar limits as the shared timeline.
+ const rawYear=(new URLSearchParams(location.search).get('year')||'').trim();
+ const parsed=/^-?\d{1,6}$/.test(rawYear)?Number(rawYear):0;
+ const initialYear=parsed&&parsed>=-350000&&parsed<=2026?parsed:-350000;
  const api={
+  initialYear,
+  get starting(){return booting;},
   get pendingYear(){return pendingYear;},
   preview(y){++intent;pendingYear=Number(y);if(!booting)prioritize(pendingYear);done();},
   show(y,render){
@@ -96,11 +102,32 @@
    finally{clearTimeout(timer);}
   }}finally{release();if(requests.get(url)===entry)requests.delete(url);}})();entry.promise=p;requests.set(url,entry);return p;
  }
+ function inflate(parts){
+  return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ }
+ // Each catalogue section is a complete gzip member. Parse on arrival,
+ // retaining successful sections across a retry, including pending siblings.
+ const sections=new Map();
+ function section(url){
+  if(sections.has(url))return sections.get(url);
+  const task=read(url,'arrayBuffer').then(value=>{
+   received.delete(url);
+   return inflate([value]);
+  }).catch(error=>{sections.delete(url);throw error;});
+  sections.set(url,task);
+  return task;
+ }
+ async function catalogue(){
+  if(manifest.catalogue!=='parallel-v1')return readBundle(manifest.startup,[]);
+  const values=await Promise.all(manifest.startup.map(section));
+  sections.clear();
+  return assemble(values);
+ }
  async function readBundle(urls,fallback){
   const compressed=typeof DecompressionStream==='function',parts=compressed?urls:fallback;
   // Keep successful parts after a network failure, so Retry requests only missing parts.
   const values=await Promise.all(parts.map(url=>read(url,compressed?'arrayBuffer':'json',booting?'auto':'high')));
-  try{return compressed?await new Response(new Blob(values).stream().pipeThrough(new DecompressionStream('gzip'))).json():values.flat();}
+  try{return compressed?await inflate(values):values.flat();}
   finally{for(const url of parts)received.delete(url);}
  }
  function regionalReady(){
@@ -109,15 +136,32 @@
   if(valid(new URLSearchParams(location.search).get('lang'))||valid(saved)||valid(window.chronographRegionalLanguage)||!node)return Promise.resolve();
   return new Promise(resolve=>{const finish=()=>{clearTimeout(timer);node.removeEventListener('load',finish);node.removeEventListener('error',finish);resolve();};const timer=setTimeout(finish,2000);node.addEventListener('load',finish,{once:true});node.addEventListener('error',finish,{once:true});});
  }
+ async function startTransfers(){
+  const template=document.getElementById('atlasPreloads');
+  if(!template?.content)return;
+  const first=window.CHRONOGRAPH_SPLASH?.firstTexture;
+  if(first){
+   let deadline;
+   try{await Promise.race([first,new Promise(resolve=>{deadline=setTimeout(resolve,300);})]);}
+   finally{clearTimeout(deadline);}
+  }
+  // Browsers using the plain script fallback should never download gzip as well.
+  if(typeof DecompressionStream!=='function')for(const link of template.content.querySelectorAll('link[as="fetch"]'))link.remove();
+  document.head.append(template.content);
+  template.remove();
+ }
  async function boot(){busy();try{
   const regional=regionalReady();
-  const parsed=Number(new URLSearchParams(location.search).get('year')),year=Number.isInteger(parsed)&&parsed!==0&&parsed>=-350000&&parsed<=2026?parsed:-350000;
-  // Start metadata before a deep-link's large geometry fills the fetch queue.
-  // The required 610 base map still downloads in parallel with both.
-  const base=ensure(610).then(()=>null,error=>error);
+  const year=initialYear;
+  // Modern bundles paint only the requested year. Older runtimes initialise
+  // the 610 band before installing the shared timeline.
+  const direct=manifest.directYear;
+  const base=direct?null:ensure(610).then(()=>null,error=>error);
+  await startTransfers();
+  const current=direct?ensure(year).then(()=>null,error=>error):null;
   const metadata=(async()=>{if(!dataReady){
    if(typeof DecompressionStream==='function'){
-    const bundle=await readBundle(manifest.startup,[]);
+    const bundle=await catalogue();
     const data=bundle.format==='atlas-strings-v1'?hydrate(bundle.data,bundle.strings,hydrate(bundle.lists,bundle.strings)):hydrate(bundle);
     if(bundle.coast)data.WORLD_HISTORY.displayCartography.land=expand(bundle.coast);
     window.CHRONOGRAPH_DATA=data;
@@ -125,9 +169,8 @@
    else for(const src of manifest.fallback)await script(src);
    if(typeof DecompressionStream!=='function')hydrate(window.CHRONOGRAPH_DATA);dataReady=true;
   }})();
-  const geometry=ensure(year).then(()=>null,error=>error);
+  const geometry=current||ensure(year).then(()=>null,error=>error);
   await metadata;
-  // The base atlas initializes 610 before installing the shared ancient timeline.
   const baseError=await base,geometryError=await geometry;if(baseError||geometryError)throw baseError||geometryError;
   await regional;
   for(const src of runtimes)await script(src);lastReadyYear=year;booting=false;done();document.body.dataset.atlasReady='true';document.body.dataset.atlasLoadMs=String(Date.now()-started);
