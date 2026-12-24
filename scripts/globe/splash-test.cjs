@@ -39,6 +39,7 @@ module.exports = function verifySplash(script) {
     const nodes=new Map(names.map(name=>[name,element()]));
     const copies=['brand','subtitle','enter','heading','drag','retry'].map(copy=>Object.assign(element(),{dataset:{copy}}));
     Object.defineProperty(root,'innerHTML',{set(content){
+      assert(!content.includes('cs-placeholder'),'No intermediate flat Earth');
       assert.equal(root.dataset.localeOwned,'true','Exclude splash from automatic translation before insertion');
       for(const node of copies)assert(content.includes('data-copy="'+node.dataset.copy+'"'));
       inserted=true;writes++;
@@ -116,6 +117,7 @@ module.exports = function verifySplash(script) {
   failed.nodes.get('.cs-enter').click();failed.closed();
   const cpu=boot(true);
   cpu.images.forEach(img=>img.onload());
+  assert.equal(cpu.root.dataset.earthReady,'false','Textures alone cannot expose an unpainted canvas');
   cpu.advance(1);assert.equal(cpu.root.dataset.earthReady,'true');
   const moon=cpu.draws.find(args=>args[2]<25);
   cpu.advance(900);assert(moon&&cpu.draws.some(args=>args[2]<25&&args[0]!==moon[0]),'Moon changes position');
@@ -134,6 +136,20 @@ module.exports = function verifySplash(script) {
   cpu.document.hidden=true;
   cpu.document.fire('visibilitychange');
   cpu.advance(15000);assert(cpu.app.inert);cpu.nodes.get('.cs-enter').click();cpu.closed();
+  const slow=boot(true);
+  slow.images[0].onload();slow.advance(10);
+  assert.equal(slow.root.dataset.earthReady,'false','Do not show an incomplete scene during closely spaced loads');
+  slow.images[1].onload();slow.images[2].onload();slow.images[3].onload();slow.images[4].onerror();
+  slow.advance(30);
+  assert.equal(slow.root.dataset.earthReady,'true','Unavailable optional image cannot hide the globe');
+  slow.nodes.get('.cs-enter').click();slow.closed();
+  const stalled=boot(true);
+  stalled.images[0].onload();stalled.advance(1);stalled.advance(122);
+  assert.equal(stalled.root.dataset.earthReady,'true','A stalled image cannot hold the first frame indefinitely');
+  stalled.nodes.get('.cs-enter').click();stalled.closed();
+  const noEarth=boot(true);noEarth.images[0].onerror();noEarth.advance(500);
+  assert.equal(noEarth.root.dataset.earthReady,'false','Do not draw a substitute globe on failure');
+  noEarth.nodes.get('.cs-enter').click();noEarth.closed();
   // The clock can retry an audio player. The scene itself has no timer.
   assert(!/cs-progress|cs-timer|cs-skip|\.ellipse\(|\bgraticule\b/.test(script));
   assert(!/setTimeout\s*\(/.test(script.split('(function chronographClock()')[0]));

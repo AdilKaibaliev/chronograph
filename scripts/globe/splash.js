@@ -22,9 +22,7 @@
    const observers=[],maps=[],query=s=>root.querySelector(s);
    root.dataset.localeOwned='true'; root.dataset.earthReady='false';
    root.removeAttribute('aria-hidden');root.setAttribute('role','region');
-   root.innerHTML=`<div class="cs-sky" aria-hidden="true"></div>
-   <div class="cs-placeholder" aria-hidden="true"></div>
-   <header class="cs-header"><div class="cs-brand"><img width="52" height="52" src="/logo.svg" alt=""><div><span data-copy="brand"></span><small data-copy="subtitle"></small></div></div></header>
+   root.innerHTML=`<header class="cs-header"><div class="cs-brand"><img width="52" height="52" src="/logo.svg" alt=""><div><span data-copy="brand"></span><small data-copy="subtitle"></small></div></div></header>
    <div class="cs-copy"><h1 data-copy="heading"></h1>
      <div class="cs-controls">
        <button type="button" class="cs-enter"><span data-copy="enter"></span><svg viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9h21m-7-7 7 7-7 7"/></svg></button>
@@ -135,15 +133,26 @@
    function size(){
      width=canvas.clientWidth;height=canvas.clientHeight;if(!width||!height)return;
      scale=Math.min(devicePixelRatio||1,1.75,Math.sqrt(1250000/(width*height)));
-     canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+     // Even assigning the same size clears a canvas on the first ResizeObserver callback.
+     const w=Math.round(width*scale),h=Math.round(height*scale);
+     if(canvas.width!==w)canvas.width=w;
+     if(canvas.height!==h)canvas.height=h;
      const tall=width<=height;
      cx=width*(tall?.50:.705);cy=height*(tall?.538:.5);
      radius=tall?Math.min(width*.327,height*.174):Math.min(width*.184,height*.354);
      dirty=true;startFrame();
    }
+   const photos=['/assets/globe/earth.jpg','/assets/globe/lights-orbit.jpg','/assets/globe/clouds-orbit.jpg','/assets/globe/moon-orbit.jpg','/assets/globe/milky-way.jpg'];
+   let optionalPending=photos.length-1,firstDrawAt=null;
    function startFrame(){if(!done&&!frame&&!document.hidden)frame=requestAnimationFrame(tick);}
    function tick(now){
      frame=0;if(done||document.hidden)return;
+     // Coalesce nearly simultaneous texture arrivals into the first real
+     // scene. A stalled optional image must never block the globe or entry.
+     if(renderer&&root.dataset.earthReady!=='true'&&optionalPending){
+       if(firstDrawAt===null)firstDrawAt=now;
+       if(now-firstDrawAt<120){startFrame();return;}
+     }
      const delta=last===null?0:Math.max(0,now-last);
      if(dirty||!paused&&delta>=(renderer?.cpu?67:31)){
        if(!paused)motion+=delta*.36;
@@ -151,6 +160,7 @@
        if(renderer&&radius){
          const scene=viewAt(motion,lon,lat);
          renderer.draw({...scene,w:width,h:height,r:radius*scene.zoom,scale,x:cx,y:cy});
+         if(root.dataset.earthReady!=='true')root.dataset.earthReady='true';
        }
      }
      if(!paused&&renderer)startFrame();
@@ -170,16 +180,15 @@
    }
    function fallback(){
      if(done||renderer?.cpu)return;
+     root.dataset.earthReady='false';
      const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;drag=null;
      connect();resize.disconnect();resize.observe(canvas);size();
-     try{renderer=software(canvas,maps);root.dataset.earthReady='true';}catch{renderer=null;root.dataset.earthReady='false';}
+     try{renderer=software(canvas,maps);}catch{renderer=null;}
      last=null;dirty=true;startFrame();
    }
    connect();
    const resize=new ResizeObserver(()=>{last=null;dirty=true;size();});resize.observe(canvas);observers.push(resize);
    size();startFrame();
-   const photos=['/assets/globe/earth.jpg','/assets/globe/lights-orbit.jpg','/assets/globe/clouds-orbit.jpg','/assets/globe/moon-orbit.jpg','/assets/globe/milky-way.jpg'];
-   // Optional textures never delay the first frame of the globe.
    photos.forEach((url,i)=>{
      const img=new Image();maps.push(img);img.decoding='async';
      img.onload=()=>{
@@ -187,11 +196,14 @@
        if(i===0){
          releaseAtlas();
          try{renderer=webgl(canvas,maps);}catch{fallback();}
-         root.dataset.earthReady=String(!!renderer);
-       }else renderer?.upload?.(i,img);
+       }else{
+         optionalPending--;
+         renderer?.upload?.(i,img);
+       }
        last=null;dirty=true;startFrame();
      };
      if(i===0){img.fetchPriority='high';img.onerror=releaseAtlas;}
+     else img.onerror=()=>{if(!done){optionalPending--;startFrame();}};
      img.src=url;
    });
  }

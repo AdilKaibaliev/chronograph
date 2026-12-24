@@ -1,5 +1,5 @@
 /* Full-bleed entry scene. The application hydrates independently behind it. */
-#atlasBootScreen[data-splash=earth]{
+#atlasBootScreen:empty,#atlasBootScreen[data-splash=earth]{
  --gold:#e1c287;--left:clamp(24px,5.5vw,130px);--top:clamp(22px,6vh,80px);
  position:fixed;inset:0;z-index:2147483600;display:block;overflow:hidden;isolation:isolate;
  background:radial-gradient(ellipse at 74% 35%,#0c1928 0%,#040912 45%,#020306 85%);color:#f7f0df;
@@ -7,8 +7,8 @@
 }
 #atlasBootScreen *{box-sizing:border-box}
 #atlasBootScreen [hidden]{display:none!important}
-#atlasBootScreen .cs-sky{position:absolute;inset:0;background:radial-gradient(ellipse at 63% 36%,#0c1930,transparent 65%);pointer-events:none}
-#atlasBootScreen[data-splash=earth]:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#01050bd9 0%,#01040a77 29%,transparent 53%),linear-gradient(0deg,#01040888,transparent 22%)}
+#atlasBootScreen:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 63% 36%,#0c1930,transparent 65%);pointer-events:none}
+#atlasBootScreen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#01050bd9 0%,#01040a77 29%,transparent 53%),linear-gradient(0deg,#01040888,transparent 22%)}
 #atlasBootScreen .cs-header{position:absolute;z-index:3;top:max(var(--top),env(safe-area-inset-top));left:var(--left);right:var(--left);display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
 #atlasBootScreen .cs-brand{display:flex;gap:clamp(7px,.85vw,20px);align-items:center;color:var(--gold);font:400 clamp(18px,2vw,36px)/1.05 Georgia,serif;letter-spacing:.14em;text-shadow:0 1px 6px #000}
 #atlasBootScreen .cs-brand img{width:clamp(42px,4.9vw,88px);height:auto;margin:0}
@@ -30,8 +30,8 @@
 #atlasBootScreen .cs-sphere{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #atlasBootScreen .cs-sphere:active{cursor:grabbing}
 #atlasBootScreen .cs-sphere:focus-visible{outline-offset:-6px;border-radius:16px}
-#atlasBootScreen .cs-placeholder{position:absolute;right:29.5%;top:50%;transform:translate(50%,-50%);width:min(36vw,75vh);aspect-ratio:1;pointer-events:none;background:#061323 url('/assets/globe/earth.jpg') 72% center/auto 100%;border-radius:50%;box-shadow:inset 4vw -2vw 5vw 1vw #000b,0 0 18px #356eab96}
-#atlasBootScreen[data-earth-ready=true] .cs-placeholder{display:none}
+#atlasBootScreen .cs-sphere{opacity:0;transition:opacity .18s ease-out}
+#atlasBootScreen[data-earth-ready=true] .cs-sphere{opacity:1}
 #atlasBootScreen .cs-foot{position:absolute;z-index:3;left:var(--left);right:var(--left);bottom:max(4.8vh,env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;pointer-events:none}
 #atlasBootScreen .cs-motion{width:44px;padding:0;min-height:44px;border-color:#d4c29877}
 #atlasBootScreen .cs-motion svg{width:15px;height:15px}
@@ -50,8 +50,7 @@
  #atlasBootScreen .cs-copy{inset:15% var(--left) 10.8%;width:auto;transform:none}
  #atlasBootScreen h1{font-size:min(9.35vw,6.5dvh)}
  #atlasBootScreen:lang(en) h1,#atlasBootScreen:lang(ky) h1{font-size:min(8vw,6dvh)}
- #atlasBootScreen .cs-placeholder{top:54%;right:50%;width:min(61vw,39dvh)}
- #atlasBootScreen[data-splash=earth]:after{background:linear-gradient(180deg,#0008,transparent 27%,transparent 73%,#0009)}
+ #atlasBootScreen:after{background:linear-gradient(180deg,#0008,transparent 27%,transparent 73%,#0009)}
  #atlasBootScreen .cs-controls{position:absolute;left:0;bottom:0;margin:0;width:100%;justify-content:center;gap:clamp(8px,4vw,26px)}
  #atlasBootScreen .cs-enter{min-height:48px;font-size:clamp(13px,3.6vw,18px);padding:11px clamp(13px,4vw,24px);gap:12px}
  #atlasBootScreen .cs-drag{font-size:clamp(11px,3.1vw,16px);line-height:1.25;max-width:36vw}
@@ -81,4 +80,4 @@
  #atlasBootScreen .cs-drag{display:none}
  #atlasBootScreen .cs-copy{width:49%}
 }
-@media(prefers-reduced-motion:reduce){#atlasBootScreen button{transition:none}}
+@media(prefers-reduced-motion:reduce){#atlasBootScreen button,#atlasBootScreen .cs-sphere{transition:none}}
